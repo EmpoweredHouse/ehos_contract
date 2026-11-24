@@ -1,0 +1,5 @@
+pre-pr-review (ehos-dev 0.14.0 read from file; the plugin did not load as skills in this session).
+Round 1 (cfb10a24), correctness: (1) "never run" false on a node meant to run no queue - fixed 69f7c2cd; (2) check read the registry scan, missing contracts left out by exclude: - fixed 69f7c2cd, test reverse-checked; (3) paused :events passes - no change needed, a pause is deliberate; (4) readability of waiting - fixed 69f7c2cd.
+Round 1, security/performance: no security findings; docs omit Oban started after the engine - fixed 0b8c5e08; queues started at runtime get a warning - documented 0b8c5e08; control test ran a live :events queue on the shared DB - fixed (paused) 69f7c2cd; Elixir skills: index source (same as correctness 2), clauses per reason, [_, _] instead of length - fixed 69f7c2cd.
+Round 2 (cfb10a24..0b8c5e08): no defects; exclude test did not prove the exclusion, comment overstated the index - fixed 971cb9ac.
+Gate: mix check in sandbox, exit 0 (Elixir 1.20 after formatting as CI newest does; restored).
