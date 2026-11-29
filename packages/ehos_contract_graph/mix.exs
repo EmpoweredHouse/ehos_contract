@@ -1,7 +1,7 @@
 defmodule EhosContract.GraphRenderer.MixProject do
   use Mix.Project
 
-  @version "0.12.1-dev"
+  @version "0.12.0"
   @source_url "https://github.com/EmpoweredHouse/ehos_contract"
   # The pages ExDoc builds, in the order a reader takes them.
   @extras [
@@ -124,8 +124,7 @@ defmodule EhosContract.GraphRenderer.MixProject do
       # The package is a directory of its repository, so a source link names it. A build
       # of the docs for a commit (.github/scripts/build-docs.sh, the only one anybody
       # reads) links to that commit; any other build, to `main`. Not to `v<version>`: the
-      # repository's tag follows the engine's version, not each package's, and a `-dev`
-      # version has no tag at all.
+      # repository's tag follows the engine's version, not each package's.
       source_ref: source_ref(),
       source_url_pattern:
         "#{@source_url}/blob/#{source_ref()}/packages/ehos_contract_graph/%{path}#L%{line}"

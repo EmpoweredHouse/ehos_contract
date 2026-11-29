@@ -4,7 +4,7 @@ defmodule EhosContract.MixProject do
   # One source for `project/0` and, through `EhosContract.version/0`, for the line every
   # conformance report carries. A change that can move a verdict raises the minor
   # version and gets a line in CHANGELOG.md — the rule is written there.
-  @version "0.19.1-dev"
+  @version "0.19.0"
   @source_url "https://github.com/EmpoweredHouse/ehos_contract"
 
   # The concept pages, in `docs/` beside the others, in the order a reader takes them. ExDoc
@@ -264,8 +264,7 @@ defmodule EhosContract.MixProject do
       # The package is a directory of its repository, so a source link names it. A build
       # of the docs for a commit (.github/scripts/build-docs.sh, the only one anybody
       # reads) links to that commit; any other build, to `main`. Not to `v<version>`: the
-      # repository's tag follows the engine's version, not each package's, and a `-dev`
-      # version has no tag at all.
+      # repository's tag follows the engine's version, not each package's.
       source_ref: source_ref(),
       source_url_pattern:
         "#{@source_url}/blob/#{source_ref()}/packages/ehos_contract/%{path}#L%{line}"

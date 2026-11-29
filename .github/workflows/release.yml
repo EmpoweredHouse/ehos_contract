@@ -2,15 +2,15 @@ name: Release
 
 # The maintainers' release procedure, shared with EHOS's other repositories: a tag `vX.Y.Z` on
 # main publishes a GitHub release of this repository. The tag follows the engine's version; every
-# package keeps its own, and is released at this tag when its version has no `-dev`. The notes are
-# each released package's section of its CHANGELOG.md, under `## <package> <version>`: the
-# release's description when they fit in one, and `notes.md`, attached, always. `release.json`
-# beside them says what the packages produce and accept and each one's version
+# package keeps its own, and is released at this tag when no earlier release tag carried its
+# version: main keeps each package's last released version between releases (eh-os D-205). The
+# notes are each released package's section of its CHANGELOG.md, under `## <package> <version>`:
+# the release's description when they fit in one, and `notes.md`, attached, always.
+# `release.json` beside them says what the packages produce and accept and each one's version
 # (`mix contract.release_file` in sandbox/).
-# Started by hand on a commit of main, the workflow writes what a release of it would publish
-# into its summary and publishes nothing: a package at `-dev` shows its `## [Unreleased]`, one
-# without shows its version's section. That is how the job is checked before a tag, and how a
-# release's notes are read before it (`gh workflow run release.yml -f ref=main`).
+# Started by hand on a commit of main, the workflow writes what a tag on that commit would
+# publish into its summary and publishes nothing: that is how the job is checked before a tag
+# (`gh workflow run release.yml -f ref=main`).
 #
 # No token that can write to the repository is present while code is compiled: Prepare compiles
 # the packages and Documentation builds the docs archive (docs.yml), both with read access only,
@@ -119,25 +119,20 @@ jobs:
         with:
           tool: parse-changelog@0.6.17
 
-      # A package whose version has no `-dev` is released at this commit, and its version's section
-      # must be there and say something. On a tag, a package still at `-dev` is not released and
-      # has no notes, though release.json names its version. A preview shows such a package's
-      # lines not released yet, if it has any.
+      # A package is released at this commit when no earlier release tag carried its version: a
+      # release moves the versions it releases, and main keeps every other package at the version
+      # of its last release. Its version's section must be there and say something.
       #
       # Versions only go up, and each is released once. The previous release is the highest
       # `vX.Y.Z` tag reachable from this commit's parent, and a tag not higher than it stops the
-      # run. A package whose version here, without `-dev`, is the one it had there was released
-      # then: it was never moved back to its next `-dev` after that release, or a release pull
-      # request did not move it on, and the run stops either way. (Every version a tag carries
-      # has its section, as this job requires and the tags before it had, so such a package
-      # cannot be told apart as "not released again".) A package that did not exist at the
-      # previous release has no version there.
+      # run. A package's new version must be above every version an earlier tag gave it. A version
+      # that is not X.Y.Z (an old `-dev`) stops the run: main carries released versions alone.
       #
       # GitHub refuses a release whose description is over 125,000 characters, and the engine's
       # first section alone is about that. notes.md, all the sections, is attached to every
       # release; the description, body.md, is notes.md when it fits, and otherwise each package's
       # heading with where its section is.
-      - name: Take each package's section from its CHANGELOG.md
+      - name: Take each released package's section from its CHANGELOG.md
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
@@ -145,7 +140,8 @@ jobs:
           pointers="$RUNNER_TEMP/pointers.md"
           : > "$notes"
           : > "$pointers"
-          previous=$(git tag --merged HEAD^ --list 'v*' 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          earlier=$(git tag --merged HEAD^ --list 'v*' 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)
+          previous=$(tail -n 1 <<<"$earlier")
           echo "The previous release: ${previous:-none}"
           if [ "$PUBLISH" = "true" ] && [ -n "$previous" ]; then
             higher=$(printf '%s\n%s\n' "$previous" "$TAG" | sort -V | tail -n 1)
@@ -156,33 +152,31 @@ jobs:
           fi
           for package in ehos_contract ehos_contract_auth ehos_contract_web ehos_contract_graph; do
             version=$(jq -r --arg p "$package" '.packages[$p]' "$RUNNER_TEMP/release/release.json")
-            if [[ "$version" == *-dev ]]; then
-              if [ "$PUBLISH" = "true" ]; then
-                echo "$package $version is not released at $TAG"
-                continue
-              fi
-              section=Unreleased
-            else
-              section=$version
-            fi
-            before=""
-            if [ -n "$previous" ]; then
-              before=$(git show "$previous:packages/$package/mix.exs" 2>/dev/null | sed -n 's/^  @version "\(.*\)"$/\1/p' | head -n 1 || true)
-            fi
-            if ! body=$(parse-changelog "packages/$package/CHANGELOG.md" "$section") \
-              || ! grep -q '[^[:space:]]' <<<"$body"; then
-              body=""
-            fi
-            if [ "$section" = "$before" ]; then
-              echo "::error::$package $version is the version it had at $previous, where it was released: after a release a package moves back to its next -dev, and to a new version when it is released again"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::$package's version $version is not X.Y.Z: main carries the version of each package's last release"
               exit 1
             fi
-            if [ -z "$body" ]; then
-              if [ "$section" = "Unreleased" ]; then
-                echo "$package $version has no lines under Unreleased"
-                continue
-              fi
-              echo "::error::packages/$package/CHANGELOG.md has no section $section, or an empty one"
+            # The versions earlier tags gave the package, and the tag that first carried this one.
+            released_at=""
+            highest=""
+            while IFS= read -r tag; do
+              [ -n "$tag" ] || continue
+              before=$(git show "$tag:packages/$package/mix.exs" 2>/dev/null | sed -n 's/^  @version "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' | head -n 1 || true)
+              [ -n "$before" ] || continue
+              if [ "$before" = "$version" ] && [ -z "$released_at" ]; then released_at=$tag; fi
+              highest=$(printf '%s\n%s\n' "$highest" "$before" | sed '/^$/d' | sort -V | tail -n 1)
+            done <<<"$earlier"
+            if [ -n "$released_at" ]; then
+              echo "$package $version was released at $released_at: not released again"
+              continue
+            fi
+            if [ -n "$highest" ] && [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "::error::$package $version is below $highest, which an earlier tag gave it"
+              exit 1
+            fi
+            if ! body=$(parse-changelog "packages/$package/CHANGELOG.md" "$version") \
+              || ! grep -q '[^[:space:]]' <<<"$body"; then
+              echo "::error::packages/$package/CHANGELOG.md has no section $version, or an empty one"
               exit 1
             fi
             printf '## %s %s\n\n%s\n\n' "$package" "$version" "$body" >> "$notes"
@@ -217,7 +211,7 @@ jobs:
             else
               echo "# A preview of a release of $COMMIT: nothing is published"
               echo
-              echo "A package whose version ends in \`-dev\` shows its \`## [Unreleased]\` lines here; a tag on this commit would leave it out of the notes, unreleased. Whether a release is marked latest is decided only on a tag."
+              echo "A package whose version an earlier tag carried is left out: a tag on this commit would not release it again. Whether a release is marked latest is decided only on a tag."
             fi
             echo
             echo "# The description"
