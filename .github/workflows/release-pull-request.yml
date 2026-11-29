@@ -1,0 +1,106 @@
+# eh-os D-205: a release is one pull request. A maintainer starts it here (`action: open`, the
+# component `ehos_contract`), and ehos-tools' `ehos-release.yml` opens it as the release App, from
+# the changie fragments, with each package at its own version and the tag at the engine's
+# (ehos-tools T-38). An administrator merges it. The push of the merge runs `merged`, which checks
+# the merge commit; `checks` runs ci.yml on it once; `tag` tags it `vX.Y.Z`, and release.yml
+# publishes that tag. A refused release opens an issue that says why, and `action: tag` with the
+# merge commit runs the last three again.
+#
+# This is the one workflow that names the release App's secrets, and no workflow here names the
+# environment that holds them: the called jobs do, in ehos-tools, which read them only after they
+# have checked what they act on. `ReleaseWorkflowTest` in sandbox/ holds both, and that
+# both calls name the commit an `ehos_release` tag names (ehos-tools'
+# packages/ehos_release/docs/set-up-a-repository.md).
+name: release-pull-request
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "open a release, or tag a release's merge again"
+        required: true
+        type: choice
+        options: [open, tag]
+      component:
+        description: "open: the component, ehos_contract"
+        required: false
+        type: string
+      version:
+        description: "open: a higher version of the engine than the fragments give"
+        required: false
+        type: string
+      commit:
+        description: "tag: the merge commit of the release"
+        required: false
+        type: string
+  # No `paths` filter: a merge that starts no run gets no tag and no issue.
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One run at a time for a commit, so that a run by hand does not race the run of the push.
+concurrency:
+  group: release-${{ inputs.commit || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'open'
+    # Every job of ehos-release.yml is checked against these when a call starts, the skipped ones
+    # too, so the three calls give the same.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@35d9f43204cecb4300025a6029994353abdfed4f # ehos_release-v0.2.0
+    with:
+      stage: open
+      component: ${{ inputs.component }}
+      version: ${{ inputs.version }}
+    secrets:
+      RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  merged:
+    if: github.event_name == 'push' || inputs.action == 'tag'
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@35d9f43204cecb4300025a6029994353abdfed4f # ehos_release-v0.2.0
+    with:
+      stage: merged
+      commit: ${{ inputs.commit || github.sha }}
+
+  # Every costly check of the repository, in ci.yml, on the merge commit, with no cache: `tag`
+  # reads this job's result alone.
+  checks:
+    needs: merged
+    if: needs.merged.outputs.release == 'true' && needs.merged.outputs.refused == ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      release: true
+
+  # `!cancelled()` runs it when `checks` fails or is skipped, so that the refusal's issue opens.
+  tag:
+    needs: [merged, checks]
+    if: ${{ !cancelled() && needs.merged.outputs.release == 'true' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@35d9f43204cecb4300025a6029994353abdfed4f # ehos_release-v0.2.0
+    with:
+      stage: tag
+      commit: ${{ inputs.commit || github.sha }}
+      component: ${{ needs.merged.outputs.component }}
+      version: ${{ needs.merged.outputs.version }}
+      refused: ${{ needs.merged.outputs.refused }}
+      checks: ${{ needs.checks.result }}
+    secrets:
+      RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

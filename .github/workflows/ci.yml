@@ -9,7 +9,22 @@ name: check
 # that nothing checks `main` after a merge — two pull requests that each pass
 # can still break it together, and the first to see it is the next pull request.
 # `workflow_dispatch` runs the gate on any branch by hand.
+#
+# A release calls it too (`release-pull-request.yml`, eh-os D-205): the costly checks run once, on
+# the release's merge commit, between the release workflow's stages `merged` and `tag`. That run
+# checks out the commit it is given and restores no cache, since a cache is anyone's to write
+# from a branch, and the tag must rest on nothing but the commit.
 on:
+  workflow_call:
+    inputs:
+      commit:
+        description: "The release's merge commit"
+        required: true
+        type: string
+      release:
+        description: "Always true: this is a release's run"
+        required: true
+        type: boolean
   push:
     branches: [main]
     paths:
@@ -41,9 +56,10 @@ permissions:
 
 # A new push to the same pull request cancels the run still checking the old one.
 # A run on `main` is never cancelled: it is the one that saves the caches.
+# A release's run is its own group, and is never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ inputs.release && format('release-{0}', inputs.commit) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !inputs.release }}
 
 jobs:
   check:
@@ -75,6 +91,8 @@ jobs:
       # and nothing after the checkout needs git to authenticate.
       - uses: actions/checkout@v4
         with:
+          # A release's merge commit; otherwise the event's own.
+          ref: ${{ inputs.commit }}
           persist-credentials: false
 
       - uses: erlef/setup-beam@v1
@@ -95,6 +113,7 @@ jobs:
       # studies and a Phoenix endpoint — and its `mix check` is the gate: it runs its
       # own suite and then each package's `mix check` as a separate project.
       - name: Cache sandbox deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: sandbox/deps
@@ -112,6 +131,7 @@ jobs:
       # drops by a `!` pattern only what the list itself holds. docs.yml restores the four
       # packages' entries with these keys and `path` texts copied: change them there too.
       - name: Cache engine deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: |
@@ -124,6 +144,7 @@ jobs:
       # fully separate Mix project via package_test_web/1 in sandbox/mix.exs.
       # docs.yml copies this key and path.
       - name: Cache dashboard foundation deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: packages/ehos_contract_web/deps
@@ -134,6 +155,7 @@ jobs:
       # ehos-tools, so its children are listed and those left out, as the engine's above.
       # docs.yml copies this key and path.
       - name: Cache credential verifier deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: |
@@ -146,6 +168,7 @@ jobs:
       # ehos-tools, so its children are listed and those left out, as the engine's above.
       # docs.yml copies this key and path.
       - name: Cache graph renderer deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: |
@@ -180,6 +203,7 @@ jobs:
         run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
 
       - name: Cache compiled deps
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
           path: |
@@ -291,6 +315,8 @@ jobs:
       # and compiled.
       - uses: actions/checkout@v4
         with:
+          # A release's merge commit; otherwise the event's own.
+          ref: ${{ inputs.commit }}
           persist-credentials: false
 
       # The `oldest` pair of the `check` job's matrix.
@@ -335,6 +361,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
 
       - uses: erlef/setup-beam@v1
         with:
@@ -351,3 +380,14 @@ jobs:
             (cd "packages/$package" && mix hex.build --unpack --output "$out/$package")
             (cd "$out" && env -u EHOS_CONTRACT_HEX elixir "$GITHUB_WORKSPACE/.github/scripts/hex-package-deps.exs" "$out/$package")
           done
+
+  # eh-os D-205: each pin into eh-os, ehos-tools or ehos_contract that a pull request adds or moves
+  # (the packages' and the sandbox's mix.lock, the workflows, the marketplace in
+  # .claude/settings.team.json, as .github/ehos-release.json lists them) names a commit its
+  # producer's main contains. Pinned, as release-pull-request.yml pins ehos-release.yml, by the
+  # commit an ehos_release tag names; the release checks the pins again.
+  pins:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    permissions:
+      contents: read
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@35d9f43204cecb4300025a6029994353abdfed4f # ehos_release-v0.2.0
