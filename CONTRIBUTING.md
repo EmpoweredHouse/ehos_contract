@@ -373,9 +373,12 @@ follows the same procedure in this repository and EHOS's others. In this reposit
   with ehos_contract_auth 0.1.1; nothing in the engine changed."
 - **The tag runs `.github/workflows/release.yml`.** Its Prepare job, which can only read, checks the tag, writes
   `release.json` (`mix contract.release_file` in `sandbox/`) and takes each released package's section of its
-  changelog; its Publish job, in the environment `release`, creates the GitHub release and has the documentation
-  attached to it (`docs.yml`). Who may approve a release and which tags may be released are that environment's
-  settings.
+  changelog; its Documentation job builds the docs archive (`docs.yml`); its Publish job, in the environment
+  `release`, creates the GitHub release with `release.json`, `notes.md` and the archive. Who may approve a release
+  and which tags may be released are that environment's settings.
+- **A published release cannot change.** Releases are immutable in this repository: no file can be added,
+  replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
+  the next version.
 - **Preview a release before tagging it**: `gh workflow run release.yml -f ref=main` writes into the run's
   summary what a release of that commit would publish (a package at `-dev` shows its `## [Unreleased]`), and
   publishes nothing.
