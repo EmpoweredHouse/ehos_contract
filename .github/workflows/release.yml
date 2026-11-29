@@ -12,9 +12,12 @@ name: Release
 # without shows its version's section. That is how the job is checked before a tag, and how a
 # release's notes are read before it (`gh workflow run release.yml -f ref=main`).
 #
-# Two jobs, so that no token that can write to the repository is present while code is compiled:
-# Prepare compiles the packages with read access only, and Publish, which may write, runs nothing
-# but `gh` on Prepare's two files. Publish runs in the environment `release`, whose protection
+# No token that can write to the repository is present while code is compiled: Prepare compiles
+# the packages and Documentation builds the docs archive (docs.yml), both with read access only,
+# and Publish, which may write, runs nothing but `gh` on their files. Releases are immutable in
+# this repository, so Publish creates the release with every file it carries, in one call: a file
+# cannot be added or replaced once the release is published, and a wrong release is corrected
+# only by a new version. Publish runs in the environment `release`, whose protection
 # rules (who may approve, which tags may deploy) are the repository's settings.
 on:
   push:
@@ -240,21 +243,38 @@ jobs:
           # Long enough for a release to wait in the environment `release` for its approval.
           retention-days: 7
 
+  # On a tag only, as Publish: a preview does not build the documentation. If the build fails,
+  # nothing is published; re-running the failed jobs publishes the release once it passes.
+  docs:
+    name: Documentation
+    needs: prepare
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
+      commit: ${{ needs.prepare.outputs.commit }}
+
   publish:
     name: Publish
-    needs: prepare
+    needs: [prepare, docs]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: release
     permissions:
       contents: write # creates the release
-      actions: write # starts docs.yml for it
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: release
           path: ${{ runner.temp }}/release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.docs.outputs.name }}
+          path: ${{ runner.temp }}/docs
 
       - name: Publish the release
         env:
@@ -263,6 +283,7 @@ jobs:
           COMMIT: ${{ needs.prepare.outputs.commit }}
           VERSION: ${{ needs.prepare.outputs.version }}
           LATEST: ${{ needs.prepare.outputs.latest }}
+          DOCS: ${{ needs.docs.outputs.name }}
         # The tag may not have moved while the release waited in its environment. Asked as
         # `refs/tags/<tag>`: `commits/<tag>` resolves a branch of the same name first, so a branch
         # called v0.3.0 would answer for the tag, and `commits/tags/<tag>` is refused (422).
@@ -291,20 +312,9 @@ jobs:
             echo "::error::Could not tell whether $TAG is released already"
             exit 1
           fi
+          (cd "$RUNNER_TEMP/docs" && zip -qr "$RUNNER_TEMP/$DOCS.zip" .)
           gh release create "$TAG" "$RUNNER_TEMP/release/release.json" "$RUNNER_TEMP/release/notes.md" \
+            "$RUNNER_TEMP/$DOCS.zip" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "ehos-contract $VERSION" \
             --notes-file "$RUNNER_TEMP/release/body.md" --latest="$LATEST"
 
-      # docs.yml attaches the documentation to a published release, but GitHub starts no workflow
-      # from an event GITHUB_TOKEN causes, so the release just created does not start it. A run by
-      # hand on a tag that has a release attaches the archive to it, and a dispatch is the one
-      # event GITHUB_TOKEN may start a workflow with. The release stands without its docs, so a
-      # dispatch that fails is a warning, and `gh workflow run docs.yml -f ref=<tag>` adds them.
-      - name: Build the release's documentation
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          if ! gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" -f ref="$TAG"; then
-            echo "::warning::docs.yml did not start for $TAG; run 'gh workflow run docs.yml -f ref=$TAG' to attach its documentation"
-          fi
