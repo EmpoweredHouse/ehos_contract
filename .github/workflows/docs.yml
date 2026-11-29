@@ -41,6 +41,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A release's Publish waits for this build.
+    timeout-minutes: 20
     outputs:
       name: ${{ steps.name.outputs.name }}
 
@@ -48,12 +50,14 @@ jobs:
       # Before anything reads it: a ref is text a person typed, so it reaches the
       # scripts through the environment, never written into one, and is refused unless
       # it is a branch's, tag's or commit's name. A caller that names the commit has it
-      # built, so a branch named like its tag cannot stand in for the tag.
+      # built, and a ref that is a tag's name is checked out as the tag, so a branch named
+      # like a tag cannot stand in for it.
       - name: Check the ref
         id: ref
         env:
           INPUT: ${{ inputs.ref }}
           COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           ref="$INPUT"
           if [[ ! "$ref" =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ || "$ref" == *..* ]]; then
@@ -65,7 +69,20 @@ jobs:
             exit 1
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "checkout=${COMMIT:-$ref}" >> "$GITHUB_OUTPUT"
+          if [[ -n "$COMMIT" ]]; then
+            echo "checkout=$COMMIT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # "No such tag" (HTTP 404) is a branch or a commit; any other answer stops the run.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ref" --silent 2> "$RUNNER_TEMP/tag.err"; then
+            echo "checkout=refs/tags/$ref" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/tag.err"; then
+            echo "checkout=$ref" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/tag.err" >&2
+            echo "Could not tell whether '$ref' is a tag" >&2
+            exit 1
+          fi
 
       # No token is left in .git/config: the dependencies' code runs while they compile,
       # and nothing after the checkout needs git to authenticate.

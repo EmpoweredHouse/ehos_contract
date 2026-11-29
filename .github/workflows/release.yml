@@ -243,8 +243,10 @@ jobs:
           # Long enough for a release to wait in the environment `release` for its approval.
           retention-days: 7
 
-  # On a tag only, as Publish: a preview does not build the documentation. If the build fails,
-  # nothing is published; re-running the failed jobs publishes the release once it passes.
+  # On a tag only, as Publish: a preview does not build the documentation, and
+  # `gh workflow run docs.yml -f ref=main` checks the build before a tag. If the build fails,
+  # nothing is published. Re-running the failed jobs publishes the release after a failure of
+  # the runner or the network; a build that the tag's code breaks needs a new version.
   docs:
     name: Documentation
     needs: prepare
@@ -261,7 +263,9 @@ jobs:
     needs: [prepare, docs]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Room for the upload: a Publish stopped while gh uploads leaves a draft, which a re-run does
+    # not see, and which a maintainer deletes.
+    timeout-minutes: 10
     environment: release
     permissions:
       contents: write # creates the release
@@ -310,6 +314,13 @@ jobs:
           elif ! grep -q 'HTTP 404' "$RUNNER_TEMP/view.err"; then
             cat "$RUNNER_TEMP/view.err" >&2
             echo "::error::Could not tell whether $TAG is released already"
+            exit 1
+          fi
+          # The docs build ran in this run, and a job of the run can replace another's artifact:
+          # release.json must still name the commit prepared before anything is published.
+          described=$(jq -r .commit "$RUNNER_TEMP/release/release.json")
+          if [ "$described" != "$COMMIT" ]; then
+            echo "::error::release.json names '$described', not $COMMIT, which Prepare prepared"
             exit 1
           fi
           (cd "$RUNNER_TEMP/docs" && zip -qr "$RUNNER_TEMP/$DOCS.zip" .)
