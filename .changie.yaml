@@ -1,0 +1,67 @@
+# changie writes each package's CHANGELOG.md from its fragments (eh-os D-205; ehos-tools T-34 and
+# T-38). `changie new` asks for the package, the kind, the line, whether it is breaking, the issue,
+# and for every kind whether it can move a verdict. A release, which the release workflow opens,
+# batches each package's fragments into `.changes/<package>/<version>.md` and merges them into its
+# CHANGELOG.md, under the one header in `.changes/header.tpl.md`.
+changesDir: .changes
+unreleasedDir: unreleased
+changelogPath: CHANGELOG.md
+headerPath: header.tpl.md
+versionExt: md
+projectsVersionSeparator: "@"
+versionFormat: '## [{{.VersionNoPrefix}}] - {{.Time.Format "2006-01-02"}}'
+kindFormat: '### {{.Kind}}'
+changeFormat: '- {{if eq .Custom.Breaking "Yes"}}**Breaking:** {{end}}{{if eq (index .Custom "MovesVerdict") "Yes"}}**Moves a verdict:** {{end}}{{.Body}} ({{.Custom.Issue}})'
+custom:
+  - key: Breaking
+    label: Breaking (a host has to act on it when it upgrades)
+    type: enum
+    enumOptions: ["No", "Yes"]
+  - key: Issue
+    label: Issue (owner/repo#n)
+    type: string
+    minLength: 3
+# Keep a Changelog's six kinds. A change that can move a verdict raises the minor, whatever its kind.
+kinds:
+  - label: Added
+    auto: minor
+    additionalChoices: &moves
+      - key: MovesVerdict
+        label: Moves a verdict (what the conformance report or the dashboard prints)
+        type: enum
+        enumOptions: ["No", "Yes"]
+  - label: Changed
+    auto: minor
+    additionalChoices: *moves
+  - label: Deprecated
+    auto: minor
+    additionalChoices: *moves
+  - label: Removed
+    auto: minor
+    additionalChoices: *moves
+  - label: Fixed
+    auto: '{{if or (eq .Custom.Breaking "Yes") (eq (index .Custom "MovesVerdict") "Yes")}}minor{{else}}patch{{end}}'
+    additionalChoices: *moves
+  - label: Security
+    auto: '{{if or (eq .Custom.Breaking "Yes") (eq (index .Custom "MovesVerdict") "Yes")}}minor{{else}}patch{{end}}'
+    additionalChoices: *moves
+newlines:
+  afterChangelogHeader: 0
+  beforeChangelogVersion: 1
+  beforeKind: 1
+  afterKind: 1
+  beforeHeaderFile: 1
+  endOfVersion: 1
+projects:
+  - label: ehos_contract
+    key: ehos_contract
+    changelog: packages/ehos_contract/CHANGELOG.md
+  - label: ehos_contract_web
+    key: ehos_contract_web
+    changelog: packages/ehos_contract_web/CHANGELOG.md
+  - label: ehos_contract_auth
+    key: ehos_contract_auth
+    changelog: packages/ehos_contract_auth/CHANGELOG.md
+  - label: ehos_contract_graph
+    key: ehos_contract_graph
+    changelog: packages/ehos_contract_graph/CHANGELOG.md

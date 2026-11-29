@@ -1,52 +1,40 @@
 # Changelog
 
-The rule this file exists for:
+What changed in this package, version by version. The four packages of this repository share
+this header: the engine `ehos_contract`, the dashboard `ehos_contract_web`, the credential verifier
+`ehos_contract_auth` and the graph renderer `ehos_contract_graph`.
 
-**A change that can move a verdict raises the MINOR version and gets a line here.**
+The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each package follows
+[semantic versioning](https://semver.org/spec/v2.0.0.html) at its own version.
 
-A verdict is anything the conformance report prints as a number or a state: an
-overlay edge's state, a promise's verdict, a path counted as untraversed, a run
-counted as exceeding a deadline, a declaration counted as changed. Wording,
-docstrings, tests and fixtures do not.
+**A change that can move a verdict raises the MINOR version, and its line starts with
+`**Moves a verdict:**`.** A verdict is anything the conformance report or the dashboard prints as a
+number or a state: an overlay edge's state, a promise's verdict, a path counted as untraversed, a
+run counted as exceeding a deadline, a declaration counted as changed. Wording, docstrings, tests
+and fixtures do not move a verdict.
 
-The rule exists because a report is arithmetic, and two clients running two engine
-versions get two answers to the same question. `EhosContract.version/0` puts the version in
-the report; this file says what each one changed. A version in a report that
-nothing explains is decoration.
+The rule exists because a report is arithmetic: two clients that run two engine versions get two
+answers to the same question. `EhosContract.version/0` puts the version in the report, and this
+file says what each version changed. No test can tell whether a change moves a verdict. The
+`review-pr` skill asks it, and it alone lists the files that make a change a candidate.
 
-Nothing mechanical enforces this — no test can. The `review-pr` skill carries it,
-and the list of files that trigger the question lives there and only there: two
-copies of it had already disagreed by the time this paragraph was rewritten, which
-is the drift this package exists to detect, in the file describing the rule
-against it.
+**Every change a user of a package can see gets a line in its changelog, in its own pull request.**
+A user is a host application's developer. What they see is the package's public API, its Mix
+tasks, what it writes, what it verifies, what the dashboard reports, and the engine's `docs/`. The
+line is a changie fragment: `changie new` asks for the package, the kind, the line, whether it is
+breaking, the issue, and whether it moves a verdict. A pull request with no fragment says why on a
+line of its description, `No changelog: <why>`. CI's Changelog check
+(`.github/workflows/changelog.yml`) fails it otherwise. A breaking change is one that a host has to
+act on when it upgrades, and its line starts with `**Breaking:**`.
 
-The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this
-package follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
-
-A line for a change that can move a verdict starts with `**Moves a verdict:**`, under the
-subsection it belongs to. CI's Changelog check holds that a pull request changing the package's
-code has a line or says why not; whether the change can move a verdict, it cannot tell.
-
-The rule beside it holds for every package of this repository:
-
-**Every change a user of this package can see gets a line under `## [Unreleased]`, in its own pull
-request.** A user is a host application's developer: what they see is the package's public API, its
-Mix tasks, what it writes, what it verifies, what the dashboard reports and its `docs/`, the DSL
-reference; its tests, README and CI are not. A pull request with no such line says why on a line of
-its description, `No changelog: <why>`, and CI's Changelog check (`.github/workflows/changelog.yml`)
-fails it otherwise. A line for a breaking change, one a host has to act on when it upgrades, starts
-with `**Breaking:**`, under the subsection it belongs to.
-
-The repository's tag, `vX.Y.Z`, is this package's version, and one tag releases each package of the
-repository whose version has left `-dev`, at its own version; the others stay unreleased at that tag,
-though `release.json` lists their versions. Between releases the version in `mix.exs` ends in `-dev`; at a
-release, a package with lines under `## [Unreleased]` moves to its next version. Every release moves
-the engine, whose version the tag is: a release of other packages alone moves it by a patch from its
-last release, and that version's section says so under `### Changed` ("Released with
-ehos_contract_auth 0.1.1; nothing in the engine changed."). The maintainers make a release by
-their release procedure, and pushing the tag publishes it (`.github/workflows/release.yml`).
-
-## [Unreleased]
+Each package keeps its own version, and `main` keeps the version of its last release. The
+repository's tag, `vX.Y.Z`, is the engine's version. A release is one pull request that the release
+workflow opens from the fragments (`.github/workflows/release-pull-request.yml`). It moves each
+package with fragments to its next version, and leaves the others as they are. Every release moves
+the engine. If only other packages changed, the engine moves by a patch, and its section says
+which packages the release holds. When a maintainer merges the release's pull request, the
+workflow checks the merge commit and tags it, and the tag publishes the release
+(`.github/workflows/release.yml`).
 
 ## [0.19.0] - 2026-11-28
 
