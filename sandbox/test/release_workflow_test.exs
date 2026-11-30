@@ -82,6 +82,28 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     end
   end
 
+  # The release App's pull request is the one it opens from this repository's `release/…`, a
+  # branch only it can push. changelog.yml lets it change notes, changelogs and versions, and needs
+  # no fragment from it, because it raises the requirement lines of packages it does not release.
+  # A test of the shape alone would admit any pull request that adds notes and a version.
+  test "changelog.yml knows the release's pull request as pr-links-issue.yml does" do
+    release =
+      ~r/github\.event\.pull_request\.user\.type == 'Bot'\s*&&\s*startsWith\(github\.event\.pull_request\.head\.ref, 'release\/'\)\s*&&\s*github\.event\.pull_request\.head\.repo\.full_name == github\.repository/
+
+    assert workflows()["pr-links-issue.yml"] =~ release
+
+    changelog = workflows()["changelog.yml"]
+    assert length(Regex.scan(release, changelog)) == 2
+
+    assert changelog =~
+             ~r/^          RELEASE: \$\{\{ github\.event\.pull_request\.user\.type == 'Bot'/m
+
+    assert changelog =~ ~r/\[ "\$RELEASE" = "true" \] &&/
+
+    assert changelog =~
+             ~r/if: \$\{\{ !cancelled\(\) && !\(github\.event\.pull_request\.user\.type == 'Bot'/
+  end
+
   defp workflows do
     for file <- File.ls!(@workflows), Path.extname(file) in [".yml", ".yaml"], into: %{} do
       {file, File.read!(Path.join(@workflows, file))}

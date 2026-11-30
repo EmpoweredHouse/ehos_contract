@@ -12,11 +12,13 @@ name: Changelog
 # not judge the line; it makes leaving one out deliberate.
 #
 # Only a release writes a package's CHANGELOG.md, its notes in `.changes/<package>/X.Y.Z.md`, and
-# the version in its `mix.exs`: the release's pull request, which the release workflow opens, adds
-# the notes of the version its `mix.exs` takes. Any other pull request that changes one of them
-# fails, except the one that adds `.changie.yaml`, which moves the released notes into `.changes/`
-# and every version to its last release, and one that changes the header all changelogs share,
-# `.changes/header.tpl.md`.
+# the version in its `mix.exs`. A release's pull request is the one the release App opens from this
+# repository's `release/<component>-X.Y.Z`, a branch only the App can push, as pr-links-issue.yml
+# reads it: it adds the notes of the version each released `mix.exs` takes, and it raises the
+# requirement lines of the packages it leaves out, so it needs no fragment. Any other pull request
+# that changes a changelog, notes or a version fails, except the one that adds `.changie.yaml`,
+# which moves the released notes into `.changes/` and every version to its last release, and one
+# that changes the header all changelogs share, `.changes/header.tpl.md`.
 #
 # The check reads the pull request's merge commit against its base, and the description, so it
 # runs again on every edit of it, which ci.yml does not listen to.
@@ -42,7 +44,7 @@ jobs:
       contents: read
     steps:
       # The pull request's merge commit with its parents, the base among them.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -77,12 +79,16 @@ jobs:
               - 'packages/ehos_contract_graph/mix.exs'
 
       - name: Only a release changes a changelog, its notes or a version
+        env:
+          RELEASE: ${{ github.event.pull_request.user.type == 'Bot' && startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           refuse() { echo "::error::$1"; failed=1; }
           failed=0
-          # The packages this pull request releases: it adds `.changes/<package>/X.Y.Z.md`, and
-          # its `mix.exs` takes that version, which it did not hold before.
+          # The packages a release's pull request releases: it adds `.changes/<package>/X.Y.Z.md`,
+          # and its `mix.exs` takes that version, which it did not hold before. No other pull
+          # request releases one, whatever it adds.
           released=$(
+            [ "$RELEASE" = "true" ] &&
             git diff --name-only --diff-filter=A HEAD^1 HEAD -- '.changes/*/*.md' |
               while IFS= read -r notes; do
                 if [[ "$notes" =~ ^\.changes/([a-z_]+)/([0-9]+\.[0-9]+\.[0-9]+)\.md$ ]]; then
@@ -114,8 +120,9 @@ jobs:
           done
           exit "$failed"
 
+      # A release's pull request writes the fragments' lines and the requirement lines itself.
       - name: A change a host can see adds a fragment for its package, or says why not
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !(github.event.pull_request.user.type == 'Bot' && startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) }}
         # The description is handed over in an environment variable, never pasted into the script,
         # so text in it cannot become a command; the template's HTML comments are dropped first.
         env:
