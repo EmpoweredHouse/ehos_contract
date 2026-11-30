@@ -1169,8 +1169,8 @@ them back to `-dev`. That assumed a release is a maintainer's sequence of edits,
 now one pull request that EHOS's shared release workflow opens from changie fragments, which an
 administrator merges and the workflow tags once the repository's checks pass on the merge commit
 ([eh-os D-205](https://github.com/EmpoweredHouse/eh-os/blob/main/docs/adr/0205-a-release-is-one-pull-request-a-workflow-opens-from-changelog-fragments-and-tags-on-its-merge-main-keeps-the-last-released-version-and-a-component-pins-another-by-a-commit.md)).
-`main` keeps each package's last released version, and a fragment's `MovesVerdict` answer raises the
-engine's minor, as the hand-written rule did.
+`main` keeps each package's last released version, and a fragment's `MovesVerdict` answer raises its
+package's minor, as the hand-written rule did for the engine.
 
 The second assumption was that a package's requirement on a sibling can trail its release by a pull
 request. Without `-dev` it cannot: Mix holds `~> 0.19.0` against the engine by path too, so a release

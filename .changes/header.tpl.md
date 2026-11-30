@@ -30,7 +30,8 @@ act on when it upgrades, and its line starts with `**Breaking:**`.
 Each package keeps its own version, and `main` keeps the version of its last release. The
 repository's tag, `vX.Y.Z`, is the engine's version. A release is one pull request that the release
 workflow opens from the fragments (`.github/workflows/release-pull-request.yml`). It moves each
-package with fragments to its next version, and leaves the others as they are. Every release moves
+package with fragments to its next version, and leaves the versions of the others as they are. It
+raises their requirements on a package it moves. Every release moves
 the engine. If only other packages changed, the engine moves by a patch, and its section says
 which packages the release holds. When a maintainer merges the release's pull request, the
 workflow checks the merge commit and tags it, and the tag publishes the release

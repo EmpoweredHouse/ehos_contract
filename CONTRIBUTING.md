@@ -347,8 +347,9 @@ changelog, in [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
   verdict": its line starts with `**Moves a verdict:**`, and the release raises the minor version. The header of
   each changelog, `.changes/header.tpl.md`, gives the rule.
 - **Only a release changes a changelog, a package's notes in `.changes/<package>/` or a version.** The
-  Changelog check fails any other pull request that does. To correct a line before its release, edit its
-  fragment.
+  Changelog check knows a release's pull request by its author, the release App, and its branch, and fails
+  any other pull request that does, except one that changes `.changes/header.tpl.md`, the header all
+  changelogs share. To correct a line before its release, edit its fragment.
 - **`main` keeps the version of each package's last release.** There is no `-dev`, and a feature's pull
   request never changes a version.
 - **A package that depends on another of this repository's names the version it needs** in its `mix.exs`
@@ -380,8 +381,8 @@ workflow tags the merge. The maintainers follow the `ehos-dev:release` skill ("W
 3. **Every release moves the engine**, because the tag `vX.Y.Z` is the engine's version. If only other
    packages changed, the engine moves by a patch, and its section says which packages the release holds:
    "Released with ehos_contract_auth 0.20.1; nothing in the engine changed."
-4. **An administrator merges the pull request.** The workflow then checks the merge commit, runs every
-   check of `ci.yml` on it once, and tags it `vX.Y.Z`. If a check fails, it opens an issue that says why,
+4. **An administrator merges the pull request.** The workflow then checks the merge commit, runs the costly
+   checks of `ci.yml` on it once, and tags it `vX.Y.Z`. If a check fails, it opens an issue that says why,
    and it makes no tag.
 5. **The tag runs `.github/workflows/release.yml`.** It releases each package whose version no earlier tag
    carried. Its Prepare job, which can only read, writes `release.json` (`mix contract.release_file` in
@@ -398,9 +399,12 @@ and that every call into ehos-tools names the commit that an `ehos_release` tag 
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,
   replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
   the next version.
-- **If the workflow refuses the merge**, read its issue. If a check failed by chance, run the failed jobs
-  again. If the cause is in the merge commit itself, revert the release's pull request and start a new
-  release.
+- **If the workflow refuses the merge**, read its issue. If a check failed by chance, run
+  `release-pull-request.yml` again with `-f action=tag -f commit=<the merge commit>`. If the cause is in the
+  merge commit itself, revert the release's pull request and start a new release. The Changelog check
+  refuses the revert, because it removes notes and moves versions back, so an administrator merges it past
+  that check. Delete the branch `release/ehos_contract-X.Y.Z` before the new release, or it refuses to
+  open.
 - **The `ehos-contract` Claude Code plugin** is the repository's skills an application uses, in
   `plugins/ehos-contract/skills/` and linked from `.claude/skills/` for work here; `review-pr` and
   `write-docs` stay this repository's alone. The plugin is a directory of its own so that nothing else
