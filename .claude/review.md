@@ -97,8 +97,8 @@ before a commit in the same command runs. Do not use these flags or their short 
 - **The first line** is `Closes #N`, `Part of #N` or `No issue: <why>`, with `owner/repo#N` for
   an issue of another repository. CI's `pr-links-issue` check reads it (`CONTRIBUTING.md`, "From an
   idea to `main`").
-- **A changelog line.** A change a host can see has its line under `## [Unreleased]` in the
-  package's `CHANGELOG.md`. Otherwise the description has a line `No changelog: <why>`, at the end
+- **A changelog fragment.** A change a host can see adds a changie fragment for its package in
+  `.changes/unreleased/`. Otherwise the description has a line `No changelog: <why>`, at the end
   of "What", which CI's `Changelog` check reads (`CONTRIBUTING.md`, "Changelogs and releases").
 - **Codes.** Outside "In short", which has none, a refusal or rule code stands in parentheses after
   its meaning: "a reaction to another context's event that leaves delivery out (X10)".
@@ -136,12 +136,13 @@ them, not against memory:
 - `.claude/skills/review-pr/SKILL.md`: what the gate already guarantees, and where a human
   reviewer's attention goes instead.
 - **The changelog** (`CONTRIBUTING.md`, "Changelogs and releases"): each package whose public API,
-  Mix tasks, what it writes or verifies, or what the dashboard reports the change touches has a line
-  under `## [Unreleased]` in its `CHANGELOG.md`, saying what changed for a host. A change a host has
-  to act on when it upgrades starts its line with `**Breaking:**`; an engine change that can move a
-  verdict, with `**Moves a verdict:**`. A change with no line says why in the description,
-  `No changelog: <why>`; the Changelog check fails the pull request otherwise. The version stays
-  `-dev`: only a release changes it (`ehos-dev:release`).
+  Mix tasks, what it writes or verifies, or what the dashboard reports the change touches has a
+  changie fragment in `.changes/unreleased/`, saying what changed for a host. A change a host has
+  to act on when it upgrades answers "Breaking" with "Yes"; an engine change that can move a
+  verdict, "Moves a verdict". A change with no fragment says why in the description,
+  `No changelog: <why>`; the Changelog check fails the pull request otherwise. Only a release
+  changes a `CHANGELOG.md`, `.changes/<package>/` or a version, and `main` keeps the last released
+  one (`ehos-dev:release`).
 - `.claude/skills/write-docs/SKILL.md`, when the change touches a public module or function: does
   its `@doc` still describe it, and does it read for a host rather than the team.
 
