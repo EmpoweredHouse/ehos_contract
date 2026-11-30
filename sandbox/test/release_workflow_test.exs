@@ -98,10 +98,72 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     assert changelog =~
              ~r/^          RELEASE: \$\{\{ github\.event\.pull_request\.user\.type == 'Bot'/m
 
-    assert changelog =~ ~r/\[ "\$RELEASE" = "true" \] &&/
+    assert changelog =~ ~r/if \[ "\$RELEASE" = "true" \]; then/
 
     assert changelog =~
              ~r/if: \$\{\{ !cancelled\(\) && !\(github\.event\.pull_request\.user\.type == 'Bot'/
+  end
+
+  # GitHub runs a step with `bash -e`, so a command that ends with a status other than 0 stops it
+  # with no message: a text test cannot see that, so the two steps run here, on a merge commit of
+  # a pull request that adds a fragment, and of one that edits a released changelog.
+  @tag :tmp_dir
+  test "changelog.yml's steps pass an ordinary pull request under bash -e, and refuse an edited " <>
+         "changelog",
+       %{tmp_dir: dir} do
+    git = fn args -> {_, 0} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true) end
+    git.(["init", "-q"])
+    File.mkdir_p!(Path.join(dir, "packages/ehos_contract"))
+    File.write!(Path.join(dir, "packages/ehos_contract/CHANGELOG.md"), "# Changelog\n")
+    File.write!(Path.join(dir, "packages/ehos_contract/mix.exs"), "  @version \"0.19.0\"\n")
+    git.(["add", "-A"])
+    git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "base"])
+    File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
+
+    File.write!(
+      Path.join(dir, ".changes/unreleased/a.yaml"),
+      "project: ehos_contract\nkind: Fixed\n"
+    )
+
+    git.(["add", "-A"])
+    git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "fragment"])
+
+    only_release =
+      step("changelog.yml", "Only a release changes a changelog, its notes or a version")
+
+    fragment = step("changelog.yml", "A change a host can see adds a fragment for its package")
+
+    for release <- ["false", "true"] do
+      assert {_, 0} = bash(dir, only_release, [{"RELEASE", release}])
+    end
+
+    env =
+      [{"EHOS_CONTRACT", "true"}, {"BODY", ""}] ++
+        for(p <- ~w(AUTH WEB GRAPH), do: {"EHOS_CONTRACT_#{p}", "false"})
+
+    assert {output, 0} = bash(dir, fragment, env)
+    assert output =~ "ehos_contract: a fragment has the change."
+
+    File.write!(Path.join(dir, "packages/ehos_contract/CHANGELOG.md"), "# Changelog\n\nEdited.\n")
+    git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", "edit"])
+
+    assert {output, 1} = bash(dir, only_release, [{"RELEASE", "false"}])
+    assert output =~ "::error::The pull request changes packages/ehos_contract/CHANGELOG.md"
+  end
+
+  defp bash(dir, script, env),
+    do: System.cmd("bash", ["-e", "-c", script], cd: dir, env: env, stderr_to_stdout: true)
+
+  # The `run:` of the named step, as the YAML block scalar gives it to bash.
+  defp step(file, name) do
+    lines = workflows()[file] |> String.split("\n")
+    from = Enum.find_index(lines, &String.starts_with?(&1, "      - name: #{name}"))
+    run = from + Enum.find_index(Enum.drop(lines, from), &(&1 == "        run: |"))
+
+    lines
+    |> Enum.drop(run + 1)
+    |> Enum.take_while(&(&1 == "" or String.starts_with?(&1, "          ")))
+    |> Enum.map_join("\n", &String.replace_prefix(&1, "          ", ""))
   end
 
   defp workflows do

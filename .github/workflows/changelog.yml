@@ -86,19 +86,21 @@ jobs:
           failed=0
           # The packages a release's pull request releases: it adds `.changes/<package>/X.Y.Z.md`,
           # and its `mix.exs` takes that version, which it did not hold before. No other pull
-          # request releases one, whatever it adds.
+          # request releases one, whatever it adds. GitHub runs the step with `bash -e`, so the
+          # substitution ends with status 0 when it lists nothing.
           released=$(
-            [ "$RELEASE" = "true" ] &&
-            git diff --name-only --diff-filter=A HEAD^1 HEAD -- '.changes/*/*.md' |
-              while IFS= read -r notes; do
-                if [[ "$notes" =~ ^\.changes/([a-z_]+)/([0-9]+\.[0-9]+\.[0-9]+)\.md$ ]]; then
-                  line="  @version \"${BASH_REMATCH[2]}\""
-                  if git show "HEAD:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null &&
-                    ! git show "HEAD^1:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null; then
-                    echo "${BASH_REMATCH[1]}"
+            if [ "$RELEASE" = "true" ]; then
+              git diff --name-only --diff-filter=A HEAD^1 HEAD -- '.changes/*/*.md' |
+                while IFS= read -r notes; do
+                  if [[ "$notes" =~ ^\.changes/([a-z_]+)/([0-9]+\.[0-9]+\.[0-9]+)\.md$ ]]; then
+                    line="  @version \"${BASH_REMATCH[2]}\""
+                    if git show "HEAD:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null &&
+                      ! git show "HEAD^1:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null; then
+                      echo "${BASH_REMATCH[1]}"
+                    fi
                   fi
-                fi
-              done
+                done
+            fi
           )
           moving=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .changie.yaml)
           header=$(git diff --name-only HEAD^1 HEAD -- .changes/header.tpl.md)
@@ -133,22 +135,11 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           # The packages of the fragments the merge commit adds or changes, one per line (changie
-          # writes `project: <key>`), and of a release, which removes its fragments and adds its
-          # notes at the version its `mix.exs` takes.
+          # writes `project: <key>`).
           projects=$(
             git diff --name-only --diff-filter=AM HEAD^1 HEAD -- .changes/unreleased |
               while IFS= read -r fragment; do
                 git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p'
-              done
-            git diff --name-only --diff-filter=A HEAD^1 HEAD -- '.changes/*/*.md' |
-              while IFS= read -r notes; do
-                if [[ "$notes" =~ ^\.changes/([a-z_]+)/([0-9]+\.[0-9]+\.[0-9]+)\.md$ ]]; then
-                  line="  @version \"${BASH_REMATCH[2]}\""
-                  if git show "HEAD:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null &&
-                    ! git show "HEAD^1:packages/${BASH_REMATCH[1]}/mix.exs" 2>/dev/null | grep -Fx "$line" >/dev/null; then
-                    echo "${BASH_REMATCH[1]}"
-                  fi
-                fi
               done
           )
           missing=()
