@@ -399,9 +399,10 @@ and that every call into ehos-tools names the commit that an `ehos_release` tag 
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,
   replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
   the next version.
-- **If the workflow refuses the merge**, read its issue. If a check failed by chance, run
-  `release-pull-request.yml` again with `-f action=tag -f commit=<the merge commit>`. If the cause is in the
-  merge commit itself, revert the release's pull request and start a new release. The Changelog check
+- **If the workflow refuses the merge**, read its issue. If a check failed by chance, select "Re-run failed
+  jobs" on its run. If the cause is a state that changed since, such as a tag that names a pin, run
+  `release-pull-request.yml` on `main` with `-f action=tag -f commit=<the merge commit>`. If the cause is in
+  the merge commit itself, revert the release's pull request and start a new release. The Changelog check
   refuses the revert, because it removes notes and moves versions back, so an administrator merges it past
   that check. Delete the branch `release/ehos_contract-X.Y.Z` before the new release, or it refuses to
   open.
