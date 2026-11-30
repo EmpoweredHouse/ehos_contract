@@ -12,8 +12,8 @@ name: check
 #
 # A release calls it too (`release-pull-request.yml`, eh-os D-205): the costly checks run once, on
 # the release's merge commit, between the release workflow's stages `merged` and `tag`. That run
-# checks out the commit it is given and restores no cache, since a cache is anyone's to write
-# from a branch, and the tag must rest on nothing but the commit.
+# checks out the commit it is given and restores no cache: a cache on main is written by earlier
+# runs of this workflow, not by the commit the tag names.
 on:
   workflow_call:
     inputs:
