@@ -36,6 +36,21 @@
           "path": "packages/ehos_contract_graph/mix.exs",
           "line": "  @version \"{version}\"",
           "project": "ehos_contract_graph"
+        },
+        {
+          "path": "packages/ehos_contract_web/mix.exs",
+          "line": "  @ehos_contract_requirement \"~> {version}\"",
+          "project": "ehos_contract"
+        },
+        {
+          "path": "packages/ehos_contract_web/mix.exs",
+          "line": "  @ehos_contract_graph_requirement \"~> {version}\"",
+          "project": "ehos_contract_graph"
+        },
+        {
+          "path": "packages/ehos_contract_auth/mix.exs",
+          "line": "  @ehos_contract_requirement \"~> {version}\"",
+          "project": "ehos_contract"
         }
       ],
       "pins": [

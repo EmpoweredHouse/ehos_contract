@@ -390,4 +390,4 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     permissions:
       contents: read
-    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@35d9f43204cecb4300025a6029994353abdfed4f # ehos_release-v0.2.0
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@c9d3157939785abd55c1fd1070571ac346f500a8 # ehos_release-v0.3.0
