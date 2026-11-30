@@ -10,7 +10,7 @@ name: check
 # can still break it together, and the first to see it is the next pull request.
 # `workflow_dispatch` runs the gate on any branch by hand.
 #
-# A release calls it too (`release-pull-request.yml`, eh-os D-205): the costly checks run once, on
+# A release calls it too (`release-pull-request.yml`, #709): the costly checks run once, on
 # the release's merge commit, between the release workflow's stages `merged` and `tag`. That run
 # checks out the commit it is given and restores no cache: a cache on main is written by earlier
 # runs of this workflow, not by the commit the tag names.
@@ -381,7 +381,7 @@ jobs:
             (cd "$out" && env -u EHOS_CONTRACT_HEX elixir "$GITHUB_WORKSPACE/.github/scripts/hex-package-deps.exs" "$out/$package")
           done
 
-  # eh-os D-205: each pin into eh-os, ehos-tools or ehos_contract that a pull request adds or moves
+  # Each pin into eh-os, ehos-tools or ehos_contract that a pull request adds or moves
   # (the packages' and the sandbox's mix.lock, the workflows, the marketplace in
   # .claude/settings.team.json, as .github/ehos-release.json lists them) names a commit its
   # producer's main contains. Pinned, as release-pull-request.yml pins ehos-release.yml, by the

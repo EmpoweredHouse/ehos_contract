@@ -1,7 +1,7 @@
 defmodule EhosContractHost.ReleaseWorkflowTest do
   @moduledoc """
   The rules `release-pull-request.yml` lives by, as ehos-tools' `set-up-a-repository.md` gives
-  them (eh-os D-205). The release App's key can push a release branch and make a tag, and the
+  them (#709). The release App's key can push a release branch and make a tag, and the
   environment `release-app` that holds it admits any workflow on `main`. So the key stays safe
   only while one workflow here names its secrets, and that workflow hands them only to ehos-tools'
   `ehos-release.yml`, at the commit an `ehos_release` tag names. The workflows are read as text:

@@ -392,7 +392,8 @@ workflow tags the merge. The maintainers follow the `ehos-dev:release` skill ("W
 
 `release-pull-request.yml` is the one workflow that names the release App's secrets. The environment
 `release-app` keeps them, and only `main` may read it. `ReleaseWorkflowTest` in `sandbox/` holds both rules,
-and that every call into ehos-tools names the commit that an `ehos_release` tag names.
+and that every call into ehos-tools names the commit that an `ehos_release` tag names. A pull request that
+moves those calls to a later `ehos_release` changes their lines in `.github/private-references.allow` too.
 
 - **Preview a release before you start it**: `gh workflow run release.yml -f ref=main` writes into the run's
   summary what a release of that commit would publish, and publishes nothing.

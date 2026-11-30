@@ -1,7 +1,7 @@
-# eh-os D-205: a release is one pull request. A maintainer starts it here (`action: open`, the
+# A release is one pull request (#709). A maintainer starts it here (`action: open`, the
 # component `ehos_contract`), and ehos-tools' `ehos-release.yml` opens it as the release App, from
 # the changie fragments, with each package at its own version and the tag at the engine's
-# (ehos-tools T-38). An administrator merges it. The push of the merge runs `merged`, which checks
+# An administrator merges it. The push of the merge runs `merged`, which checks
 # the merge commit; `checks` runs ci.yml on it once; `tag` tags it `vX.Y.Z`, and release.yml
 # publishes that tag. A refused release opens an issue that says why, and `action: tag` with the
 # merge commit runs the last three again.

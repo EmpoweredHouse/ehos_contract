@@ -1,6 +1,6 @@
-# changie writes each package's CHANGELOG.md from its fragments (eh-os D-205; ehos-tools T-34 and
-# T-38). `changie new` asks for the package, the kind, the line, whether it is breaking, the issue,
-# and for every kind whether it can move a verdict. A release, which the release workflow opens,
+# changie writes each package's CHANGELOG.md from its fragments (#709). `changie new` asks for the
+# package, the kind, the line, whether it is breaking, the issue, and for every kind whether it can
+# move a verdict. A release, which the release workflow opens,
 # batches each package's fragments into `.changes/<package>/<version>.md` and merges them into its
 # CHANGELOG.md, under the one header in `.changes/header.tpl.md`.
 changesDir: .changes

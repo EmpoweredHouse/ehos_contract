@@ -1,6 +1,6 @@
 name: Changelog
 
-# eh-os D-205, as ehos-tools' check of its own: a change a user of a package can see adds a changie
+# As the shared release workflow asks (#709): a change a user of a package can see adds a changie
 # fragment for that package in `.changes/unreleased/` (`changie new`), in its own pull request, or
 # the description says why not, on a line `No changelog: <why>` (CONTRIBUTING.md, "Changelogs and
 # releases"). A user is a host application's developer, and a package's code is what a host gets of

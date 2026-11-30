@@ -17,7 +17,7 @@ jobs:
     # Dependabot writes its own description and cannot be told to open it with
     # `No issue:`; a dependency bump needs no issue (dependabot.yml). Nor does a release's pull
     # request, which the release App opens from this repository's `release/<component>-X.Y.Z`,
-    # a branch only the App can push (eh-os D-205): its description lists the issues its
+    # a branch only the App can push (#709): its description lists the issues its
     # fragments name.
     if: >-
       ${{ github.event.pull_request.user.login != 'dependabot[bot]'

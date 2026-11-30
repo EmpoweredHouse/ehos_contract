@@ -10,3 +10,8 @@ packages/ehos_contract_auth/mix.exs:       github: "EmpoweredHouse/ehos-tools",
 packages/ehos_contract_auth/mix.exs:       github: "EmpoweredHouse/ehos-tools",
 packages/ehos_contract_auth/mix.lock:  "ehos_design": {:git, "https://github.com/EmpoweredHouse/ehos-tools.git", "8b2de14f3c6f7768c5ddb9f74f0595ec44acddd0", [sparse: "packages/ehos_design", ref: "8b2de14f3c6f7768c5ddb9f74f0595ec44acddd0"]},
 packages/ehos_contract_auth/mix.lock:  "ehos_diagrams": {:git, "https://github.com/EmpoweredHouse/ehos-tools.git", "2198050364cee447b66b010ac31dfd6df9c9262e", [sparse: "packages/ehos_diagrams", ref: "2198050364cee447b66b010ac31dfd6df9c9262e"]},
+.github/workflows/ci.yml:    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@c9d3157939785abd55c1fd1070571ac346f500a8 # ehos_release-v0.3.0
+.github/workflows/release-pull-request.yml:    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@c9d3157939785abd55c1fd1070571ac346f500a8 # ehos_release-v0.3.0
+.github/workflows/release-pull-request.yml:    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@c9d3157939785abd55c1fd1070571ac346f500a8 # ehos_release-v0.3.0
+.github/workflows/release-pull-request.yml:    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@c9d3157939785abd55c1fd1070571ac346f500a8 # ehos_release-v0.3.0
+sandbox/test/release_workflow_test.exs:  @reusable ~r{uses: EmpoweredHouse/ehos-tools/\.github/workflows/(ehos-release|ehos-pins)\.yml@(\S+)(.*)}
