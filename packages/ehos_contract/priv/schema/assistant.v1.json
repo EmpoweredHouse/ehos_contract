@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/priv/schema/assistant.v1.json",
+  "title": "ehos.assistant/v1",
+  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "capabilities", "contracts", "processes"],
+  "properties": {
+    "schema": {
+      "description": "The version of this format.",
+      "const": "ehos.assistant/v1"
+    },
+    "capabilities": {
+      "description": "Each command, query and recorded event a person may use that an assistant may see, in the order of their contracts' ids, then commands, queries and recorded events in declaration order. A hidden capability is not here.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "contracts": {
+      "description": "Every contract of the application, by id.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/contract" }
+    },
+    "processes": {
+      "description": "Every process module of the application, by id.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/process" }
+    }
+  },
+  "$defs": {
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capability",
+        "contract",
+        "kind",
+        "name",
+        "label",
+        "description",
+        "guidance",
+        "exposure",
+        "opened_by",
+        "confirm",
+        "input"
+      ],
+      "properties": {
+        "capability": {
+          "description": "The name the platform grants it by: the domain's name and the declaration's.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+        },
+        "contract": { "$ref": "#/$defs/id" },
+        "kind": {
+          "description": "A command, a query, or an event an actor records.",
+          "enum": ["command", "query", "record"]
+        },
+        "name": {
+          "description": "Its name in the contract.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "label": {
+          "description": "What the business calls it, in the client's language.",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": { "$ref": "#/$defs/description" },
+        "guidance": {
+          "description": "Text for the assistant beyond the label and the description.",
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 1000 },
+            { "type": "null" }
+          ]
+        },
+        "exposure": {
+          "description": "Listed: found when the assistant searches. Featured: offered as a tool of its own.",
+          "enum": ["listed", "featured"]
+        },
+        "opened_by": {
+          "description": "Who decided the exposure: the contract, or its domain as the default.",
+          "enum": ["contract", "domain"]
+        },
+        "confirm": {
+          "description": "Whether the person confirms it before the assistant sends it. Never true for a query.",
+          "type": "boolean"
+        },
+        "creates": {
+          "description": "A command only: whether it creates its unit, and so needs an idempotency key.",
+          "type": "boolean"
+        },
+        "input": {
+          "description": "The JSON Schema (2020-12) of what a call sends.",
+          "$ref": "#/$defs/object_schema"
+        },
+        "output": {
+          "description": "A query only: the JSON Schema (2020-12) of its answer.",
+          "$ref": "#/$defs/object_schema"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "query" } } },
+          "then": {
+            "required": ["output"],
+            "properties": { "confirm": { "const": false }, "creates": false }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "command" } } },
+          "then": { "required": ["creates"], "properties": { "output": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "record" } } },
+          "then": { "properties": { "creates": false, "output": false } }
+        }
+      ]
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "context", "context_label", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "context": {
+          "description": "The domain's context the contract belongs to.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "context_label": {
+          "description": "What the business calls the context.",
+          "anyOf": [{ "type": "string" }, { "type": "null" }]
+        },
+        "description": { "$ref": "#/$defs/description" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": {
+          "description": "What the business calls the process.",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": { "$ref": "#/$defs/description" }
+      }
+    },
+    "id": {
+      "description": "A contract's or a process module's id: the domain's name, then dotted segments.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+    },
+    "description": {
+      "description": "A few sentences for the process owner, or null where none is written.",
+      "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+    },
+    "object_schema": {
+      "description": "A closed JSON Schema object, with no reference outside itself.",
+      "type": "object",
+      "required": ["type", "properties"],
+      "properties": {
+        "type": { "const": "object" },
+        "properties": { "type": "object" }
+      }
+    }
+  }
+}

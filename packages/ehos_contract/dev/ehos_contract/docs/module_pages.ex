@@ -15,6 +15,11 @@ defmodule EhosContract.Docs.ModulePages do
 
   import EhosContract.Docs, only: [shift: 2]
 
+  # Behaviours a contract or a domain implements in its own module, which no key of the
+  # configuration names: `docs/contract.md` and their moduledocs describe them, and the
+  # page of behaviours stays the one of what a host configures in place of the engine's.
+  @in_a_model [EhosContract.Assistant]
+
   @doc "The page of the command-line tasks: `docs/cli.md`."
   @spec cli() :: String.t()
   def cli do
@@ -220,7 +225,7 @@ defmodule EhosContract.Docs.ModulePages do
 
   defp behaviour?(module) do
     function_exported?(module, :behaviour_info, 1) and
-      not function_exported?(module, :__protocol__, 1)
+      not function_exported?(module, :__protocol__, 1) and module not in @in_a_model
   end
 
   defp doc_entries(module) do

@@ -81,6 +81,10 @@ defmodule EhosContract.Process.Build do
       deadline: deadline(d.deadlines)
     }
 
+    # #713: kept only where it is written, so no process written without one moves its
+    # text digest.
+    own = if d[:description], do: Map.put(own, :description, d.description), else: own
+
     promises = Enum.map(d.promises, &promise/1)
     scenarios = Enum.map(d.scenarios, &scenario/1)
     grouped = groups(own, stages, promises, scenarios)

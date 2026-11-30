@@ -46,7 +46,8 @@ defmodule EhosContract.Contract.Dsl do
 
   defmodule Command do
     @moduledoc false
-    defstruct [:name, :label, :source, :scope, :or_rejects, by: [], emits: [], rejects: []] ++
+    defstruct [:name, :label, :description, :source, :scope, :or_rejects] ++
+                [by: [], emits: [], rejects: []] ++
                 [fields: [], constraints: [], creates: false, from: [], reads: []] ++
                 [actor_is: [], __spark_metadata__: nil]
   end
@@ -87,7 +88,7 @@ defmodule EhosContract.Contract.Dsl do
 
   defmodule Event do
     @moduledoc false
-    defstruct [:name, :label, :depends_on, :source, recorded_by: []] ++
+    defstruct [:name, :label, :description, :depends_on, :source, recorded_by: []] ++
                 [schema_version: 1, fields: [], upcasts: [], __spark_metadata__: nil]
   end
 
@@ -195,7 +196,8 @@ defmodule EhosContract.Contract.Dsl do
 
   defmodule Query do
     @moduledoc false
-    defstruct [:name, :label, :reads, :scope, :source, by: [], returns: :many, params: []] ++
+    defstruct [:name, :label, :description, :reads, :scope, :source, by: [], returns: :many] ++
+                [params: []] ++
                 [constraints: [], __spark_metadata__: nil]
   end
 
@@ -439,6 +441,12 @@ defmodule EhosContract.Contract.Dsl do
     schema: [
       name: [type: :atom, required: true, doc: "The command's name."],
       label: [type: :string, required: true, doc: "What the business calls it."],
+      description: [
+        type: :string,
+        doc:
+          "What it is for, in a few sentences for the process owner, beyond its label, " <>
+            "which the assistant document carries."
+      ],
       by: [type: {:wrap_list, :atom}, default: [], doc: "The actors who may issue it."],
       emits: [
         type: {:wrap_list, :atom},
@@ -545,6 +553,12 @@ defmodule EhosContract.Contract.Dsl do
     schema: [
       name: [type: :atom, required: true, doc: "The event's name."],
       label: [type: :string, required: true, doc: "The event, as the business states it."],
+      description: [
+        type: :string,
+        doc:
+          "What it is for, in a few sentences for the process owner, beyond its label, " <>
+            "which the assistant document carries."
+      ],
       depends_on: [type: :atom, doc: "The external system the event depends on."],
       recorded_by: [
         type: {:wrap_list, :atom},
@@ -892,6 +906,12 @@ defmodule EhosContract.Contract.Dsl do
     schema: [
       name: [type: :atom, required: true, doc: "The query's name."],
       label: [type: :string, required: true, doc: "What the business calls it."],
+      description: [
+        type: :string,
+        doc:
+          "What it is for, in a few sentences for the process owner, beyond its label, " <>
+            "which the assistant document carries."
+      ],
       reads: [type: :atom, required: true, doc: "The read model it reads."],
       by: [type: {:wrap_list, :atom}, default: [], doc: "The actors who may ask it."],
       returns: [type: {:one_of, [:many, :one]}, default: :many, doc: "Rows or one row."],

@@ -54,6 +54,12 @@ defmodule EhosContract.Contract do
           "The contract's name, required (D11): the domain's `name:`, " <>
             "then dotted snake_case segments, like `\"lending.circulation\"`; it types every " <>
             "event the contract records, `\"lending.circulation.late_fee_paid\"`."
+      ],
+      description: [
+        type: :string,
+        doc:
+          "What the contract is for, in a few sentences for its process owner, which the " <>
+            "assistant document carries."
       ]
     ]
 
@@ -73,7 +79,8 @@ defmodule EhosContract.Contract do
                 %{
                   domain: unquote(opts[:domain]),
                   context: unquote(opts[:context]),
-                  id: unquote(opts[:id])
+                  id: unquote(opts[:id]),
+                  description: unquote(opts[:description])
                 }}
       @persist {:ehos_contract_line, __ENV__.line}
     end

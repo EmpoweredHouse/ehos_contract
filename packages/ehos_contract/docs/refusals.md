@@ -39,6 +39,7 @@ modules as errors, with their codes. [The rules of the check](rules.md) lists th
 - [`D`: the domain, and the names and scopes that a contract builds on it](#refusals-d)
 - [`X`: a contract against its domain and its siblings](#refusals-x)
 - [`I`: implementations](#refusals-i)
+- [`E`: what a contract opens to an assistant](#refusals-e)
 
 <a id="refusals-n"></a>
 
@@ -224,6 +225,21 @@ fields with the fields that `ehos_contract.lock` recorded for each version.
 | `I5` | Implementation | `reject` given no atom literal, or one the enclosing command (outside one, any command of the unit) does not `rejects:` |
 | `I6` | Implementation | `issue` of a command outside the `issues:` of the enclosing reaction, or outside a reaction of any |
 | `I7` | Implementation | a macro where its kind does not allow it: `emit` and `reject` outside a unit, `issue` outside a policy or process manager |
+
+<a id="refusals-e"></a>
+
+### `E`: what a contract opens to an assistant
+
+A contract and its domain answer for each capability through `EhosContract.Assistant`.
+The compiler asks every callback after Elixir compiles the project, and refuses at the
+declaration of the capability it asked about.
+
+| Code | Checked in | What is refused |
+| --- | --- | --- |
+| `E1` | Between modules | a domain's `exposure/1` that answers `:featured`: only the contract features a capability |
+| `E2` | Between modules | a callback that answers what it may not (`exposure/1` other than `:hidden`, `:listed` or `:featured`, `guidance/1` other than text or `nil`, `confirm?/1` other than a boolean), or that raises |
+| `E3` | Between modules | guidance that is blank, or longer than 1,000 characters |
+| `E4` | Between modules | a sixth featured capability in the application, and each one after it |
 
 
 ## Next steps
