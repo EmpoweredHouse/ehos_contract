@@ -886,11 +886,13 @@
   color: var(--text-tertiary);
 }
 
-/* What the node is for, in the owner's words: a few sentences, line breaks kept. */
-.ehg-panel-description {
+/* What the node is for, in the owner's words: a few sentences, line breaks kept. Under
+   `.ehg-panel`, so its margin wins over that of the panel's other paragraphs. */
+.ehg-panel .ehg-panel-description {
   margin: 0 0 12px;
   color: var(--text-secondary);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .ehg-part {
