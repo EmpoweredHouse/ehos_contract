@@ -1,0 +1,1 @@
+Fragment issues as owner/repo#n. Correctness: no findings (each issue matches ehos_release's regex at the pinned c9d3157, right issue per line, words unchanged, <=100 cols); lost #715/#717 links accepted (closed, regex allows one). Security: no findings. Changelog rewrite confirmed: ehos_release runs changie batch then changie merge.
