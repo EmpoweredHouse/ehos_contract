@@ -22,8 +22,10 @@ defmodule Mix.Tasks.EhosContract.Assistant do
 
   The `:ehos_contract` compiler refuses what the document cannot hold: a domain that
   features a capability, an answer a callback may not give, guidance that is blank or
-  longer than 1,000 characters, more than five featured capabilities. In a project
-  without that compiler, the task refuses the same, naming each answer.
+  longer than 1,000 characters, more than five featured capabilities. The task refuses the
+  same, naming each answer. The two can count the five over different contracts: the
+  compiler counts those of the project it compiles, and the task those of
+  `config :ehos_contract, applications:`, which can name more than one application.
 
   Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
   and labels are in the client's language. Mix also prints the compile to the standard

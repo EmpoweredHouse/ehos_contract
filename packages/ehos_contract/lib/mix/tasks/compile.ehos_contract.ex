@@ -28,6 +28,10 @@ defmodule Mix.Tasks.Compile.EhosContract do
     application.
   - The name of each command, query and recorded event is unique in its domain.
   - A process module agrees with the contracts whose events it includes.
+  - What a contract and its domain open to an AI assistant (`EhosContract.Assistant`): a
+    domain features nothing, each answer is one its callback may give, guidance fits, and the
+    application features at most five capabilities. To check this, the compiler calls the
+    callbacks of each contract and domain that implements the behaviour, for each capability.
 
   These rules leave two things open. `mix ehos_contract.check` reports them, but it
   does not refuse them:

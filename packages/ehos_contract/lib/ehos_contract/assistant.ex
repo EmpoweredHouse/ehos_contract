@@ -63,6 +63,12 @@ defmodule EhosContract.Assistant do
   A module implements the behaviour only when it declares it with `@behaviour`: a
   function of the same name in a module that does not is not asked.
 
+  **The callbacks run at compile time.** The `:ehos_contract` compiler calls them on each
+  compile, and `mix ehos_contract.check` and `mix ehos_contract.assistant` call them too,
+  before the application starts. Answer from the capability alone: read no database, no
+  configuration of the running application and no network. A callback that raises is
+  refused, and one that waits slows every compile.
+
   ## What is refused
 
   The `:ehos_contract` compiler asks each callback about each capability after Elixir

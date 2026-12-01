@@ -537,6 +537,9 @@ def exposure(_capability), do: :hidden
   does not undo its domain's `true`.
 - A callback that raises, or gives an answer that it cannot give, stops the compile
   ([`E2`](refusals.md#refusals-e)).
+- The compiler calls the callbacks on each compile, before the application starts. Answer from
+  the capability alone. Do not read a database, the network or the configuration of the running
+  application.
 
 Write the document that the platform takes with a deployment:
 

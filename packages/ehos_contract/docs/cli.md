@@ -37,6 +37,10 @@ Add the compiler to the project, after the compilers of Elixir:
   application.
 - The name of each command, query and recorded event is unique in its domain.
 - A process module agrees with the contracts whose events it includes.
+- What a contract and its domain open to an AI assistant (`EhosContract.Assistant`): a
+  domain features nothing, each answer is one its callback may give, guidance fits, and the
+  application features at most five capabilities. To check this, the compiler calls the
+  callbacks of each contract and domain that implements the behaviour, for each capability.
 
 These rules leave two things open. `mix ehos_contract.check` reports them, but it
 does not refuse them:
@@ -87,8 +91,10 @@ capability stays hidden, and the document lists none.
 
 The `:ehos_contract` compiler refuses what the document cannot hold: a domain that
 features a capability, an answer a callback may not give, guidance that is blank or
-longer than 1,000 characters, more than five featured capabilities. In a project
-without that compiler, the task refuses the same, naming each answer.
+longer than 1,000 characters, more than five featured capabilities. The task refuses the
+same, naming each answer. The two can count the five over different contracts: the
+compiler counts those of the project it compiles, and the task those of
+`config :ehos_contract, applications:`, which can name more than one application.
 
 Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
 and labels are in the client's language. Mix also prints the compile to the standard
