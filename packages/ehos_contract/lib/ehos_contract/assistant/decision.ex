@@ -142,13 +142,13 @@ defmodule EhosContract.Assistant.Decision do
            )
          ]}
 
-      String.length(text) > Assistant.max_guidance() ->
+      code_points(text) > Assistant.max_guidance() ->
         {nil,
          [
            problem(
              capability,
              :guidance,
-             "#{inspect(module)} answers guidance of #{String.length(text)} characters for " <>
+             "#{inspect(module)} answers guidance of #{code_points(text)} characters for " <>
                "#{describe(capability)}; an assistant takes at most " <>
                "#{Assistant.max_guidance()}"
            )
@@ -158,6 +158,10 @@ defmodule EhosContract.Assistant.Decision do
         {text, []}
     end
   end
+
+  # As JSON Schema's `maxLength` counts: a letter with a combining mark is two, which bounds
+  # the bytes as a count of graphemes would not.
+  defp code_points(text), do: text |> String.codepoints() |> length()
 
   defp guidance_answer(capability, module, other),
     do: {nil, [invalid(capability, module, :guidance, other)]}

@@ -40,6 +40,8 @@ defmodule EhosContract.AssistantTest do
         @impl EhosContract.Assistant
         def guidance(%Capability{name: :long_c}), do: String.duplicate("a", 1001)
         def guidance(%Capability{name: :blank_c}), do: "  "
+        # 600 letters, each an "a" and a combining ogonek: 1,200 code points.
+        def guidance(%Capability{name: :decomposed_c}), do: String.duplicate("a\u0328", 600)
         def guidance(%Capability{name: :raising_c}), do: raise("no guidance here")
         def guidance(_capability), do: "From the domain."
 
@@ -338,6 +340,22 @@ defmodule EhosContract.AssistantTest do
              ) =~ "answer nil for none"
 
       assert length(violations) == 2
+    end
+  end
+
+  describe "E3: guidance is counted as JSON Schema counts it" do
+    # JSON Schema's `maxLength` counts code points, and a letter written with a combining mark is
+    # two of them: guidance counted in graphemes would pass here and fail the document's schema.
+    test "guidance of 600 letters in 1,200 code points" do
+      violations = links([contract("AssistDecomposed", "decomposed", "")])
+
+      assert assert_linked(
+               violations,
+               "E3: #{inspect(@domain)} answers guidance of 1200 characters for " <>
+                 "command :decomposed_c",
+               "assist_decomposed.ex",
+               7
+             ) =~ "an assistant takes at most 1000"
     end
   end
 
