@@ -202,7 +202,8 @@ defmodule EhosContract.MixProject do
           EhosContract.Receipt,
           EhosContract.Meta,
           EhosContract.Clock,
-          EhosContract.Plug
+          EhosContract.Plug,
+          EhosContract.Form
         ],
         "The log": [
           EhosContract.Event,
