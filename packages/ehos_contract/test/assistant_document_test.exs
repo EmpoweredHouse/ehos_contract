@@ -34,66 +34,7 @@ defmodule EhosContract.AssistantDocumentTest do
       "assist_doc_clinic.ex"
     )
 
-    compile(
-      """
-      defmodule #{inspect(@contract)} do
-        use EhosContract.Contract,
-          domain: #{inspect(@domain)},
-          context: :visits,
-          id: "doc.visits",
-          description: "Visits, from booking to arrival."
-
-        @behaviour EhosContract.Assistant
-
-        aggregate :visit, "Visit" do
-          identity :visit_id, generated: :uuid
-
-          command :book_visit, "Book a visit",
-            description: "Books a visit for a patient.",
-            by: :reception,
-            emits: :visit_booked,
-            creates: true do
-            field :patient, :string
-            field :desk, :string, supplied_by: :host
-          end
-
-          event :visit_booked, "Visit booked" do
-            field :patient, :string
-            field :desk, :string
-          end
-
-          event :patient_arrived, "Patient arrived", recorded_by: :reception do
-            field :arrived_at, :timestamp
-          end
-        end
-
-        read_model :visits, "Visits", projects: :visit_booked do
-          field :visit_id, :id
-          field :patient, :string
-        end
-
-        query :visits_of_patient, "Visits of a patient", reads: :visits, by: :reception do
-          param :patient, :string
-        end
-
-        @impl EhosContract.Assistant
-        def exposure(%EhosContract.Assistant.Capability{kind: :query}), do: :featured
-
-        def exposure(_capability), do: :listed
-
-        @impl EhosContract.Assistant
-        def guidance(%EhosContract.Assistant.Capability{kind: :command}),
-          do: "Ask for the patient's name."
-
-        def guidance(_capability), do: nil
-
-        @impl EhosContract.Assistant
-        def confirm?(%EhosContract.Assistant.Capability{kind: :command}), do: true
-        def confirm?(_capability), do: false
-      end
-      """,
-      "assist_doc_visits.ex"
-    )
+    compile(visits_source(), "assist_doc_visits.ex")
 
     compile(
       """
@@ -133,6 +74,66 @@ defmodule EhosContract.AssistantDocumentTest do
     )
 
     :ok
+  end
+
+  defp visits_source do
+    """
+    defmodule #{inspect(@contract)} do
+      use EhosContract.Contract,
+        domain: #{inspect(@domain)},
+        context: :visits,
+        id: "doc.visits",
+        description: "Visits, from booking to arrival."
+
+      @behaviour EhosContract.Assistant
+
+      aggregate :visit, "Visit" do
+        identity :visit_id, generated: :uuid
+
+        command :book_visit, "Book a visit",
+          description: "Books a visit for a patient.",
+          by: :reception,
+          emits: :visit_booked,
+          creates: true do
+          field :patient, :string
+          field :desk, :string, supplied_by: :host
+        end
+
+        event :visit_booked, "Visit booked" do
+          field :patient, :string
+          field :desk, :string
+        end
+
+        event :patient_arrived, "Patient arrived", recorded_by: :reception do
+          field :arrived_at, :timestamp
+        end
+      end
+
+      read_model :visits, "Visits", projects: :visit_booked do
+        field :visit_id, :id
+        field :patient, :string
+      end
+
+      query :visits_of_patient, "Visits of a patient", reads: :visits, by: :reception do
+        param :patient, :string
+      end
+
+      @impl EhosContract.Assistant
+      def exposure(%EhosContract.Assistant.Capability{kind: :query}), do: :featured
+
+      def exposure(_capability), do: :listed
+
+      @impl EhosContract.Assistant
+      def guidance(%EhosContract.Assistant.Capability{kind: :command}),
+        do: "Ask for the patient's name."
+
+      def guidance(_capability), do: nil
+
+      @impl EhosContract.Assistant
+      def confirm?(%EhosContract.Assistant.Capability{kind: :command}), do: true
+      def confirm?(_capability), do: false
+    end
+    """
   end
 
   defp document, do: Document.build([@hidden, @contract], [@process])
@@ -323,5 +324,25 @@ defmodule EhosContract.AssistantDocumentTest do
 
     agreement = EhosContract.Digest.agreement(model)
     refute Map.has_key?(agreement, :description)
+  end
+
+  # The same contract with no description, under the same id: its version and every
+  # declaration's digest are the agreement's, and the words alone differ.
+  test "a description changes no version and no declaration's digest" do
+    source =
+      visits_source()
+      |> String.replace("AssistDocVisits", "AssistDocVisitsBare")
+      |> String.replace(~r/\n\s*description:\s*"[^"]*",/u, "")
+      |> String.replace(~r/,\n\s*description:\s*"[^"]*"\n/u, "\n")
+
+    refute source =~ "description:"
+    compile(source, "assist_doc_visits_bare.ex")
+
+    with_words = EhosContract.Model.fetch(@contract)
+    bare = EhosContract.Model.fetch(EhosContract.Fixtures.AssistDocVisitsBare)
+
+    assert bare.version == with_words.version
+    assert bare.digests == with_words.digests
+    refute bare.text_digest == with_words.text_digest
   end
 end
