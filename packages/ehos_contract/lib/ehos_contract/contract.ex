@@ -59,7 +59,7 @@ defmodule EhosContract.Contract do
         type: :string,
         doc:
           "What the contract is for, in a few sentences for its process owner, which the " <>
-            "assistant document carries."
+            "assistant document carries; at most 500 characters."
       ]
     ]
 

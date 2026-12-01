@@ -232,7 +232,8 @@ fields with the fields that `ehos_contract.lock` recorded for each version.
 
 A contract and its domain answer for each capability through `EhosContract.Assistant`.
 The compiler asks every callback after Elixir compiles the project, and refuses at the
-declaration of the capability it asked about.
+declaration of the capability it asked about. A description is refused when its module
+compiles.
 
 | Code | Checked in | What is refused |
 | --- | --- | --- |
@@ -240,6 +241,7 @@ declaration of the capability it asked about.
 | `E2` | Between modules | a callback that answers what it may not (`exposure/1` other than `:hidden`, `:listed` or `:featured`, `guidance/1` other than text or `nil`, `confirm?/1` other than a boolean), or that raises |
 | `E3` | Between modules | guidance that is blank, or longer than 1,000 characters |
 | `E4` | Between modules | a sixth featured capability in the application, and each one after it |
+| `E5` | One module | a `description:` longer than 500 characters, on a command, a query or an event, or in the `use` of a contract or a process module |
 
 
 ## Next steps

@@ -445,7 +445,7 @@ defmodule EhosContract.Contract.Dsl do
         type: :string,
         doc:
           "What it is for, in a few sentences for the process owner, beyond its label, " <>
-            "which the assistant document carries."
+            "which the assistant document carries; at most 500 characters."
       ],
       by: [type: {:wrap_list, :atom}, default: [], doc: "The actors who may issue it."],
       emits: [
@@ -557,7 +557,7 @@ defmodule EhosContract.Contract.Dsl do
         type: :string,
         doc:
           "What it is for, in a few sentences for the process owner, beyond its label, " <>
-            "which the assistant document carries."
+            "which the assistant document carries; at most 500 characters."
       ],
       depends_on: [type: :atom, doc: "The external system the event depends on."],
       recorded_by: [
@@ -910,7 +910,7 @@ defmodule EhosContract.Contract.Dsl do
         type: :string,
         doc:
           "What it is for, in a few sentences for the process owner, beyond its label, " <>
-            "which the assistant document carries."
+            "which the assistant document carries; at most 500 characters."
       ],
       reads: [type: :atom, required: true, doc: "The read model it reads."],
       by: [type: {:wrap_list, :atom}, default: [], doc: "The actors who may ask it."],

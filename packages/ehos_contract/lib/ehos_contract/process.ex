@@ -72,7 +72,7 @@ defmodule EhosContract.Process do
         type: :string,
         doc:
           "What the process is for, in a few sentences for its process owner, which the " <>
-            "assistant document carries."
+            "assistant document carries; at most 500 characters."
       ],
       domain: [type: :atom, required: true, doc: "The application's domain module."],
       accountable: [type: :atom, doc: "The actor a finding about the process is addressed to."],
