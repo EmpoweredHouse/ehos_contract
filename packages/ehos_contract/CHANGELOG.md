@@ -61,9 +61,10 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 - `mix ehos_contract.assistant --output assistant.json` writes the assistant document,
   `ehos.assistant/v1`: each open capability with its label, description, guidance, confirmation and
   the JSON Schema of what it takes, and each contract and process module with its description. Its
-  JSON Schema is `EhosContract.Assistant.Document.schema_path/0`. The schema refuses a name or an id
-  with a line break in every validator, an id with a version segment such as `v1` or longer than 100
-  characters, and a description longer than 500 characters, as the engine does. (#713, #715, #717)
+  JSON Schema is `EhosContract.Assistant.Document.schema_path/0`. The schema refuses what the engine
+  never writes: a name or an id with a character outside its pattern, a line break included, in
+  every validator; a name longer than 255 characters; an id with a version segment such as `v1` or
+  longer than 100 characters; and a description longer than 500 characters. (#713, #715, #717)
 - An optional `description:` on a command, a query, an event, and in the `use` of a contract and of
   a process module: a few sentences for the process owner, which the assistant document carries. It
   has at most 500 characters, counted as Unicode code points: a longer one does not compile (`E5`).

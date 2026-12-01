@@ -10,7 +10,7 @@ defmodule EhosContract.AssistantDescriptionsTest do
 
   @over String.duplicate("a", 501)
   # 300 letters, each an "a" and a combining ogonek: 600 code points.
-  @decomposed String.duplicate("ą", 300)
+  @decomposed String.duplicate("a\u0328", 300)
 
   @process """
     correlate :visit_id
@@ -77,8 +77,12 @@ defmodule EhosContract.AssistantDescriptionsTest do
     end
 
     test "in a process module's use" do
-      assert refuse_process("LongProcessDescription", @process, description: @over) =~
-               "E5: the process has a description of 501 characters"
+      assert_refused(
+        process_module("LongProcessDescription", @process, description: @over),
+        "long_process_description.ex",
+        "E5: the process has a description of 501 characters",
+        2
+      )
     end
 
     # JSON Schema's `maxLength` counts code points: a description counted in graphemes

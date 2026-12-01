@@ -431,6 +431,15 @@ defmodule EhosContract.AssistantDocumentTest do
       {"capabilities", Map.put(command, "name", command["name"] <> "\n")},
       {"capabilities", Map.put(command, "contract", command["contract"] <> "\n")},
       {"capabilities", Map.put(command, "contract", "doc.v1")},
+      # Java's `$` also matches before a final "\r", U+0085, U+2028 or U+2029.
+      {"capabilities", Map.put(command, "name", command["name"] <> "\r")},
+      {"capabilities", Map.put(command, "name", command["name"] <> "\u2028")},
+      {"capabilities", Map.put(command, "capability", command["capability"] <> "\u0085")},
+      {"capabilities", Map.put(command, "name", String.duplicate("a", 256))},
+      {"capabilities", put_in(command, ["input", "properties"], %{"Patient\n" => string()})},
+      {"capabilities", put_in(command, ["input", "required"], ["patient\r"])},
+      {"capabilities",
+       put_in(command, ["input", "properties", "patient", "x-ehos-contract-subject"], "x\n")},
       {"capabilities", Map.put(command, "description", over)},
       {"capabilities",
        put_in(command, ["input", "properties", "patient", "x-ehos-contract-type"], "string\n")},
@@ -452,13 +461,13 @@ defmodule EhosContract.AssistantDocumentTest do
     end
 
     # What the engine's id admits beside a version: a segment that only starts like one,
-    # 100 bytes, and a description of 500 code points.
+    # 100 bytes, and a description of 500 code points, each "ą" precomposed.
     accepted = [
       {"contracts", Map.put(contract, "id", "doc.v0")},
       {"contracts", Map.put(contract, "id", "doc.v01.vat")},
       {"contracts", Map.put(contract, "id", "doc.v1x")},
       {"contracts", Map.put(contract, "id", String.slice(long_id, 0, 100))},
-      {"contracts", Map.put(contract, "description", String.duplicate("ą", 500))}
+      {"contracts", Map.put(contract, "description", String.duplicate("\u0105", 500))}
     ]
 
     for {key, entry} <- accepted do
