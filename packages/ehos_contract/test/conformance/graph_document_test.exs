@@ -69,6 +69,45 @@ defmodule EhosContract.GraphDocumentTest do
     end
   end
 
+  # #724: an event with a description, a sibling that consumes it, and a process that
+  # includes it, so each document an event is in carries it. Invented.
+  defmodule Desks do
+    @moduledoc false
+    use EhosContract.Contract,
+      domain: DispatchRig.Domain,
+      context: :ledger,
+      id: "dispatch_rig.graph_desks"
+
+    aggregate :desk, "Desk" do
+      identity :desk_id
+      command :open_desk, "Open a desk", by: :auditor, emits: :desk_opened
+
+      event :desk_opened, "Desk opened",
+        description: "A desk takes deposits from now on.\nIt closes at the end of the day."
+    end
+  end
+
+  defmodule DeskWatch do
+    @moduledoc false
+    use EhosContract.Contract,
+      domain: DispatchRig.Domain,
+      context: :ledger,
+      id: "dispatch_rig.graph_desk_watch"
+
+    consumes Desks, :desk_opened
+  end
+
+  defmodule DeskRun do
+    @moduledoc false
+    use EhosContract.Process,
+      id: "dispatch_rig.graph_desk_run",
+      domain: DispatchRig.Domain,
+      label: "Desk"
+
+    correlate :desk_id
+    stage :desk, include: [{Desks, [:desk_opened]}]
+  end
+
   # The registry's, and this file's, one of them with fields that identify units; and
   # every process module's.
   defp documents do
@@ -1076,6 +1115,94 @@ defmodule EhosContract.GraphDocumentTest do
       d = Document.contract(BusRig.Stock)
       assert [_ | _] = d["nodes"]["publication"]
       assert Enum.all?(d["nodes"]["publication"], &(&1["label"] == nil))
+    end
+  end
+
+  # #724: what a declaration is for, in the owner's words, on its node and on the
+  # document of a contract or a process module; a document without one as it was.
+  describe "a description" do
+    defp describe_all(declarations, words),
+      do: Enum.map(declarations, &Map.put(&1, :description, words))
+
+    defp valid!(document) do
+      case JSV.validate(document, schema()) do
+        {:ok, _} -> document
+        {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+      end
+    end
+
+    # The document with every description taken out, and its digest, which they move.
+    defp undescribed(document) do
+      nodes =
+        Map.new(document["nodes"], fn {kind, ns} ->
+          {kind, Enum.map(ns, &Map.delete(&1, "description"))}
+        end)
+
+      document |> Map.drop(["description", "digest"]) |> Map.put("nodes", nodes)
+    end
+
+    defp till(words) do
+      ValueRig.Till
+      |> Model.fetch()
+      |> Map.put(:description, words)
+      |> Map.update!(:commands, &describe_all(&1, words))
+      |> Map.update!(:events, &describe_all(&1, words))
+      |> Map.update!(:queries, &describe_all(&1, words))
+    end
+
+    test "is on a command's, an event's and a query's node, and on the contract's document" do
+      words = "What it is for, in the owner's words."
+      document = valid!(Document.contract(till(words)))
+      plain = Document.contract(ValueRig.Till)
+
+      assert document["description"] == words
+
+      for kind <- ["command", "event", "query"] do
+        assert document["nodes"][kind] != []
+        for n <- document["nodes"][kind], do: assert(n["description"] == words, n["id"])
+      end
+
+      assert undescribed(document) == Map.delete(plain, "digest")
+      refute document["digest"] == plain["digest"]
+    end
+
+    test "is on a process module's node and document, and on each node of its domain's" do
+      words = "One episode, from referral to closing."
+      run = UniversalityGate.TreatmentEpisodeRun |> Model.fetch() |> Map.put(:description, words)
+
+      process = valid!(Document.process(run))
+      assert process["description"] == words
+      assert [%{"description" => ^words}] = process["nodes"]["process"]
+
+      domain = valid!(Document.domain(UniversalityGate.Domain, [run | Registry.contracts()]))
+      assert [%{"description" => ^words}] = domain["nodes"]["process"]
+
+      described = till("What the till is for.")
+      domain = valid!(Document.domain(ValueRig.Domain, [described]))
+      assert [%{"description" => "What the till is for."}] = domain["nodes"]["contract"]
+    end
+
+    test "of an event is on its node in each document it is in" do
+      words = "A desk takes deposits from now on.\nIt closes at the end of the day."
+      id = "event:dispatch_rig.graph_desks:desk_opened"
+      on = fn document, kind -> Enum.find(document["nodes"][kind], &(&1["id"] == id)) end
+
+      assert on.(valid!(Document.contract(Desks)), "event")["description"] == words
+      assert on.(valid!(Document.process(DeskRun)), "event")["description"] == words
+
+      # Under the name it has in the sibling, with the sibling's description.
+      watch = valid!(Document.contract(DeskWatch))
+
+      assert [%{"declared_as" => ^id, "description" => ^words}] = watch["nodes"]["event"]
+
+      # In the domain's, as an event that crosses from one contract to another.
+      domain = valid!(Document.domain(DispatchRig.Domain, [Desks, DeskWatch, DeskRun]))
+      assert on.(domain, "event")["description"] == words
+    end
+
+    test "that is blank is none: the document is the one without it, digest and all" do
+      assert Document.contract(till("  ")) == Document.contract(ValueRig.Till)
+      assert Document.contract(till("")) == Document.contract(ValueRig.Till)
     end
   end
 

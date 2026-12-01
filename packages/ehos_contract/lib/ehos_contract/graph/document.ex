@@ -65,14 +65,14 @@ defmodule EhosContract.Graph.Document do
   The document of `contract`: its graph of facts under `nodes`, `relations` and
   `scenarios`, with what it is — the contract's `id:` as `contract`, which names it
   outside the code, its `module`, the domain it names, the id of its context, its
-  `version` — and the document's `digest`.
+  `version`, its `description` where one is written — and the document's `digest`.
   """
   @spec contract(module() | map()) :: map()
   def contract(contract) do
     model = Model.fetch(contract)
     facts = Graph.Facts.contract(model)
 
-    seal(%{
+    %{
       "schema" => @schema,
       "kind" => "contract",
       "contract" => model.id,
@@ -83,7 +83,9 @@ defmodule EhosContract.Graph.Document do
       "nodes" => Model.json_data(facts.nodes),
       "relations" => Model.json_data(facts.relations),
       "scenarios" => Model.json_data(facts.scenarios)
-    })
+    }
+    |> described(model)
+    |> seal()
   end
 
   @doc """
@@ -96,7 +98,8 @@ defmodule EhosContract.Graph.Document do
   fulfil (`fulfils`) or otherwise settle (`or_else`) each and the systems each waits on
   through an earlier step (`waits_on`), and the actor
   `accountable_for` it — with what it is: its `id:` as `process`, its `module`, the
-  domain it names, its `label` and `version`, and the document's `digest`.
+  domain it names, its `label`, its `description` where one is written and its
+  `version`, and the document's `digest`.
 
       EhosContract.Graph.Document.process(Fulfilment.Processes.Order)
       #=> %{"kind" => "process", "process" => "fulfilment.order", ...}
@@ -119,7 +122,7 @@ defmodule EhosContract.Graph.Document do
 
     facts = Graph.Facts.process(model)
 
-    seal(%{
+    %{
       "schema" => @schema,
       "kind" => "process",
       "process" => model.id,
@@ -129,7 +132,18 @@ defmodule EhosContract.Graph.Document do
       "version" => model.version,
       "nodes" => Model.json_data(facts.nodes),
       "relations" => Model.json_data(facts.relations)
-    })
+    }
+    |> described(model)
+    |> seal()
+  end
+
+  # A document has a `description` only where its contract or process module writes one,
+  # so a document without one is as it was.
+  defp described(document, model) do
+    case Model.description(model) do
+      nil -> document
+      text -> Map.put(document, "description", text)
+    end
   end
 
   @doc """

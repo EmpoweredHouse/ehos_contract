@@ -10,9 +10,10 @@ defmodule EhosContract.GraphRenderer.Panel do
   # the scenarios behind an arrow those whose `covers` names it. Nothing is derived from
   # the DSL's meaning; that is the engine's, and it is in the document already.
   #
-  # The client's words — labels, terms, rules, scenario descriptions — are shown as the
-  # client wrote them; the sentences around them are the renderer's, in English. A node
-  # named in a panel is a button that shows it, whether or not the view draws it.
+  # The client's words — labels, descriptions, terms, rules, scenario descriptions — are
+  # shown as the client wrote them; the sentences around them are the renderer's, in
+  # English. A node named in a panel is a button that shows it, whether or not the view
+  # draws it.
   #
   # | Selected | The panel shows |
   # | --- | --- |
@@ -117,6 +118,7 @@ defmodule EhosContract.GraphRenderer.Panel do
       kind={words(@kind)}
       title={@node["label"] || @node["name"]}
       name={@ctx.code? && @node["label"] && @node["name"]}
+      description={@node["description"]}
       ctx={@ctx}
     >
       <.body kind={@kind} node={@node} ctx={@ctx} />
@@ -131,11 +133,13 @@ defmodule EhosContract.GraphRenderer.Panel do
   attr :kind, :string, required: true
   attr :title, :string, required: true
   attr :name, :string, default: nil
+  attr :description, :string, default: nil
   attr :ctx, :map, required: true
   slot :inner_block, required: true
 
   # The sidebar: its left edge, which the hook drags to set its width, a header with the
-  # close button, and a body that scrolls.
+  # close button and, where the node has one, its description in the owner's words (#724),
+  # and a body that scrolls.
   defp frame(assigns) do
     ~H"""
     <aside class="ehg-panel" aria-label="Selected">
@@ -150,6 +154,7 @@ defmodule EhosContract.GraphRenderer.Panel do
           </button>
           <p :if={@name} class="ehg-panel-name">{@name}</p>
         </header>
+        <p :if={@description} class="ehg-panel-description">{@description}</p>
         <%!-- #490: the facts of the code, folded; the server never patches the fold, so it stays
         as the reader left it from one selection to the next. --%>
         <details :if={@ctx.code?} id={"#{@ctx.id}-tech"} class="ehg-tech" phx-update="ignore">

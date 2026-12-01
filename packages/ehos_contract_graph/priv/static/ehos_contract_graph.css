@@ -718,6 +718,12 @@
   margin: 0;
   color: var(--text-tertiary);
 }
+.ehg-panel .ehg-panel-description {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .ehg-part {
   margin: 0 0 12px;
   padding-top: 8px;

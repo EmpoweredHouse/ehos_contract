@@ -171,7 +171,7 @@ defmodule EhosContract.Assistant.Document do
       "kind" => Atom.to_string(c.kind),
       "name" => Atom.to_string(c.name),
       "label" => declaration.label,
-      "description" => written(Map.get(declaration, :description)),
+      "description" => Model.description(declaration),
       "guidance" => decision.guidance,
       "exposure" => Atom.to_string(decision.exposure),
       "opened_by" => Atom.to_string(decision.opened_by),
@@ -217,7 +217,7 @@ defmodule EhosContract.Assistant.Document do
       "id" => model.id,
       "context" => Atom.to_string(model.context),
       "context_label" => context && context.label,
-      "description" => written(Map.get(model, :description))
+      "description" => Model.description(model)
     }
   end
 
@@ -225,13 +225,9 @@ defmodule EhosContract.Assistant.Document do
     %{
       "id" => model.id,
       "label" => model.label,
-      "description" => written(Map.get(model, :description))
+      "description" => Model.description(model)
     }
   end
-
-  # A blank description is none.
-  defp written(nil), do: nil
-  defp written(text), do: if(String.trim(text) == "", do: nil, else: text)
 
   defp ordered(%{} = map) do
     map

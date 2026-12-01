@@ -25,6 +25,11 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+### Added
+
+- The graph's panel shows the description of a command, a query, an event, a process and a contract
+  under its title, where the contract or the process module writes one. (#724)
+
 ## [0.15.0] - 2026-11-28
 
 ### Changed
