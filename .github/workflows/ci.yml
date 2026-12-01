@@ -89,7 +89,7 @@ jobs:
     steps:
       # No token is left in .git/config: the dependencies' code runs while they compile,
       # and nothing after the checkout needs git to authenticate.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # A release's merge commit; otherwise the event's own.
           ref: ${{ inputs.commit }}
@@ -114,7 +114,7 @@ jobs:
       # own suite and then each package's `mix check` as a separate project.
       - name: Cache sandbox deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: sandbox/deps
           key: sandbox-deps-${{ matrix.name }}-${{ runner.os }}-${{ hashFiles('sandbox/mix.lock') }}
@@ -132,7 +132,7 @@ jobs:
       # packages' entries with these keys and `path` texts copied: change them there too.
       - name: Cache engine deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             packages/ehos_contract/deps/*
@@ -145,7 +145,7 @@ jobs:
       # docs.yml copies this key and path.
       - name: Cache dashboard foundation deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: packages/ehos_contract_web/deps
           key: ehos-contract-web-deps-${{ matrix.name }}-${{ runner.os }}-${{ hashFiles('packages/ehos_contract_web/mix.lock') }}
@@ -156,7 +156,7 @@ jobs:
       # docs.yml copies this key and path.
       - name: Cache credential verifier deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             packages/ehos_contract_auth/deps/*
@@ -169,7 +169,7 @@ jobs:
       # docs.yml copies this key and path.
       - name: Cache graph renderer deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             packages/ehos_contract_graph/deps/*
@@ -204,7 +204,7 @@ jobs:
 
       - name: Cache compiled deps
         if: ${{ !inputs.release }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             sandbox/_build/*/lib/*
@@ -313,7 +313,7 @@ jobs:
     steps:
       # No token is left in .git/config: the dependencies' code runs while they are fetched
       # and compiled.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # A release's merge commit; otherwise the event's own.
           ref: ${{ inputs.commit }}
@@ -360,7 +360,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
