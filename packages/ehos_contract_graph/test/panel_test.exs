@@ -81,6 +81,50 @@ defmodule EhosContract.GraphRenderer.PanelTest do
     end
   end
 
+  # #724: a node's description, in the owner's words, under its title, for both readers.
+  describe "a description" do
+    # `document` with `words` on the node `id` of `kind`.
+    defp describe_node(document, kind, id, words) do
+      update_in(document, ["nodes", kind], fn nodes ->
+        Enum.map(nodes, &if(&1["id"] == id, do: Map.put(&1, "description", words), else: &1))
+      end)
+    end
+
+    test "stands under a command's title, for the engineer and the owner" do
+      id = "command:fulfilment.warehouse:assign_pick_list"
+      words = "Gives a picker the list of what to pick.\nOne list a picker at a time."
+
+      document =
+        "fulfilment.warehouse" |> Fixtures.document() |> describe_node("command", id, words)
+
+      flat = Enum.join(String.split(words), " ")
+
+      for audience <- [:engineering, :owner] do
+        text = open(document, id, :all, nil, audience)
+        at = :binary.match(text, flat)
+        assert at != :nomatch, "#{audience}: #{text}"
+        assert at > :binary.match(text, "Assign a pick list to a picker")
+        assert at < :binary.match(text, "Who may issue it")
+      end
+    end
+
+    test "stands under a process's title" do
+      id = "process:fulfilment.order"
+      document = describe_node(Fixtures.order_with_other_way(), "process", id, "One order.")
+
+      assert open(document, id, :process) =~
+               ~r/^process An order, from its placing to its delivery .*One order\. Technical/
+    end
+
+    test "a node without one shows none" do
+      html =
+        Fixtures.document("fulfilment.warehouse")
+        |> panel({:node, %{kind: "command", facts: %{"id" => "c", "name" => "c"}}})
+
+      refute html =~ "ehg-panel-description"
+    end
+  end
+
   describe "a command and an event (point 6)" do
     test "a command: who may issue it with the grant EHOS gives, its scope, its fields" do
       text = open("fulfilment.warehouse", "command:fulfilment.warehouse:assign_pick_list")

@@ -886,6 +886,13 @@
   color: var(--text-tertiary);
 }
 
+/* What the node is for, in the owner's words: a few sentences, line breaks kept. */
+.ehg-panel-description {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  white-space: pre-line;
+}
+
 .ehg-part {
   margin: 0 0 12px;
   padding-top: 8px;

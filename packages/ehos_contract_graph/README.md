@@ -38,7 +38,8 @@ The package draws 7 pictures, which it calls *views*:
 An eighth view, `:all`, draws each node and relation of a document. It is the test bed of the
 drawing layer. `EhosContract.GraphRenderer.View` says what each view shows.
 
-The panel says what the reader selected, from the document alone. Some examples:
+The panel says what the reader selected, from the document alone. Under the title, it shows the
+description of the node, if the document has one. Some examples:
 
 - for a command: its fields, and who can issue it;
 - for an event: its fields, and where it comes from;
