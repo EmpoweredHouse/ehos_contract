@@ -110,6 +110,7 @@ defmodule EhosContract.Graph.Facts do
             reads: reads(cmd, ctx),
             actor_is: cmd[:actor_is] && cmd.actor_is.field,
             capability: ctx.grants[{:command, cmd.name}],
+            description: Model.description(cmd),
             seed: seed(cmd, ctx),
             not_seeded_because: ctx.seed && Keyword.get(ctx.seed.not_seeded, cmd.name)
           )
@@ -128,7 +129,8 @@ defmodule EhosContract.Graph.Facts do
             params: fields(q.params, ctx),
             returns: q.returns,
             scope: q.scope,
-            capability: ctx.grants[{:query, q.name}]
+            capability: ctx.grants[{:query, q.name}],
+            description: Model.description(q)
           )
         end,
       domain_service:
@@ -228,7 +230,8 @@ defmodule EhosContract.Graph.Facts do
           fields: fields(declared.fields, ctx, if(not e.received, do: :event)),
           type: declared[:type],
           schema_version: declared[:schema_version],
-          capability: capability
+          capability: capability,
+          description: Model.description(declared)
         )
       )
     end
@@ -1028,7 +1031,8 @@ defmodule EhosContract.Graph.Facts do
           contract: contract_id.(e.contract),
           stage: stage_id.(e.stage),
           terminal: e.terminal,
-          type: e.type
+          type: e.type,
+          description: Model.description(e.declaration)
         )
       end
 
@@ -1079,7 +1083,8 @@ defmodule EhosContract.Graph.Facts do
       process: [
         with_attrs(%{id: pid, name: p.name, label: p.label, source: p[:source]},
           correlate: p.correlate,
-          deadline: p.deadline
+          deadline: p.deadline,
+          description: Model.description(model)
         )
       ],
       stage:
@@ -1117,7 +1122,8 @@ defmodule EhosContract.Graph.Facts do
   defp contract_node(m, d) do
     with_attrs(%{id: id(:contract, m.id), name: m.id, label: nil, source: nil},
       context: id(:context, d, m.context),
-      module: m.module
+      module: m.module,
+      description: Model.description(m)
     )
   end
 
@@ -1176,7 +1182,11 @@ defmodule EhosContract.Graph.Facts do
     events =
       for {module, name} <- crossing,
           e = Enum.find(Model.fetch(module).events, &(&1.name == name)),
-          do: node(:event, ids[module], e, contract: contract_id.(module))
+          do:
+            node(:event, ids[module], e,
+              contract: contract_id.(module),
+              description: Model.description(e)
+            )
 
     consumed_by =
       consumed
@@ -1298,7 +1308,8 @@ defmodule EhosContract.Graph.Facts do
         for p <- processes do
           with_attrs(%{id: process_id.(p), name: p.id, label: p.label, source: p.source},
             module: p.module,
-            correlate: p.correlate
+            correlate: p.correlate,
+            description: Model.description(p)
           )
         end,
       subdomain: for(s <- domain.subdomains, do: node(:subdomain, d, s, type: s.type)),

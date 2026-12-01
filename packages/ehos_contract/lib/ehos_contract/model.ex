@@ -485,6 +485,24 @@ defmodule EhosContract.Model do
   def process(module) when is_atom(module), do: module |> fetch() |> process()
 
   @doc """
+  What `declaration` is for, in the process owner's words: the `description:` of a
+  command, a query or an event, or of the `use` of a contract or a process module. `nil`
+  where none is written, and where it is blank. The pages and the graph document show it
+  under the declaration's label.
+
+      EhosContract.Model.description(%{name: :cancel, description: "Ends it."})
+      #=> "Ends it."
+
+      EhosContract.Model.description(%{name: :cancel, description: "  "})
+      #=> nil
+  """
+  @spec description(map()) :: String.t() | nil
+  def description(declaration), do: declaration |> Map.get(:description) |> written()
+
+  defp written(nil), do: nil
+  defp written(text), do: if(String.trim(text) == "", do: nil, else: text)
+
+  @doc """
   The events of a process module's run: every event its stages include, in their
   order, each resolved to the contract that declares it (see `t:process_event/0`).
   `[]` for a contract and a domain, which declare no process.

@@ -1079,6 +1079,76 @@ defmodule EhosContract.GraphDocumentTest do
     end
   end
 
+  # #724: what a declaration is for, in the owner's words, on its node and on the
+  # document of a contract or a process module; a document without one as it was.
+  describe "a description" do
+    defp describe_all(declarations, words),
+      do: Enum.map(declarations, &Map.put(&1, :description, words))
+
+    defp valid!(document) do
+      case JSV.validate(document, schema()) do
+        {:ok, _} -> document
+        {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+      end
+    end
+
+    # The document with every description taken out, and its digest, which they move.
+    defp undescribed(document) do
+      nodes =
+        Map.new(document["nodes"], fn {kind, ns} ->
+          {kind, Enum.map(ns, &Map.delete(&1, "description"))}
+        end)
+
+      document |> Map.drop(["description", "digest"]) |> Map.put("nodes", nodes)
+    end
+
+    defp till(words) do
+      ValueRig.Till
+      |> Model.fetch()
+      |> Map.put(:description, words)
+      |> Map.update!(:commands, &describe_all(&1, words))
+      |> Map.update!(:events, &describe_all(&1, words))
+      |> Map.update!(:queries, &describe_all(&1, words))
+    end
+
+    test "is on a command's, an event's and a query's node, and on the contract's document" do
+      words = "What it is for, in the owner's words."
+      document = valid!(Document.contract(till(words)))
+      plain = Document.contract(ValueRig.Till)
+
+      assert document["description"] == words
+
+      for kind <- ["command", "event", "query"] do
+        assert document["nodes"][kind] != []
+        for n <- document["nodes"][kind], do: assert(n["description"] == words, n["id"])
+      end
+
+      assert undescribed(document) == Map.delete(plain, "digest")
+      refute document["digest"] == plain["digest"]
+    end
+
+    test "is on a process module's node and document, and on each node of its domain's" do
+      words = "One episode, from referral to closing."
+      run = UniversalityGate.TreatmentEpisodeRun |> Model.fetch() |> Map.put(:description, words)
+
+      process = valid!(Document.process(run))
+      assert process["description"] == words
+      assert [%{"description" => ^words}] = process["nodes"]["process"]
+
+      domain = valid!(Document.domain(UniversalityGate.Domain, [run | Registry.contracts()]))
+      assert [%{"description" => ^words}] = domain["nodes"]["process"]
+
+      described = till("What the till is for.")
+      domain = valid!(Document.domain(ValueRig.Domain, [described]))
+      assert [%{"description" => "What the till is for."}] = domain["nodes"]["contract"]
+    end
+
+    test "that is blank is none: the document is the one without it, digest and all" do
+      assert Document.contract(till("  ")) == Document.contract(ValueRig.Till)
+      assert Document.contract(till("")) == Document.contract(ValueRig.Till)
+    end
+  end
+
   describe "labels" do
     test "a node's label is the client's words or nil" do
       for {_module, document} <- documents(), n <- nodes(document), n["label"] != nil do

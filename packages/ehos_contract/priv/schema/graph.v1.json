@@ -103,6 +103,9 @@
           "type": "string",
           "description": "The id of its context's node."
         },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "version": {
           "type": "string",
           "description": "The contract version: a hash of its declarations."
@@ -515,6 +518,12 @@
           ]
         }
       }
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "What a command, a query, an event, a contract or a process module is for: a few sentences for the process owner, at most 500 Unicode code points. Absent where none is written or where it is blank."
     },
     "digest": {
       "type": "string",
@@ -1060,6 +1069,9 @@
           ],
           "description": "Where it comes from in the material."
         },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "unit": {
           "type": "string",
           "description": "The unit's id."
@@ -1219,6 +1231,9 @@
             "null"
           ],
           "description": "Where it comes from in the material."
+        },
+        "description": {
+          "$ref": "#/$defs/description"
         },
         "context": {
           "type": "string",
@@ -1482,6 +1497,9 @@
           ],
           "description": "Where it comes from in the material."
         },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "contract": {
           "type": "string",
           "description": "The id of the contract that declares it."
@@ -1517,6 +1535,9 @@
             "null"
           ],
           "description": "Where it comes from in the material."
+        },
+        "description": {
+          "$ref": "#/$defs/description"
         },
         "module": {
           "type": "string",
@@ -1779,6 +1800,9 @@
           ],
           "description": "Where it comes from in the material."
         },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "unit": {
           "type": "string",
           "description": "The unit's id; absent for an event consumed from a sibling or received from another application."
@@ -1960,6 +1984,9 @@
           ],
           "description": "Where it comes from in the material."
         },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "correlate": {
           "type": "array",
           "items": {
@@ -2001,6 +2028,9 @@
             "null"
           ],
           "description": "Where it comes from in the material."
+        },
+        "description": {
+          "$ref": "#/$defs/description"
         },
         "contract": {
           "type": "string",
@@ -2169,6 +2199,9 @@
             "null"
           ],
           "description": "Where it comes from in the material."
+        },
+        "description": {
+          "$ref": "#/$defs/description"
         },
         "params": {
           "$ref": "#/$defs/fields"
@@ -2592,6 +2625,9 @@
         },
         "label": {
           "$ref": "#/$defs/label"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
         },
         "version": {
           "type": "string",

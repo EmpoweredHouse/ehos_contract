@@ -78,6 +78,12 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 - `mix ehos_contract.pages` shows a `description:` under the title of its page: the page of a
   contract, a process module, a command, an event or a query, for the engineer and for the business
   owner. A page without a description does not change. (#714)
+- A `graph.v1` document carries a `description:` where one is written: on the node of a command, a
+  query, an event, a contract and a process module, and at the top of the document of a contract
+  and of a process module. A blank one is none. The key is optional in the schema. A reader that
+  checks documents against an older copy of `graph.v1.json` refuses a document with a description.
+  `EhosContract.Model.description/1` gives the description of a declaration as the pages and the
+  graph read it. (#724)
 
 ## [0.19.0] - 2026-11-28
 

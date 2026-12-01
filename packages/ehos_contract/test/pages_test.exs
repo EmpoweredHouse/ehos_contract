@@ -391,7 +391,11 @@ defmodule EhosContract.PagesTest do
         before = Pages.render(domain, models, opts)
         now = Pages.render(domain, described, opts)
 
-        for {path, text} <- now, text != before[path], into: %{} do
+        # A graph document carries the description too (#724): `GraphDocumentTest` says how.
+        for {path, text} <- now,
+            String.ends_with?(path, ".md"),
+            text != before[path],
+            into: %{} do
           {path, {String.split(text, "\n"), before[path]}}
         end
       end
