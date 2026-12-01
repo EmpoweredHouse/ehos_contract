@@ -9,5 +9,5 @@ body: |-
 time: 2026-12-01T23:54:19.674204+01:00
 custom:
     Breaking: "No"
-    Issue: '#718'
+    Issue: EmpoweredHouse/ehos_contract#718
     MovesVerdict: "No"
