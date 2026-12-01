@@ -1115,10 +1115,10 @@ defmodule EhosContract.Graph.Facts do
   end
 
   # A contract as a node of a domain's or a process module's document. A contract has no
-  # words of its own in the DSL. Named by its id, as everything outside the code names it
-  # (plan DD, P1a, #183); its module beside it, for a reader in the code. A contract
-  # declares no process (plan DD, P2h, #221), so the optional `process` and `correlate`
-  # of the shape are left out.
+  # label in the DSL, only an optional description (#713). Named by its id, as everything
+  # outside the code names it (plan DD, P1a, #183); its module beside it, for a reader in
+  # the code. A contract declares no process (plan DD, P2h, #221), so the optional
+  # `process` and `correlate` of the shape are left out.
   defp contract_node(m, d) do
     with_attrs(%{id: id(:contract, m.id), name: m.id, label: nil, source: nil},
       context: id(:context, d, m.context),

@@ -487,8 +487,9 @@ defmodule EhosContract.Model do
   @doc """
   What `declaration` is for, in the process owner's words: the `description:` of a
   command, a query or an event, or of the `use` of a contract or a process module. `nil`
-  where none is written, and where it is blank. The pages and the graph document show it
-  under the declaration's label.
+  where none is written, and where it is blank. The pages of `mix ehos_contract.pages`
+  show it under the title of the declaration's page, and a `graph.v1` document carries it
+  on the declaration's node.
 
       EhosContract.Model.description(%{name: :cancel, description: "Ends it."})
       #=> "Ends it."
