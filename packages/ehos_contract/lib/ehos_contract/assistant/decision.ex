@@ -11,6 +11,7 @@ defmodule EhosContract.Assistant.Decision do
 
   alias EhosContract.Assistant
   alias EhosContract.Assistant.Capability
+  alias EhosContract.DslRules
   alias EhosContract.Model
 
   @typedoc "What one capability is open as, and who opened it."
@@ -142,13 +143,13 @@ defmodule EhosContract.Assistant.Decision do
            )
          ]}
 
-      code_points(text) > Assistant.max_guidance() ->
+      DslRules.code_points(text) > Assistant.max_guidance() ->
         {nil,
          [
            problem(
              capability,
              :guidance,
-             "#{inspect(module)} answers guidance of #{code_points(text)} characters for " <>
+             "#{inspect(module)} answers guidance of #{DslRules.code_points(text)} characters for " <>
                "#{describe(capability)}; an assistant takes at most " <>
                "#{Assistant.max_guidance()}"
            )
@@ -161,10 +162,6 @@ defmodule EhosContract.Assistant.Decision do
 
   defp guidance_answer(capability, module, other),
     do: {nil, [invalid(capability, module, :guidance, other)]}
-
-  # As JSON Schema's `maxLength` counts: a letter with a combining mark is two, which bounds
-  # the bytes as a count of graphemes would not.
-  defp code_points(text), do: text |> String.codepoints() |> length()
 
   # A query is never confirmed, so neither is asked about one.
   defp confirm(%Capability{kind: :query}, _contract, _default), do: {false, []}

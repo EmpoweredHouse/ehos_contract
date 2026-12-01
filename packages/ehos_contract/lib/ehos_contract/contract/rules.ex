@@ -32,7 +32,8 @@ defmodule EhosContract.Contract.Rules do
     Rules.Consumes,
     Rules.Consumers,
     Rules.Boundaries,
-    Rules.Scenarios
+    Rules.Scenarios,
+    Rules.Descriptions
   ]
 
   @impl true
@@ -45,7 +46,8 @@ defmodule EhosContract.Contract.Rules do
 
     violations =
       Enum.flat_map(@groups, & &1.check(declarations)) ++
-        Rules.Boundaries.contract_id(contract_id(dsl) || %{value: nil, at: use_at(dsl)})
+        Rules.Boundaries.contract_id(contract_id(dsl) || %{value: nil, at: use_at(dsl)}) ++
+        Rules.Descriptions.of_use(description(dsl), use_at(dsl), "contract")
 
     DslRules.result(dsl, [:contract], violations)
   end
@@ -85,6 +87,9 @@ defmodule EhosContract.Contract.Rules do
       _ -> nil
     end
   end
+
+  defp description(dsl),
+    do: Map.get(Transformer.get_persisted(dsl, :ehos_contract_contract) || %{}, :description)
 
   defp use_at(dsl) do
     case {Transformer.get_persisted(dsl, :file),

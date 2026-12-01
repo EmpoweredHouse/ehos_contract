@@ -140,7 +140,7 @@ An intention an actor or a reaction issues to a unit.
 | Name | Type | Required | Default | Docs |
 |------|------|----------|---------|------|
 | `emits` | `atom \| list(atom)` | yes |  | The events of this unit it may produce. |
-| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries. |
+| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries; at most 500 Unicode code points. |
 | `by` | `atom \| list(atom)` |  | `[]` | The actors who may issue it. |
 | `rejects` | `atom \| list(atom)` |  | `[]` | The invariants of this unit, and the constraints of this command, it may refuse on. |
 | `creates` | `boolean` |  | `false` | Whether it creates the aggregate, which the library then gives its generated identity. |
@@ -248,7 +248,7 @@ Something that occurred in the business, which the unit decides or an actor reco
 
 | Name | Type | Required | Default | Docs |
 |------|------|----------|---------|------|
-| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries. |
+| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries; at most 500 Unicode code points. |
 | `depends_on` | `atom` |  |  | The external system the event depends on. |
 | `recorded_by` | `atom \| list(atom)` |  | `[]` | The actors who record it as an observation, when no command decides it. |
 | `schema_version` | `pos_integer` |  | `1` | The version of its fields, raised with an `upcast` from each version below it when history exists; written into each row, and a row of a newer version than the code declares is not read. |

@@ -110,6 +110,14 @@ defmodule EhosContract.DslRules do
     |> elem(0)
   end
 
+  @doc false
+  # The length of `text` as JSON Schema's `maxLength` counts it, in code points: a letter
+  # with a combining mark is two, which bounds the bytes as a count of graphemes would not.
+  # What the compiler bounds this way (guidance, a description) the schema of the
+  # assistant document bounds alike.
+  @spec code_points(String.t()) :: non_neg_integer()
+  def code_points(text), do: text |> String.codepoints() |> length()
+
   @doc """
   Every declaration in `entities`, at any depth, whose label is given and blank —
   empty, or only whitespace — refused under `code`. The schema of a label is a

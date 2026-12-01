@@ -508,7 +508,8 @@ def confirm?(_capability), do: true
   it. The engine does not ask it for a query.
 - Give a declaration a `description:` for the person who owns the process. The assistant reads it
   beside the label, and the page of the declaration from `mix ehos_contract.pages` shows it under
-  the title. A contract and a process module take `description:` in their `use`:
+  the title. It has at most 500 Unicode code points ([`E5`](refusals.md#refusals-e)). A contract
+  and a process module take `description:` in their `use`:
 
 <!-- not compiled: the command of the contract above, with one option more -->
 ```elixir
