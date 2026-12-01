@@ -50,7 +50,7 @@ defmodule EhosContract.Process.Rules do
 
   alias EhosContract.Duration
   alias EhosContract.DslRules
-  alias EhosContract.Contract.Rules.{Boundaries, Scenarios}
+  alias EhosContract.Contract.Rules.{Boundaries, Descriptions, Scenarios}
   alias EhosContract.Process.Dsl
   alias Spark.Dsl.Transformer
 
@@ -64,6 +64,7 @@ defmodule EhosContract.Process.Rules do
 
     violations =
       Boundaries.id_form(%{value: d.id, at: d.at}, "process") ++
+        Descriptions.of_use(d.description, d.at, "process") ++
         names(d) ++
         correlation(d) ++ stages(d) ++ events_of_the_run(d) ++ durations(d) ++ scenarios(d)
 

@@ -507,7 +507,8 @@ def confirm?(_capability), do: true
 - `confirm?/1` tells if the person confirms a command or a recorded event before the assistant sends
   it. The engine does not ask it for a query.
 - Give a declaration a `description:` for the person who owns the process. The assistant reads it
-  beside the label. A contract and a process module take `description:` in their `use`:
+  beside the label. It has at most 500 Unicode code points ([`E5`](refusals.md#refusals-e)). A
+  contract and a process module take `description:` in their `use`:
 
 <!-- not compiled: the command of the contract above, with one option more -->
 ```elixir
