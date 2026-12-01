@@ -41,4 +41,17 @@ defmodule Mix.Tasks.EhosContract.AssistantTest do
       Assistant.replace!(path, "new")
     end
   end
+
+  test "a path that is a directory is refused under the path given, and nothing is left",
+       %{tmp_dir: dir} do
+    path = Path.join(dir, "docs")
+    File.mkdir!(path)
+    File.write!(Path.join(path, "kept.json"), "kept")
+
+    error = assert_raise Mix.Error, fn -> Assistant.replace!(path, "new") end
+
+    assert error.message =~ "cannot write #{path}: "
+    assert File.ls!(dir) == ["docs"]
+    assert File.ls!(path) == ["kept.json"]
+  end
 end

@@ -94,14 +94,16 @@ defmodule Mix.Tasks.EhosContract.Assistant do
     end
   end
 
-  # Synced before the rename, so a crash of the machine after it finds the new document whole;
-  # a write, sync or close that fails names the path, as an open that fails does.
+  # Synced before the rename, so whichever document a crash of the machine leaves, the earlier
+  # or the new, is whole; a write, sync, close or rename that fails names the path, as an open
+  # that fails does.
   defp written(path, temporary, file, text) do
     try do
       with :ok <- :file.write(file, text),
            :ok <- :file.sync(file),
-           :ok <- File.close(file) do
-        File.rename!(temporary, path)
+           :ok <- File.close(file),
+           :ok <- File.rename(temporary, path) do
+        :ok
       else
         {:error, reason} ->
           File.close(file)

@@ -280,7 +280,7 @@ defmodule EhosContract.AssistantTest do
       # Two contracts the compiler never saw together, as two configured applications are,
       # declare one capability: the name the platform grants it by would mean two things.
       twice =
-        for name <- ["AssistTwiceA", "AssistTwiceB"],
+        for name <- ["AssistTwiceA", "AssistTwiceB", "AssistTwiceC"],
             {file, source} = contract(name, "twice", "def exposure(_capability), do: :listed"),
             {module, _binary} <- compile(source, file),
             function_exported?(module, :__ehos_contract_model__, 0),
@@ -289,8 +289,8 @@ defmodule EhosContract.AssistantTest do
       error = assert_raise ArgumentError, fn -> Document.build(twice, []) end
 
       assert error.message =~
-               "D14: the capability assist.twice_c is declared by #{inspect(@fixtures)}.AssistTwiceA " <>
-                 "and #{inspect(@fixtures)}.AssistTwiceB"
+               "D14: the capability assist.twice_c is declared by #{inspect(@fixtures)}.AssistTwiceA, " <>
+                 "#{inspect(@fixtures)}.AssistTwiceB and #{inspect(@fixtures)}.AssistTwiceC"
 
       # One module reached twice, as an application listed twice in the configuration brings
       # it, is one contract: the registry says so, and so does the document.
