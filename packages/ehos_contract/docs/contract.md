@@ -1,6 +1,6 @@
 # Write a domain, a contract and a process module
 
-<!-- covers: entities domain.subdomain, domain.context, domain.actor, contract.aggregate, contract.scenario, process.correlate, process.stage, process.ends_on, process.promise, process.deadline, process.scenario -->
+<!-- covers: entities domain.subdomain, domain.context, domain.actor, contract.aggregate, contract.scenario, process.correlate, process.stage, process.ends_on, process.promise, process.deadline, process.scenario; rules capabilities-without-assistant -->
 
 This page tells how to describe a business as Elixir modules that the engine reads. It is for a
 developer who writes the model of an application. Each step has an example that compiles. Each word
@@ -469,6 +469,8 @@ suspended card cannot borrow a copy.
 - In a scenario, give the row with `given_entity :card, %{card_id: "c-1", suspended: false}`
   ([`S12`](refusals.md#refusals-s)).
 - A node that has such a command and no `EhosContract.Entities` does not start.
+
+<a id="open-a-capability-to-an-ai-assistant"></a>
 
 ### Open a capability to an AI assistant
 

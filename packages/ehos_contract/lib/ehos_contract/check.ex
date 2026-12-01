@@ -12,6 +12,7 @@ defmodule EhosContract.Check do
   # working.
   @moduledoc false
 
+  alias EhosContract.Assistant.Decision
   alias EhosContract.Check.Finding
   alias EhosContract.Contract.Links
   alias EhosContract.Model
@@ -183,6 +184,72 @@ defmodule EhosContract.Check do
           )
         ]
     end
+  end
+
+  @doc """
+  What `mix ehos_contract.check` says when an application opens nothing to an AI
+  assistant (#718): one notice for the whole of `contracts`, with the count of the
+  capabilities a person may use, when there is at least one and neither any contract
+  nor its domain declares `@behaviour EhosContract.Assistant`.
+
+  One notice, not one per domain: it tells a team that the feature exists, and a team
+  that opened one domain knows it. A notice, not a warning, since a team may keep every
+  capability hidden on purpose.
+  """
+  @spec assistant_findings([module()] | nil) :: [Finding.t()]
+  def assistant_findings(contracts \\ nil) do
+    # A contract may name a domain that is not compiled; its capabilities are not known.
+    pairs =
+      for model <- (contracts || EhosContract.Registry.contracts()) |> Enum.map(&Model.fetch/1),
+          domain = compiled_domain(model.domain),
+          domain != nil,
+          uniq: true,
+          do: {model, domain}
+
+    opened? =
+      Enum.any?(pairs, fn {model, domain} ->
+        assistant?(model.module) or assistant?(domain.module)
+      end)
+
+    # With neither declaring the behaviour, `decide/2` asks no callback: every
+    # capability it lists is hidden.
+    hidden =
+      if opened?,
+        do: 0,
+        else:
+          Enum.sum_by(pairs, fn {model, domain} ->
+            {decisions, _problems} = Decision.decide(model, domain)
+            length(decisions)
+          end)
+
+    if hidden > 0 do
+      [
+        Finding.new(
+          "capabilities-without-assistant",
+          "#{hidden} #{if hidden == 1, do: "capability", else: "capabilities"} that a person " <>
+            "may use #{if hidden == 1, do: "is", else: "are"} hidden from an AI assistant, " <>
+            "because no contract and no domain implements `EhosContract.Assistant`. To open " <>
+            "one, see \"Open a capability to an AI assistant\" in docs/contract.md"
+        )
+      ]
+    else
+      []
+    end
+  end
+
+  defp compiled_domain(module) do
+    case (Code.ensure_loaded?(module) and function_exported?(module, :__ehos_contract_model__, 0)) &&
+           module.__ehos_contract_model__() do
+      %{kind: :domain} = domain -> domain
+      _ -> nil
+    end
+  end
+
+  # As `EhosContract.Assistant.Decision` reads it: a module implements the behaviour only
+  # when it declares it.
+  defp assistant?(module) do
+    behaviours = module.module_info(:attributes) |> Keyword.get_values(:behaviour)
+    EhosContract.Assistant in List.flatten(behaviours)
   end
 
   @doc """

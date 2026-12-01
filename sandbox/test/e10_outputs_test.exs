@@ -24,7 +24,8 @@ defmodule EhosContractHost.E10OutputsTest do
     # it records, which only its own decisions read. The notices: its contexts' words no
     # term covers. The fulfilment (`Fulfilment`) gives three notices of the same kind, and
     # no warning. The clients' trees, which gave the rest, left for a private repository in
-    # the publication programme's PB4 (#386).
+    # the publication programme's PB4 (#386). No notice says that nothing is opened to an AI
+    # assistant (#718): it is one for the application, and `Billing` opens its capabilities.
     assert output =~ "ehos_contract.check: 0 errors, 3 warnings, 7 notices"
   end
 
