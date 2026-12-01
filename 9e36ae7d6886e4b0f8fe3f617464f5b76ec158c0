@@ -1,0 +1,1 @@
+Doc-only commit after PR review comment (CodeRabbit): @doc of assistant_findings/1 gains example and refusals. Checked by author: format, check_assistant_test (8 passed), docs --warnings-as-errors exit 0. No code change, so the two reviews were not rerun.
