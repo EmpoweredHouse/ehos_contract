@@ -97,7 +97,9 @@ compiler counts those of the project it compiles, and the task those of
 `config :ehos_contract, applications:`, which can name more than one application.
 
 `--output` replaces the file whole: the task writes the document beside it and renames it
-into place, so a run that fails leaves the earlier document as it was.
+into place, so a write that fails or is cut short leaves the earlier document as it was. The
+new file takes the mode a new file gets, and an `--output` that is a symbolic link is
+replaced by the file, not written through.
 
 Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
 and labels are in the client's language. Mix also prints the compile to the standard

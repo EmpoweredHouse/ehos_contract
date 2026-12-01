@@ -28,7 +28,9 @@ defmodule Mix.Tasks.EhosContract.Assistant do
   `config :ehos_contract, applications:`, which can name more than one application.
 
   `--output` replaces the file whole: the task writes the document beside it and renames it
-  into place, so a run that fails leaves the earlier document as it was.
+  into place, so a write that fails or is cut short leaves the earlier document as it was. The
+  new file takes the mode a new file gets, and an `--output` that is a symbolic link is
+  replaced by the file, not written through.
 
   Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
   and labels are in the client's language. Mix also prints the compile to the standard
@@ -74,12 +76,25 @@ defmodule Mix.Tasks.EhosContract.Assistant do
   end
 
   # Written beside the file, then renamed over it: a write that fails or is cut short leaves
-  # the earlier document whole, never half of the new one in its place.
+  # the earlier document whole, never half of the new one in its place. The name is random
+  # and the file new, so nothing another process placed there is written through or removed.
   defp replace!(path, text) do
-    temporary = "#{path}.#{System.unique_integer([:positive])}.tmp"
+    suffix = 8 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+    temporary = "#{path}.#{suffix}.tmp"
 
+    case File.open(temporary, [:write, :exclusive, :binary]) do
+      {:ok, file} ->
+        written(path, temporary, file, text)
+
+      {:error, reason} ->
+        Mix.raise("cannot write #{path}: #{:file.format_error(reason)}")
+    end
+  end
+
+  defp written(path, temporary, file, text) do
     try do
-      File.write!(temporary, text)
+      IO.binwrite(file, text)
+      :ok = File.close(file)
       File.rename!(temporary, path)
     after
       File.rm(temporary)
