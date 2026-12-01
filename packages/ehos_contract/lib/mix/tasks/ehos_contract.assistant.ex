@@ -23,10 +23,10 @@ defmodule Mix.Tasks.EhosContract.Assistant do
   The `:ehos_contract` compiler refuses what the document cannot hold: a domain that
   features a capability, an answer a callback may not give, guidance that is blank or
   longer than 1,000 characters, more than five featured capabilities. The task refuses the
-  same, naming each answer. A description longer than 500 characters does not compile
-  (`E5`). The two can count the five over different contracts: the
+  same, naming each answer. The two can count the five over different contracts: the
   compiler counts those of the project it compiles, and the task those of
-  `config :ehos_contract, applications:`, which can name more than one application.
+  `config :ehos_contract, applications:`, which can name more than one application. A
+  description longer than 500 characters does not compile (`E5`).
 
   `--output` replaces the file whole: the task writes the document beside it and renames it
   into place, so a write that fails or is cut short leaves the earlier document as it was. The

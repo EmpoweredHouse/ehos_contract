@@ -413,11 +413,13 @@ defmodule EhosContract.AssistantDocumentTest do
   end
 
   # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
-  # final newline in PCRE (JSV) and Python; the schema refuses a line break besides, so that
-  # each validator reads the same names. An id is what the engine's id admits (D11): no
+  # final newline in PCRE (JSV) and Python, and before a final "\r", U+0085, U+2028 or U+2029
+  # in Java; the schema refuses every character outside a name's set besides, so that each
+  # validator reads the same names. An id is what the engine's id admits (D11): no
   # version segment, at most 100 bytes. A description is at most 500 code points (E5, #715).
   test "the schema refuses a name, an id or a description the engine never writes" do
-    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    schema_json = Document.schema_path() |> File.read!() |> Jason.decode!()
+    schema = JSV.build!(schema_json)
     document = decoded()
     [command | _] = document["capabilities"]
     [contract | _] = document["contracts"]
@@ -436,7 +438,7 @@ defmodule EhosContract.AssistantDocumentTest do
       {"capabilities", Map.put(command, "name", command["name"] <> "\u2028")},
       {"capabilities", Map.put(command, "capability", command["capability"] <> "\u0085")},
       {"capabilities", Map.put(command, "name", String.duplicate("a", 256))},
-      {"capabilities", put_in(command, ["input", "properties"], %{"Patient\n" => string()})},
+      {"capabilities", put_in(command, ["input", "properties"], %{"patient\n" => string()})},
       {"capabilities", put_in(command, ["input", "required"], ["patient\r"])},
       {"capabilities",
        put_in(command, ["input", "properties", "patient", "x-ehos-contract-subject"], "x\n")},
@@ -467,8 +469,24 @@ defmodule EhosContract.AssistantDocumentTest do
       {"contracts", Map.put(contract, "id", "doc.v01.vat")},
       {"contracts", Map.put(contract, "id", "doc.v1x")},
       {"contracts", Map.put(contract, "id", String.slice(long_id, 0, 100))},
-      {"contracts", Map.put(contract, "description", String.duplicate("\u0105", 500))}
+      {"contracts", Map.put(contract, "description", String.duplicate("\u0105", 500))},
+      {"capabilities", Map.put(command, "name", String.duplicate("a", 255))},
+      {"capabilities",
+       put_in(command, ["input", "properties"], %{String.duplicate("a", 255) => string()})}
     ]
+
+    # JSV is PCRE, whose `$` refuses Java's terminators anyway: the `not` beside each pattern
+    # is what refuses them in Java, so each `not` is asked about each on its own.
+    nots = [
+      schema_json["$defs"]["name"]["not"],
+      schema_json["$defs"]["capability"]["properties"]["capability"]["not"],
+      schema_json["$defs"]["id"]["not"]
+    ]
+
+    for not_schema <- nots, terminator <- ["\n", "\r", "\u0085", "\u2028", "\u2029"] do
+      assert {:ok, _} = JSV.validate("doc.a" <> terminator, JSV.build!(not_schema)),
+             inspect({not_schema, terminator})
+    end
 
     for {key, entry} <- accepted do
       case JSV.validate(Map.put(document, key, [entry]), schema) do
