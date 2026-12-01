@@ -217,6 +217,41 @@ defmodule EhosContract.AssistantTest do
     end
   end
 
+  describe "only what a person may do is asked about" do
+    # A command only the application's own code issues has no capability, so a contract that
+    # features everything opens it to no assistant, and it does not count towards the five.
+    test "a command only the system issues stays closed, whatever the contract answers" do
+      featured = "def exposure(_capability), do: :featured"
+
+      system = """
+      defmodule #{inspect(@fixtures)}.AssistSystem do
+        use EhosContract.Contract, domain: #{inspect(@domain)}, context: :settlement, id: "assist.assist_system"
+        @behaviour EhosContract.Assistant
+
+        aggregate :visit, "Visit" do
+          identity :visit_id
+          command :by_person_c, "Command", by: :reception, emits: :done
+          command :by_clock_c, "Command", by: :clock, emits: :done
+          event :done, "Done"
+        end
+
+        #{featured}
+      end
+      """
+
+      sources = [
+        contract("AssistSystemA", "system_a", featured),
+        contract("AssistSystemB", "system_b", featured),
+        {"assist_system.ex", system}
+      ]
+
+      assert links(sources) == []
+
+      assert open(sources) |> Map.keys() |> Enum.sort() ==
+               ~w(by_person_c system_a_c system_a_r system_b_c system_b_r)
+    end
+  end
+
   describe "the document of a project the compiler did not check" do
     test "is refused for what the compiler refuses, with each answer's code" do
       featured = "def exposure(_capability), do: :featured"
