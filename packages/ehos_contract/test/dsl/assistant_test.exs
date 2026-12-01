@@ -247,8 +247,16 @@ defmodule EhosContract.AssistantTest do
 
       assert links(sources) == []
 
-      assert open(sources) |> Map.keys() |> Enum.sort() ==
-               ~w(by_person_c system_a_c system_a_r system_b_c system_b_r)
+      # The modules `links/1` compiled, not compiled again.
+      opened =
+        ~w(AssistSystemA AssistSystemB AssistSystem)
+        |> Enum.map(&Module.concat(@fixtures, &1))
+        |> Document.build([])
+        |> Map.fetch!("capabilities")
+        |> Enum.map(& &1["name"])
+        |> Enum.sort()
+
+      assert opened == ~w(by_person_c system_a_c system_a_r system_b_c system_b_r)
     end
   end
 
