@@ -436,6 +436,18 @@ defmodule EhosContract.PagesTest do
       end
     end
 
+    # The review of #714: a blank description is none, as the assistant document reads it.
+    test "that is blank changes no page" do
+      till = EhosContract.Model.fetch(ValueRig.Till)
+
+      described =
+        till
+        |> Map.put(:description, "   ")
+        |> Map.update!(:commands, &describe_first(&1, ""))
+
+      assert described(ValueRig.Domain, [till], [described]) == [%{}, %{}]
+    end
+
     test "of a process module stands under its title" do
       run = EhosContract.Model.fetch(UniversalityGate.TreatmentEpisodeRun)
       described = Map.put(run, :description, "One episode, from referral to closing.")

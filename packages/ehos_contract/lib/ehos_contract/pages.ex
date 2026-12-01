@@ -586,12 +586,11 @@ defmodule EhosContract.Pages do
 
   # What a contract, a process module, a command, an event or a query is for, in the
   # owner's words (#713), as a paragraph under its page's title. Nothing where none is
-  # written, so a page without one is as it was.
+  # written, nor where it is blank, as the assistant document reads it; so a page
+  # without one is as it was.
   defp description(declaration) do
-    case Map.get(declaration, :description) do
-      nil -> []
-      text -> ["", text]
-    end
+    text = Map.get(declaration, :description)
+    if text && String.trim(text) != "", do: ["", text], else: []
   end
 
   defp external(site, e) do
