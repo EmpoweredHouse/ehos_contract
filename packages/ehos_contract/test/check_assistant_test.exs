@@ -1,7 +1,7 @@
 defmodule EhosContract.CheckAssistantTest do
   @moduledoc """
   #718: `mix ehos_contract.check` says when an application opens nothing to an AI
-  assistant: one notice, with the count of the capabilities a person may use, when
+  assistant: one notice, with the count of the capabilities a person can use, when
   neither any contract nor any domain declares `@behaviour EhosContract.Assistant`.
   """
 
@@ -30,7 +30,7 @@ defmodule EhosContract.CheckAssistantTest do
       "assist_check_opening.ex"
     )
 
-    # Two commands and a query a person may use, and none opened.
+    # Two commands and a query a person can use, and none opened.
     compile(
       """
       defmodule #{inspect(@visits)} do
@@ -106,7 +106,7 @@ defmodule EhosContract.CheckAssistantTest do
       "assist_check_defaults.ex"
     )
 
-    # Only the application's own code issues its command: no capability a person may use.
+    # Only the application's own code issues its command: no capability a person can use.
     compile(
       """
       defmodule #{inspect(@machines)} do
@@ -148,13 +148,13 @@ defmodule EhosContract.CheckAssistantTest do
     assert [{:info, "capabilities-without-assistant", message}] = findings([@visits, @rooms])
 
     assert message ==
-             "4 capabilities that a person may use are hidden from an AI assistant, because no " <>
+             "4 capabilities that a person can use are hidden from an AI assistant, because no " <>
                "contract and no domain implements `EhosContract.Assistant`. To open one, see " <>
                "\"Open a capability to an AI assistant\" in docs/contract.md"
   end
 
   test "one capability is counted in the singular" do
-    assert [{:info, _, "1 capability that a person may use is hidden " <> _}] = findings([@rooms])
+    assert [{:info, _, "1 capability that a person can use is hidden " <> _}] = findings([@rooms])
   end
 
   test "a contract that declares the behaviour keeps the notice away, though it hides everything" do
@@ -165,7 +165,7 @@ defmodule EhosContract.CheckAssistantTest do
     assert findings([@visits, @defaults]) == []
   end
 
-  test "an application with no capability a person may use gets no notice" do
+  test "an application with no capability a person can use gets no notice" do
     assert findings([@machines]) == []
     assert findings([]) == []
   end

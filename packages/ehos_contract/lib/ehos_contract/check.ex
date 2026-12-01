@@ -189,7 +189,7 @@ defmodule EhosContract.Check do
   @doc """
   What `mix ehos_contract.check` says when an application opens nothing to an AI
   assistant (#718): one notice for the whole of `contracts`, with the count of the
-  capabilities a person may use, when there is at least one and neither any contract
+  capabilities a person can use, when there is at least one and neither any contract
   nor its domain declares `@behaviour EhosContract.Assistant`.
 
   One notice, not one per domain: it tells a team that the feature exists, and a team
@@ -198,13 +198,13 @@ defmodule EhosContract.Check do
   """
   @spec assistant_findings([module()] | nil) :: [Finding.t()]
   def assistant_findings(contracts \\ nil) do
+    models =
+      (contracts || EhosContract.Registry.contracts())
+      |> Enum.map(&Model.fetch/1)
+      |> Enum.uniq_by(& &1.module)
+
     # A contract may name a domain that is not compiled; its capabilities are not known.
-    pairs =
-      for model <- (contracts || EhosContract.Registry.contracts()) |> Enum.map(&Model.fetch/1),
-          domain = compiled_domain(model.domain),
-          domain != nil,
-          uniq: true,
-          do: {model, domain}
+    pairs = for model <- models, %{} = domain <- [Links.domain(model.domain)], do: {model, domain}
 
     opened? =
       Enum.any?(pairs, fn {model, domain} ->
@@ -227,21 +227,13 @@ defmodule EhosContract.Check do
         Finding.new(
           "capabilities-without-assistant",
           "#{hidden} #{if hidden == 1, do: "capability", else: "capabilities"} that a person " <>
-            "may use #{if hidden == 1, do: "is", else: "are"} hidden from an AI assistant, " <>
+            "can use #{if hidden == 1, do: "is", else: "are"} hidden from an AI assistant, " <>
             "because no contract and no domain implements `EhosContract.Assistant`. To open " <>
             "one, see \"Open a capability to an AI assistant\" in docs/contract.md"
         )
       ]
     else
       []
-    end
-  end
-
-  defp compiled_domain(module) do
-    case (Code.ensure_loaded?(module) and function_exported?(module, :__ehos_contract_model__, 0)) &&
-           module.__ehos_contract_model__() do
-      %{kind: :domain} = domain -> domain
-      _ -> nil
     end
   end
 

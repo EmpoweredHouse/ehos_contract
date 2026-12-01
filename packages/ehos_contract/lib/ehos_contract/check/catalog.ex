@@ -107,7 +107,7 @@ defmodule EhosContract.Check.Catalog do
       id: "capabilities-without-assistant",
       level: :info,
       esdm: nil,
-      summary: "No contract and no domain opens a capability to an AI assistant.",
+      summary: "No contract and no domain implements `EhosContract.Assistant`.",
       text: """
       The application has commands, queries or recorded events that a person can use, and no
       contract or domain implements `EhosContract.Assistant`. So an AI assistant sees none of them.
