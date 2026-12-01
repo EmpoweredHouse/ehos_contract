@@ -1,0 +1,14 @@
+project: ehos_contract
+kind: Added
+body: |-
+    A `graph.v1` document carries a `description:` where one is written: on the node of a command, a
+      query, an event, a contract and a process module, and at the top of the document of a contract
+      and of a process module. A blank one is none. The key is optional in the schema. A reader that
+      checks documents against an older copy of `graph.v1.json` refuses a document with a description.
+      `EhosContract.Model.description/1` gives the description of a declaration as the pages and the
+      graph read it.
+time: 2026-12-01T23:41:25.870933+01:00
+custom:
+    Breaking: "No"
+    Issue: '#724'
+    MovesVerdict: "No"

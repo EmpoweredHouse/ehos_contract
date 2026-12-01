@@ -1,0 +1,10 @@
+project: ehos_contract_web
+kind: Added
+body: |-
+    The graph's panel shows the description of a command, a query, an event, a process and a contract
+      under its title, where the contract or the process module writes one.
+time: 2026-12-01T23:41:27.022643+01:00
+custom:
+    Breaking: "No"
+    Issue: '#724'
+    MovesVerdict: "No"
