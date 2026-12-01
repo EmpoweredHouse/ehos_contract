@@ -277,6 +277,21 @@ defmodule EhosContract.AssistantTest do
       error = assert_raise ArgumentError, fn -> Document.build(modules, []) end
       assert error.message =~ "E4: 6 capabilities are featured (assist.build_a_c, "
 
+      # Two contracts the compiler never saw together, as two configured applications are,
+      # declare one capability: the name the platform grants it by would mean two things.
+      twice =
+        for name <- ["AssistTwiceA", "AssistTwiceB"],
+            {file, source} = contract(name, "twice", "def exposure(_capability), do: :listed"),
+            {module, _binary} <- compile(source, file),
+            function_exported?(module, :__ehos_contract_model__, 0),
+            do: module
+
+      error = assert_raise ArgumentError, fn -> Document.build(twice, []) end
+
+      assert error.message =~
+               "D14: the capability assist.twice_c is declared by #{inspect(@fixtures)}.AssistTwiceA " <>
+                 "and #{inspect(@fixtures)}.AssistTwiceB"
+
       {file, source} = contract("AssistBuildD", "featured", "")
       compile(source, file)
       module = Module.concat(@fixtures, "AssistBuildD")

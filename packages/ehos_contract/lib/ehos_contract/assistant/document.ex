@@ -89,6 +89,22 @@ defmodule EhosContract.Assistant.Document do
         end
       end)
 
+    twice =
+      for {name, [first, second | _]} <- Enum.group_by(models_capabilities(models), &elem(&1, 0)),
+          do: {name, elem(first, 1), elem(second, 1)}
+
+    # The compiler holds a capability's name unique among the contracts it compiles; the
+    # configured applications can bring contracts it never saw together.
+    if twice != [],
+      do:
+        raise(
+          ArgumentError,
+          Enum.map_join(twice, "\n", fn {name, a, b} ->
+            "D14: the capability #{name} is declared by #{inspect(a)} and #{inspect(b)}; " <>
+              "the platform grants a capability by its name, so it is declared once"
+          end)
+        )
+
     featured = for %{"exposure" => "featured"} = c <- capabilities, do: c["capability"]
 
     if length(featured) > EhosContract.Assistant.max_featured(),
@@ -107,6 +123,14 @@ defmodule EhosContract.Assistant.Document do
       "processes" =>
         processes |> Enum.map(&Model.fetch/1) |> Enum.sort_by(& &1.id) |> Enum.map(&process/1)
     }
+  end
+
+  # Every capability a person may use, open or not, with the contract module that declares it.
+  defp models_capabilities(models) do
+    for model <- models,
+        {name, %{kind: kind}} <- Model.capabilities(model),
+        kind != :subscribe,
+        do: {name, model.module}
   end
 
   @doc """
