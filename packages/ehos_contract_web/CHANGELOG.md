@@ -37,10 +37,13 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.16.0] - 2026-12-01
+
 ### Added
 
 - The graph's panel shows the description of a command, a query, an event, a process and a contract
-  under its title, where the contract or the process module writes one. (#724)
+  under its title, where the contract or the process module writes
+  one. (EmpoweredHouse/ehos_contract#724)
 
 ## [0.15.0] - 2026-11-28
 

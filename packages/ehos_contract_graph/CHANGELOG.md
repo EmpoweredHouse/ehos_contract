@@ -37,13 +37,15 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 
 - The panel shows the description of a command, a query, an event, a contract and a process under
   its title, where the document has one, for the engineer and for the business owner. Its line
   breaks stay. The schema in `priv/schema/graph.v1.json` has the new optional key. A reader that
-  checks documents against an older copy of the schema refuses a document with a description.
-  (#724)
+  checks documents against an older copy of the schema refuses a document with a
+  description. (EmpoweredHouse/ehos_contract#724)
 
 ## [0.12.0] - 2026-11-27
 
