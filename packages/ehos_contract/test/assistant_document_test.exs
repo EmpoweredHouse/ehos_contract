@@ -412,6 +412,75 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
+  # final newline in PCRE (JSV) and Python; the schema refuses a line break besides, so that
+  # each validator reads the same names. An id is what the engine's id admits (D11): no
+  # version segment, at most 100 bytes. A description is at most 500 code points (E5, #715).
+  test "the schema refuses a name, an id or a description the engine never writes" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    document = decoded()
+    [command | _] = document["capabilities"]
+    [contract | _] = document["contracts"]
+    [process | _] = document["processes"]
+
+    long_id = "doc." <> String.duplicate("a", 97)
+    over = String.duplicate("a", 501)
+
+    refused = [
+      {"capabilities", Map.put(command, "capability", command["capability"] <> "\n")},
+      {"capabilities", Map.put(command, "name", command["name"] <> "\n")},
+      {"capabilities", Map.put(command, "contract", command["contract"] <> "\n")},
+      {"capabilities", Map.put(command, "contract", "doc.v1")},
+      {"capabilities", Map.put(command, "description", over)},
+      {"capabilities",
+       put_in(command, ["input", "properties", "patient", "x-ehos-contract-type"], "string\n")},
+      {"contracts", Map.put(contract, "id", contract["id"] <> "\n")},
+      {"contracts", Map.put(contract, "id", "doc.visits.v2")},
+      {"contracts", Map.put(contract, "id", "v1.visits")},
+      {"contracts", Map.put(contract, "id", long_id)},
+      {"contracts", Map.put(contract, "context", contract["context"] <> "\n")},
+      {"contracts", Map.put(contract, "description", over)},
+      {"processes", Map.put(process, "id", "doc.v10.visit")},
+      {"processes", Map.put(process, "description", over)}
+    ]
+
+    assert byte_size(long_id) == 101
+
+    for {key, entry} <- refused do
+      assert {:error, _} = JSV.validate(Map.put(document, key, [entry]), schema),
+             inspect(entry)
+    end
+
+    # What the engine's id admits beside a version: a segment that only starts like one,
+    # 100 bytes, and a description of 500 code points.
+    accepted = [
+      {"contracts", Map.put(contract, "id", "doc.v0")},
+      {"contracts", Map.put(contract, "id", "doc.v01.vat")},
+      {"contracts", Map.put(contract, "id", "doc.v1x")},
+      {"contracts", Map.put(contract, "id", String.slice(long_id, 0, 100))},
+      {"contracts", Map.put(contract, "description", String.duplicate("ą", 500))}
+    ]
+
+    for {key, entry} <- accepted do
+      case JSV.validate(Map.put(document, key, [entry]), schema) do
+        {:ok, _valid} -> :ok
+        {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+      end
+    end
+
+    for id <- ["doc.v0", "doc.v01.vat", "doc.v1x", String.slice(long_id, 0, 100)] do
+      assert EhosContract.Contract.Rules.Boundaries.id_form(%{value: id, at: nil}, "contract") ==
+               [],
+             id
+    end
+
+    for id <- ["doc.v1", "doc.visits.v2", "v1.visits", "doc.v10.visit", long_id] do
+      refute EhosContract.Contract.Rules.Boundaries.id_form(%{value: id, at: nil}, "contract") ==
+               [],
+             id
+    end
+  end
+
   # The input is what `EhosContract.call/3` reads: a request of exactly its required fields is
   # whole, and a field it leaves out is one a request may not send.
   test "each input is what a request may send, as EhosContract.Form reads it" do

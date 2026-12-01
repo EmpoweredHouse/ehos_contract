@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/priv/schema/assistant.v1.json",
   "title": "ehos.assistant/v1",
-  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version.",
+  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version. Every pattern is anchored with ^ and $, and each string it reads is also refused a line break, so validators that read $ as the end of the input and those that also match it before a final newline accept the same documents.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -59,7 +59,10 @@
         "capability": {
           "description": "The name the platform grants it by: the domain's name, which may hold a hyphen, and the declaration's.",
           "type": "string",
-          "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?\\.[a-z][a-z0-9_]*$"
+          "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?\\.[a-z][a-z0-9_]*$",
+          "not": {
+            "pattern": "\\n"
+          }
         },
         "contract": {
           "$ref": "#/$defs/id"
@@ -73,12 +76,11 @@
           ]
         },
         "name": {
-          "description": "Its name in the contract.",
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+          "$ref": "#/$defs/name",
+          "description": "Its name in the contract."
         },
         "label": {
-          "description": "What the business calls it, in the client's language.",
+          "description": "What the business calls it, in the client's language. The platform that reads the document bounds its length, and the lengths of a field's title and an enum's members.",
           "type": "string",
           "minLength": 1
         },
@@ -198,9 +200,8 @@
           "$ref": "#/$defs/id"
         },
         "context": {
-          "description": "The domain's context the contract belongs to.",
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+          "$ref": "#/$defs/name",
+          "description": "The domain's context the contract belongs to."
         },
         "context_label": {
           "description": "What the business calls the context.",
@@ -241,16 +242,36 @@
       }
     },
     "id": {
-      "description": "A contract's or a process module's id: the domain's name, then dotted segments.",
+      "description": "A contract's or a process module's id: the domain's name, then dotted snake_case segments, none of them a version such as v1, at most 100 characters, and no line break.",
       "type": "string",
-      "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?(\\.[a-z][a-z0-9_]*)+$"
+      "maxLength": 100,
+      "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?(\\.[a-z][a-z0-9_]*)+$",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "\\n"
+          },
+          {
+            "pattern": "(^|\\.)v[1-9][0-9]*(\\.|$)"
+          }
+        ]
+      }
+    },
+    "name": {
+      "description": "A snake_case name, with no line break.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "not": {
+        "pattern": "\\n"
+      }
     },
     "description": {
-      "description": "A few sentences for the process owner, or null where none is written.",
+      "description": "A few sentences for the process owner, at most 500 characters, or null where none is written.",
       "anyOf": [
         {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 500
         },
         {
           "type": "null"
@@ -435,8 +456,7 @@
       "description": "The field's type in the contract language, where JSON Schema collapses two: a built-in or a domain value by name, another unit's identity, a list, or an enum.",
       "anyOf": [
         {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+          "$ref": "#/$defs/name"
         },
         {
           "type": "object",
