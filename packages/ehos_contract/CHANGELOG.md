@@ -62,10 +62,11 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
   `guidance/1` (text of at most 1,000 characters) and `confirm?/1`. A domain implements it as the
   default for its contracts. For each callback, the contract's answer wins, but a domain cannot
   feature a capability, and a capability asks for confirmation if either says so. With neither,
-  every capability stays hidden. To open or hide a capability does not authorize it: the
-  `EhosContract.Authorizer` still decides each call. The compiler refuses a domain's `:featured`, an answer a callback
-  cannot give, guidance that is blank or too long, and more than five featured capabilities (codes
-  `E1` to `E4`). (#713)
+  every capability stays hidden. To open a capability does not authorize it, and to hide it does
+  not refuse it: the `EhosContract.Authorizer` still decides each call that comes with a
+  credential. The compiler refuses a domain's `:featured`, an answer a callback cannot give,
+  guidance that is blank or too long, and more than five featured capabilities (codes `E1` to
+  `E4`). (#713)
 - `mix ehos_contract.assistant --output assistant.json` writes the assistant document,
   `ehos.assistant/v1`: each open capability with its label, description, guidance, confirmation and
   the JSON Schema of what it takes, and each contract and process module with its description. Its
