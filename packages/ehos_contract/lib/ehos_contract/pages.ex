@@ -588,10 +588,10 @@ defmodule EhosContract.Pages do
   # owner's words (#713), as a paragraph under its page's title. Nothing where none is
   # written, nor where it is blank, as the assistant document reads it; so a page
   # without one is as it was.
-  defp description(declaration) do
-    text = Map.get(declaration, :description)
-    if text && String.trim(text) != "", do: ["", text], else: []
-  end
+  defp description(declaration), do: declaration |> Map.get(:description) |> paragraph()
+
+  defp paragraph(nil), do: []
+  defp paragraph(text), do: if(String.trim(text) == "", do: [], else: ["", text])
 
   defp external(site, e) do
     extra =
