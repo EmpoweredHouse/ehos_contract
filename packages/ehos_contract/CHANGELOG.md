@@ -50,6 +50,11 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ### Added
 
+- `mix ehos_contract.check` gives the notice `capabilities-without-assistant` when the application
+  has capabilities that a person can use and no contract or domain implements
+  `EhosContract.Assistant`. The notice gives the number of hidden capabilities and refers to "Open a
+  capability to an AI assistant" in `docs/contract.md`. It is one notice for the application, and it
+  does not fail the check.
 - A contract opens its commands, queries and recorded events to an AI assistant by implementing
   `EhosContract.Assistant` in its own module: `exposure/1` (`:hidden`, `:listed` or `:featured`),
   `guidance/1` (text of at most 1,000 characters) and `confirm?/1`. A domain implements it as the

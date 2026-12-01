@@ -78,6 +78,19 @@ A contract may exist without code: nothing of it can be dispatched, and its repo
 is of a process nobody runs. A unit made only of events entering through `record/3` needs no
 implementation and does not cause this notice.
 
+## `capabilities-without-assistant`
+
+**notice**
+
+No contract and no domain implements `EhosContract.Assistant`.
+
+The application has commands, queries or recorded events that a person can use, and no
+contract or domain implements `EhosContract.Assistant`. So an AI assistant sees none of them.
+The notice gives the number of these capabilities. It is one notice for the application. To
+open a capability, implement the behaviour in a contract or in its domain, as
+[Open a capability to an AI assistant](contract.md#open-a-capability-to-an-ai-assistant)
+tells. If you keep all capabilities hidden on purpose, you can ignore the notice.
+
 ## `in-transaction-policy-fan-out`
 
 **warning**

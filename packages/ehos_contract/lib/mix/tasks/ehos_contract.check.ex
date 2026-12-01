@@ -94,6 +94,7 @@ defmodule Mix.Tasks.EhosContract.Check do
       compiler ++
         EhosContract.Check.findings(contracts) ++
         EhosContract.Check.process_module_findings(processes) ++
+        EhosContract.Check.assistant_findings(contracts) ++
         EhosContract.Check.Completeness.findings(contracts, processes) ++
         EhosContract.Check.Contracts.findings(contracts, nil, processes) ++ findings,
       opts

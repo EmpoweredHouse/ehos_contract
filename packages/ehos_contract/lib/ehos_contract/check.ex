@@ -12,6 +12,7 @@ defmodule EhosContract.Check do
   # working.
   @moduledoc false
 
+  alias EhosContract.Assistant.Decision
   alias EhosContract.Check.Finding
   alias EhosContract.Contract.Links
   alias EhosContract.Model
@@ -183,6 +184,73 @@ defmodule EhosContract.Check do
           )
         ]
     end
+  end
+
+  @doc """
+  What `mix ehos_contract.check` says when an application opens nothing to an AI
+  assistant (#718): one notice for the whole of `contracts`, with the count of the
+  capabilities a person can use, when there is at least one and neither any contract
+  nor its domain declares `@behaviour EhosContract.Assistant`.
+
+  One notice, not one per domain: it tells a team that the feature exists, and a team
+  that opened one domain knows it. A notice, not a warning, since a team may keep every
+  capability hidden on purpose.
+
+  `contracts` are contract modules; `nil` reads `EhosContract.Registry.contracts/0`.
+  A module that is not a compiled contract raises `ArgumentError` (`Model.fetch/1`).
+  A contract whose domain is not compiled is left out of the count, since its
+  capabilities are not known, but it still keeps the notice away when it declares
+  the behaviour.
+
+      EhosContract.Check.assistant_findings([Clinic.Contracts.Visits])
+      #=> [%EhosContract.Check.Finding{rule: "capabilities-without-assistant", level: :info,
+      #=>    message: "4 capabilities that a person can use are hidden from an AI assistant, ..."}]
+  """
+  @spec assistant_findings([module()] | nil) :: [Finding.t()]
+  def assistant_findings(contracts \\ nil) do
+    models =
+      (contracts || EhosContract.Registry.contracts())
+      |> Enum.map(&Model.fetch/1)
+      |> Enum.uniq_by(& &1.module)
+
+    # A contract may name a domain that is not compiled; its capabilities are not known.
+    pairs = for model <- models, %{} = domain <- [Links.domain(model.domain)], do: {model, domain}
+
+    opened? =
+      Enum.any?(models, &assistant?(&1.module)) or
+        Enum.any?(pairs, fn {_model, domain} -> assistant?(domain.module) end)
+
+    # With neither declaring the behaviour, `decide/2` asks no callback: every
+    # capability it lists is hidden.
+    hidden =
+      if opened?,
+        do: 0,
+        else:
+          Enum.sum_by(pairs, fn {model, domain} ->
+            {decisions, _problems} = Decision.decide(model, domain)
+            length(decisions)
+          end)
+
+    if hidden > 0 do
+      [
+        Finding.new(
+          "capabilities-without-assistant",
+          "#{hidden} #{if hidden == 1, do: "capability", else: "capabilities"} that a person " <>
+            "can use #{if hidden == 1, do: "is", else: "are"} hidden from an AI assistant, " <>
+            "because no contract and no domain implements `EhosContract.Assistant`. To open " <>
+            "one, see \"Open a capability to an AI assistant\" in docs/contract.md"
+        )
+      ]
+    else
+      []
+    end
+  end
+
+  # As `EhosContract.Assistant.Decision` reads it: a module implements the behaviour only
+  # when it declares it.
+  defp assistant?(module) do
+    behaviours = module.module_info(:attributes) |> Keyword.get_values(:behaviour)
+    EhosContract.Assistant in List.flatten(behaviours)
   end
 
   @doc """
