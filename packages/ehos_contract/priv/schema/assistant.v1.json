@@ -5,7 +5,12 @@
   "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "capabilities", "contracts", "processes"],
+  "required": [
+    "schema",
+    "capabilities",
+    "contracts",
+    "processes"
+  ],
   "properties": {
     "schema": {
       "description": "The version of this format.",
@@ -14,17 +19,23 @@
     "capabilities": {
       "description": "Each command, query and recorded event a person may use that an assistant may see, in the order of their contracts' ids, then commands, queries and recorded events in declaration order. A hidden capability is not here.",
       "type": "array",
-      "items": { "$ref": "#/$defs/capability" }
+      "items": {
+        "$ref": "#/$defs/capability"
+      }
     },
     "contracts": {
       "description": "Every contract of the application, by id.",
       "type": "array",
-      "items": { "$ref": "#/$defs/contract" }
+      "items": {
+        "$ref": "#/$defs/contract"
+      }
     },
     "processes": {
       "description": "Every process module of the application, by id.",
       "type": "array",
-      "items": { "$ref": "#/$defs/process" }
+      "items": {
+        "$ref": "#/$defs/process"
+      }
     }
   },
   "$defs": {
@@ -50,10 +61,16 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
         },
-        "contract": { "$ref": "#/$defs/id" },
+        "contract": {
+          "$ref": "#/$defs/id"
+        },
         "kind": {
           "description": "A command, a query, or an event an actor records.",
-          "enum": ["command", "query", "record"]
+          "enum": [
+            "command",
+            "query",
+            "record"
+          ]
         },
         "name": {
           "description": "Its name in the contract.",
@@ -65,21 +82,35 @@
           "type": "string",
           "minLength": 1
         },
-        "description": { "$ref": "#/$defs/description" },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
         "guidance": {
           "description": "Text for the assistant beyond the label and the description.",
           "anyOf": [
-            { "type": "string", "minLength": 1, "maxLength": 1000 },
-            { "type": "null" }
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "exposure": {
           "description": "Listed: found when the assistant searches. Featured: offered as a tool of its own.",
-          "enum": ["listed", "featured"]
+          "enum": [
+            "listed",
+            "featured"
+          ]
         },
         "opened_by": {
           "description": "Who decided the exposure: the contract, or its domain as the default.",
-          "enum": ["contract", "domain"]
+          "enum": [
+            "contract",
+            "domain"
+          ]
         },
         "confirm": {
           "description": "Whether the person confirms it before the assistant sends it. Never true for a query.",
@@ -100,28 +131,72 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "query" } } },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "query"
+              }
+            }
+          },
           "then": {
-            "required": ["output"],
-            "properties": { "confirm": { "const": false }, "creates": false }
+            "required": [
+              "output"
+            ],
+            "properties": {
+              "confirm": {
+                "const": false
+              },
+              "creates": false
+            }
           }
         },
         {
-          "if": { "properties": { "kind": { "const": "command" } } },
-          "then": { "required": ["creates"], "properties": { "output": false } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "command"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "creates"
+            ],
+            "properties": {
+              "output": false
+            }
+          }
         },
         {
-          "if": { "properties": { "kind": { "const": "record" } } },
-          "then": { "properties": { "creates": false, "output": false } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "record"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "creates": false,
+              "output": false
+            }
+          }
         }
       ]
     },
     "contract": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "context", "context_label", "description"],
+      "required": [
+        "id",
+        "context",
+        "context_label",
+        "description"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "context": {
           "description": "The domain's context the contract belongs to.",
           "type": "string",
@@ -129,23 +204,40 @@
         },
         "context_label": {
           "description": "What the business calls the context.",
-          "anyOf": [{ "type": "string" }, { "type": "null" }]
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "description": { "$ref": "#/$defs/description" }
+        "description": {
+          "$ref": "#/$defs/description"
+        }
       }
     },
     "process": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "description"],
+      "required": [
+        "id",
+        "label",
+        "description"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "label": {
           "description": "What the business calls the process.",
           "type": "string",
           "minLength": 1
         },
-        "description": { "$ref": "#/$defs/description" }
+        "description": {
+          "$ref": "#/$defs/description"
+        }
       }
     },
     "id": {
@@ -155,15 +247,133 @@
     },
     "description": {
       "description": "A few sentences for the process owner, or null where none is written.",
-      "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "object_schema": {
-      "description": "A closed JSON Schema object, with no reference outside itself.",
+      "description": "A closed JSON Schema (2020-12) object, as this library writes it: every object closed with additionalProperties false, and no $ref, $id or other keyword that reaches outside the document.",
       "type": "object",
-      "required": ["type", "properties"],
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "properties",
+        "required",
+        "additionalProperties"
+      ],
       "properties": {
-        "type": { "const": "object" },
-        "properties": { "type": "object" }
+        "type": {
+          "const": "object"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/field_schema"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "const": false
+        }
+      },
+      "patternProperties": {
+        "^x-ehos-contract-[a-z-]+$": {}
+      }
+    },
+    "field_schema": {
+      "description": "The schema of one field, or of a list's item: only the keywords this library writes. An object is closed, and nothing refers outside the document.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "array",
+            "object",
+            "null"
+          ]
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/field_schema"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "items": {
+          "$ref": "#/$defs/field_schema"
+        },
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field_schema"
+          }
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "type": "string"
+        },
+        "minLength": {
+          "type": "integer"
+        },
+        "maxLength": {
+          "type": "integer"
+        },
+        "minimum": {
+          "type": "integer"
+        },
+        "maximum": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "patternProperties": {
+        "^x-ehos-contract-[a-z-]+$": {}
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "object"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "properties",
+          "additionalProperties"
+        ]
       }
     }
   }

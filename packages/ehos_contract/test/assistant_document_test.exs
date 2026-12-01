@@ -270,6 +270,25 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # A platform reads documents it did not write: the schema holds every input and output to
+  # what this library writes, closed, with no reference out of the document.
+  test "the schema refuses an input that is open, or that refers outside the document" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+
+    open = put_in(command, ["input", "additionalProperties"], true)
+
+    remote =
+      put_in(command, ["input", "properties", "patient"], %{"$ref" => "https://example.com/s"})
+
+    nested = put_in(command, ["input", "properties", "patient", "$id"], "https://example.com/s")
+
+    for capability <- [open, remote, nested] do
+      document = Map.put(decoded(), "capabilities", [capability])
+      assert {:error, _} = JSV.validate(document, schema), inspect(capability["input"])
+    end
+  end
+
   test "the same declarations give the same bytes, whatever order the modules come in" do
     assert Document.encode(document(), pretty: true) ==
              Document.encode(Document.build([@contract, @hidden], [@process]), pretty: true)
