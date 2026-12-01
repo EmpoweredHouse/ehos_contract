@@ -195,6 +195,16 @@ defmodule EhosContract.Check do
   One notice, not one per domain: it tells a team that the feature exists, and a team
   that opened one domain knows it. A notice, not a warning, since a team may keep every
   capability hidden on purpose.
+
+  `contracts` are contract modules; `nil` reads `EhosContract.Registry.contracts/0`.
+  A module that is not a compiled contract raises `ArgumentError` (`Model.fetch/1`).
+  A contract whose domain is not compiled is left out of the count, since its
+  capabilities are not known, but it still keeps the notice away when it declares
+  the behaviour.
+
+      EhosContract.Check.assistant_findings([Clinic.Contracts.Visits])
+      #=> [%EhosContract.Check.Finding{rule: "capabilities-without-assistant", level: :info,
+      #=>    message: "4 capabilities that a person can use are hidden from an AI assistant, ..."}]
   """
   @spec assistant_findings([module()] | nil) :: [Finding.t()]
   def assistant_findings(contracts \\ nil) do
