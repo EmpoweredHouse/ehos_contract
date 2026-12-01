@@ -45,7 +45,7 @@ defmodule EhosContract.AssistantDescriptionsTest do
 
   defp described(over), do: Keyword.merge([command: "C.", query: "Q.", event: "E."], over)
 
-  describe "E5: a description longer than 500 characters" do
+  describe "E5: a description longer than 500 code points" do
     test "on a command, a query and an event, each at its declaration" do
       for {kind, name, line} <- [
             {:command, ":close_visit", 6},
@@ -57,7 +57,7 @@ defmodule EhosContract.AssistantDescriptionsTest do
         assert_refused(
           contract(module, body(described([{kind, @over}]))),
           "#{Macro.underscore(module)}.ex",
-          "E5: #{kind} #{name} has a description of 501 characters; an assistant takes " <>
+          "E5: #{kind} #{name} has a description of 501 code points; an assistant takes " <>
             "at most 500",
           line
         )
@@ -71,7 +71,7 @@ defmodule EhosContract.AssistantDescriptionsTest do
       assert_refused(
         source,
         "long_contract_description.ex",
-        "E5: the contract has a description of 501 characters",
+        "E5: the contract has a description of 501 code points",
         2
       )
     end
@@ -80,7 +80,7 @@ defmodule EhosContract.AssistantDescriptionsTest do
       assert_refused(
         process_module("LongProcessDescription", @process, description: @over),
         "long_process_description.ex",
-        "E5: the process has a description of 501 characters",
+        "E5: the process has a description of 501 code points",
         2
       )
     end
@@ -91,12 +91,12 @@ defmodule EhosContract.AssistantDescriptionsTest do
       assert_refused(
         contract("DecomposedDescription", body(described(command: @decomposed))),
         "decomposed_description.ex",
-        "E5: command :close_visit has a description of 600 characters",
+        "E5: command :close_visit has a description of 600 code points",
         6
       )
     end
 
-    test "control: 500 characters in each place compile" do
+    test "control: 500 code points in each place compile" do
       at_most = String.duplicate("a", 500)
       described = described(command: at_most, query: at_most, event: at_most)
 

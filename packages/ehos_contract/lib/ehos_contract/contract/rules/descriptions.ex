@@ -41,7 +41,7 @@ defmodule EhosContract.Contract.Rules.Descriptions do
 
     if length > Assistant.max_description(),
       do: [
-        "#{length} characters; an assistant takes at most #{Assistant.max_description()}: " <>
+        "#{length} code points; an assistant takes at most #{Assistant.max_description()}: " <>
           "say what it is for in a few sentences"
       ],
       else: []

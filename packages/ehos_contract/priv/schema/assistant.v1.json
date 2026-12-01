@@ -268,7 +268,7 @@
       }
     },
     "description": {
-      "description": "A few sentences for the process owner, at most 500 characters, or null where none is written.",
+      "description": "A few sentences for the process owner, at most 500 Unicode code points, or null where none is written.",
       "anyOf": [
         {
           "type": "string",

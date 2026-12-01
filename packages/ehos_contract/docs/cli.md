@@ -95,7 +95,7 @@ longer than 1,000 characters, more than five featured capabilities. The task ref
 same, naming each answer. The two can count the five over different contracts: the
 compiler counts those of the project it compiles, and the task those of
 `config :ehos_contract, applications:`, which can name more than one application. A
-description longer than 500 characters does not compile (`E5`).
+description longer than 500 Unicode code points does not compile (`E5`).
 
 `--output` replaces the file whole: the task writes the document beside it and renames it
 into place, so a write that fails or is cut short leaves the earlier document as it was. The

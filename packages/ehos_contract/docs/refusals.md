@@ -241,7 +241,7 @@ compiles.
 | `E2` | Between modules | a callback that answers what it may not (`exposure/1` other than `:hidden`, `:listed` or `:featured`, `guidance/1` other than text or `nil`, `confirm?/1` other than a boolean), or that raises |
 | `E3` | Between modules | guidance that is blank, or longer than 1,000 characters |
 | `E4` | Between modules | a sixth featured capability in the application, and each one after it |
-| `E5` | One module | a `description:` longer than 500 characters, on a command, a query or an event, or in the `use` of a contract or a process module |
+| `E5` | One module | a `description:` longer than 500 Unicode code points, on a command, a query or an event, or in the `use` of a contract or a process module |
 
 
 ## Next steps

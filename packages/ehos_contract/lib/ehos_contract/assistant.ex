@@ -76,9 +76,9 @@ defmodule EhosContract.Assistant do
   compiles the project, and fails the compile (codes `E1` to `E4`) on a domain's
   `:featured`, an answer a callback may not give or a callback that raises, guidance
   that is blank or longer than 1,000 characters, and more than five featured
-  capabilities in the application. A `description:` longer than 500 characters does not
-  compile either (`E5`), whether or not its capability is open. `mix ehos_contract.assistant`
-  writes what the answers open.
+  capabilities in the application. A `description:` longer than 500 Unicode code points
+  does not compile either (`E5`), whether or not its capability is open.
+  `mix ehos_contract.assistant` writes what the answers open.
   """
 
   defmodule Capability do
