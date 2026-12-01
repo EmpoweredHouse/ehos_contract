@@ -292,6 +292,11 @@ defmodule EhosContract.AssistantTest do
                "D14: the capability assist.twice_c is declared by #{inspect(@fixtures)}.AssistTwiceA " <>
                  "and #{inspect(@fixtures)}.AssistTwiceB"
 
+      # One module reached twice, as an application listed twice in the configuration brings
+      # it, is one contract: the registry says so, and so does the document.
+      [once | _] = twice
+      assert Document.build([once, once], []) == Document.build([once], [])
+
       {file, source} = contract("AssistBuildD", "featured", "")
       compile(source, file)
       module = Module.concat(@fixtures, "AssistBuildD")

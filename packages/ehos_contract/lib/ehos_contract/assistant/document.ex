@@ -72,7 +72,9 @@ defmodule EhosContract.Assistant.Document do
   """
   @spec build([module() | map()], [module() | map()]) :: map()
   def build(contracts, processes) do
-    models = contracts |> Enum.map(&Model.fetch/1) |> Enum.sort_by(& &1.id)
+    # A module reached twice, as an application listed twice brings it, is one contract.
+    models =
+      contracts |> Enum.map(&Model.fetch/1) |> Enum.uniq_by(& &1.module) |> Enum.sort_by(& &1.id)
 
     capabilities =
       Enum.flat_map(models, fn model ->
@@ -90,8 +92,11 @@ defmodule EhosContract.Assistant.Document do
       end)
 
     twice =
-      for {name, [first, second | _]} <- Enum.group_by(models_capabilities(models), &elem(&1, 0)),
-          do: {name, elem(first, 1), elem(second, 1)}
+      for {name, [_, _ | _] = declared} <-
+            Enum.group_by(models_capabilities(models), &elem(&1, 0), &elem(&1, 1)),
+          do: {name, declared}
+
+    twice = Enum.sort(twice)
 
     # The compiler holds a capability's name unique among the contracts it compiles; the
     # configured applications can bring contracts it never saw together.
@@ -99,8 +104,10 @@ defmodule EhosContract.Assistant.Document do
       do:
         raise(
           ArgumentError,
-          Enum.map_join(twice, "\n", fn {name, a, b} ->
-            "D14: the capability #{name} is declared by #{inspect(a)} and #{inspect(b)}; " <>
+          Enum.map_join(twice, "\n", fn {name, modules} ->
+            "D14: the capability #{name} is declared by " <>
+              Enum.map_join(modules, " and ", &inspect/1) <>
+              "; " <>
               "the platform grants a capability by its name, so it is declared once"
           end)
         )
@@ -121,7 +128,11 @@ defmodule EhosContract.Assistant.Document do
       "capabilities" => capabilities,
       "contracts" => Enum.map(models, &contract/1),
       "processes" =>
-        processes |> Enum.map(&Model.fetch/1) |> Enum.sort_by(& &1.id) |> Enum.map(&process/1)
+        processes
+        |> Enum.map(&Model.fetch/1)
+        |> Enum.uniq_by(& &1.module)
+        |> Enum.sort_by(& &1.id)
+        |> Enum.map(&process/1)
     }
   end
 
