@@ -64,7 +64,8 @@ defmodule EhosContract.Assistant do
   function of the same name in a module that does not is not asked.
 
   **The callbacks run at compile time.** The `:ehos_contract` compiler calls them on each
-  compile, and `mix ehos_contract.check` and `mix ehos_contract.assistant` call them too,
+  compile, `mix ehos_contract.assistant` calls them too, and so does `mix ehos_contract.check`
+  in a project without that compiler,
   before the application starts. Answer from the capability alone: read no database, no
   configuration of the running application and no network. A callback that raises is
   refused, and one that waits slows every compile.

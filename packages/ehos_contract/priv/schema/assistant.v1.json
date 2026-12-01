@@ -258,7 +258,7 @@
       ]
     },
     "object_schema": {
-      "description": "A closed JSON Schema (2020-12) object, as this library writes it: every object closed with additionalProperties false, and no $ref, $id or other keyword that reaches outside the document.",
+      "description": "A closed JSON Schema (2020-12) object, as this library writes it: every object closed with additionalProperties false, every field typed, and no $ref, $id or other keyword that reaches outside the document.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -286,13 +286,10 @@
         "additionalProperties": {
           "const": false
         }
-      },
-      "patternProperties": {
-        "^x-ehos-contract-[a-z-]+$": {}
       }
     },
     "field_schema": {
-      "description": "The schema of one field, or of a list's item: only the keywords this library writes. An object is closed, and nothing refers outside the document.",
+      "description": "The schema of one field, or of a list's item: only the keywords this library writes. Each has a type, or is an anyOf of such schemas; an object is closed; a list says its items; nothing refers outside the document.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -300,7 +297,6 @@
           "enum": [
             "string",
             "integer",
-            "number",
             "boolean",
             "array",
             "object",
@@ -327,6 +323,7 @@
         },
         "anyOf": {
           "type": "array",
+          "minItems": 1,
           "items": {
             "$ref": "#/$defs/field_schema"
           }
@@ -338,13 +335,19 @@
           }
         },
         "format": {
-          "type": "string"
+          "enum": [
+            "date",
+            "date-time",
+            "int64"
+          ]
         },
         "minLength": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "maxLength": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "minimum": {
           "type": "integer"
@@ -354,27 +357,127 @@
         },
         "title": {
           "type": "string"
+        },
+        "x-ehos-contract-type": {
+          "$ref": "#/$defs/contract_type"
+        },
+        "x-ehos-contract-max-bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "x-ehos-contract-personal": {
+          "type": "string"
+        },
+        "x-ehos-contract-subject": {
+          "type": "string"
+        },
+        "x-ehos-contract-issued-by": {
+          "type": "string"
         }
       },
-      "patternProperties": {
-        "^x-ehos-contract-[a-z-]+$": {}
-      },
-      "if": {
-        "properties": {
-          "type": {
-            "const": "object"
-          }
+      "anyOf": [
+        {
+          "required": [
+            "type"
+          ]
         },
-        "required": [
-          "type"
-        ]
-      },
-      "then": {
-        "required": [
-          "properties",
+        {
+          "required": [
+            "anyOf"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "properties": [
+          "type",
           "additionalProperties"
         ]
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "properties",
+              "additionalProperties"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "items"
+            ]
+          }
+        }
+      ]
+    },
+    "contract_type": {
+      "description": "The field's type in the contract language, where JSON Schema collapses two: a built-in or a domain value by name, another unit's identity, a list, or an enum.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "list"
+          ],
+          "properties": {
+            "list": {
+              "$ref": "#/$defs/contract_type"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enum"
+          ],
+          "properties": {
+            "enum": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

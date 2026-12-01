@@ -13,6 +13,7 @@ defmodule EhosContract.AssistantDocumentTest do
   @contract EhosContract.Fixtures.AssistDocVisits
   @hidden EhosContract.Fixtures.AssistDocHidden
   @process EhosContract.Fixtures.AssistDocVisit
+  @shapes EhosContract.Fixtures.AssistDocShapes
 
   setup_all do
     compile(
@@ -35,6 +36,49 @@ defmodule EhosContract.AssistantDocumentTest do
     )
 
     compile(visits_source(), "assist_doc_visits.ex")
+
+    # The other shapes a field takes, for the schema: an enum, a list, an optional field,
+    # another unit's identity, and a query that answers one row.
+    compile(
+      """
+      defmodule #{inspect(@shapes)} do
+        use EhosContract.Contract, domain: #{inspect(@domain)}, context: :visits, id: "doc.shapes"
+
+        @behaviour EhosContract.Assistant
+
+        aggregate :room, "Room" do
+          identity :room_id
+
+          command :prepare_room, "Prepare a room", by: :reception, emits: :room_prepared do
+            field :kind, {:enum, [:exam, :surgery]}
+            field :tools, {:list, :string}
+            field :note, :string, optional: true
+            field :visit_id, {:id, :visit}
+            field :count, :integer
+            field :on, :date
+          end
+
+          event :room_prepared, "Room prepared" do
+            field :kind, {:enum, [:exam, :surgery]}
+          end
+        end
+
+        read_model :rooms, "Rooms", projects: :room_prepared do
+          field :room_id, :id
+          field :kind, {:enum, [:exam, :surgery]}
+          field :note, :string, optional: true
+        end
+
+        query :room, "A room", reads: :rooms, by: :reception, returns: :one do
+          param :room_id, :id
+        end
+
+        @impl EhosContract.Assistant
+        def exposure(_capability), do: :listed
+      end
+      """,
+      "assist_doc_shapes.ex"
+    )
 
     compile(
       """
@@ -271,20 +315,48 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  test "every shape a field takes holds to the schema" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    decoded = Document.build([@shapes], []) |> Document.encode() |> Jason.decode!()
+
+    assert Enum.map(decoded["capabilities"], & &1["capability"]) == [
+             "doc.prepare_room",
+             "doc.room"
+           ]
+
+    case JSV.validate(decoded, schema) do
+      {:ok, _valid} -> :ok
+      {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+    end
+  end
+
   # A platform reads documents it did not write: the schema holds every input and output to
   # what this library writes, closed, with no reference out of the document.
   test "the schema refuses an input that is open, or that refers outside the document" do
     schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
     [command | _] = decoded()["capabilities"]
 
-    open = put_in(command, ["input", "additionalProperties"], true)
+    field = fn schema -> put_in(command, ["input", "properties", "patient"], schema) end
 
-    remote =
-      put_in(command, ["input", "properties", "patient"], %{"$ref" => "https://example.com/s"})
+    refused = [
+      put_in(command, ["input", "additionalProperties"], true),
+      field.(%{"$ref" => "https://example.com/s"}),
+      put_in(command, ["input", "properties", "patient", "$id"], "https://example.com/s"),
+      # A field with no type accepts anything; an object without its properties, or a list
+      # without its items, is open.
+      field.(%{}),
+      field.(%{"properties" => %{}, "additionalProperties" => false}),
+      field.(%{"type" => "object", "properties" => %{}}),
+      field.(%{"type" => "array"}),
+      field.(%{"anyOf" => []}),
+      # An extension's value holds only what this library writes: a whole-document
+      # dereferencer would fetch a reference anywhere.
+      field.(%{"type" => "string", "x-ehos-contract-type" => %{"$ref" => "https://example.com"}}),
+      field.(%{"type" => "string", "minLength" => -1}),
+      field.(%{"type" => "string", "format" => "uri-reference"})
+    ]
 
-    nested = put_in(command, ["input", "properties", "patient", "$id"], "https://example.com/s")
-
-    for capability <- [open, remote, nested] do
+    for capability <- refused do
       document = Map.put(decoded(), "capabilities", [capability])
       assert {:error, _} = JSV.validate(document, schema), inspect(capability["input"])
     end
@@ -295,11 +367,18 @@ defmodule EhosContract.AssistantDocumentTest do
   test "each input is what a request may send, as EhosContract.Form reads it" do
     for %{"capability" => capability, "kind" => kind, "input" => input} <-
           decoded()["capabilities"] do
-      params = Map.new(input["required"], &{&1, sample(input["properties"][&1])})
       kind = String.to_existing_atom(kind)
 
-      changeset = EhosContract.Form.changeset({kind, capability}, params, contracts: [@contract])
-      assert changeset.valid?, "#{capability}: #{inspect(changeset.errors)}"
+      # Its required fields alone, and then every field it offers: a field the engine gives
+      # in place of the caller, offered by mistake, is refused by Form.
+      for names <- [input["required"], Map.keys(input["properties"])] do
+        params = Map.new(names, &{&1, sample(input["properties"][&1])})
+
+        changeset =
+          EhosContract.Form.changeset({kind, capability}, params, contracts: [@contract])
+
+        assert changeset.valid?, "#{capability}, #{inspect(names)}: #{inspect(changeset.errors)}"
+      end
     end
   end
 
