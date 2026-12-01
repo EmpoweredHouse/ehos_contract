@@ -35,8 +35,11 @@ defmodule EhosContract.ContractVocabularyTest do
   ]
   # Plan DD, P2h (#221): no `terminal:`, no stage group in a unit and no `process`: a
   # process is a module of its own.
-  @event [:name, :label, :depends_on, :recorded_by, :schema_version, :source]
-  @command [:name, :label, :by, :emits, :rejects, :creates, :scope, :reads, :source]
+  # #713: `description`, for no domain's sake: the assistant document carries it, and a
+  # capability an assistant is offered needs more than its label.
+  @event [:name, :label, :description, :depends_on, :recorded_by, :schema_version, :source]
+  @command [:name, :label, :description, :by, :emits, :rejects, :creates, :scope, :reads] ++
+             [:source]
 
   defp unit(kind) do
     %{
@@ -91,7 +94,7 @@ defmodule EhosContract.ContractVocabularyTest do
         # #472: the table a read model's rows are kept in, and their key.
         [:read_model] => [:name, :label, :projects, :delivery, :table, :key, :source],
         [:read_model, :field] => @field,
-        [:query] => [:name, :label, :reads, :by, :returns, :scope, :source],
+        [:query] => [:name, :label, :description, :reads, :by, :returns, :scope, :source],
         [:query, :param] => [:name, :type, :optional, :label],
         [:query, :constraint] => [:name, :label, :source],
         # Plan EM2: ESDM's domain service.

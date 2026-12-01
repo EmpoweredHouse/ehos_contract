@@ -86,6 +86,14 @@ defmodule EhosContract.Contract.Build do
     }
 
     own = %{domain: domain, context: context}
+
+    # #713: kept only where it is written, so no contract written without one moves its
+    # text digest.
+    own =
+      if persisted[:description],
+        do: Map.put(own, :description, persisted.description),
+        else: own
+
     grouped = groups(own, collections)
 
     collections
@@ -101,6 +109,7 @@ defmodule EhosContract.Contract.Build do
       digests: digests(own, collections, &Digest.agreement/2),
       text_digests: digests(own, collections, &Digest.words/2)
     })
+    |> Map.merge(Map.take(own, [:description]))
     |> with_id(Map.get(persisted, :id))
   end
 
@@ -551,10 +560,13 @@ defmodule EhosContract.Contract.Build do
   defp plain(list) when is_list(list), do: Enum.map(list, &plain/1)
   defp plain(other), do: other
 
+  # #713: a `description:` is kept only where it is written, so no declaration written
+  # without one moves its text digest.
   defp plain_struct(struct) do
     struct
     |> Map.from_struct()
     |> Map.delete(:__spark_metadata__)
+    |> Map.reject(&(&1 == {:description, nil}))
     |> Map.new(fn {key, value} -> {key, plain(value)} end)
     |> EhosContract.Domain.Build.reference()
   end

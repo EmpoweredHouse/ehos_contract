@@ -68,6 +68,12 @@ defmodule EhosContract.Process do
             "like `\"fulfilment.order\"`."
       ],
       label: [type: :string, required: true, doc: "What the business calls the process."],
+      description: [
+        type: :string,
+        doc:
+          "What the process is for, in a few sentences for its process owner, which the " <>
+            "assistant document carries."
+      ],
       domain: [type: :atom, required: true, doc: "The application's domain module."],
       accountable: [type: :atom, doc: "The actor a finding about the process is addressed to."],
       source: [type: :string, doc: "Where the process comes from in the material."]
@@ -90,7 +96,8 @@ defmodule EhosContract.Process do
                   label: unquote(opts[:label]),
                   domain: unquote(opts[:domain]),
                   accountable: unquote(opts[:accountable]),
-                  source: unquote(opts[:source])
+                  source: unquote(opts[:source]),
+                  description: unquote(opts[:description])
                 }}
       @persist {:ehos_contract_line, __ENV__.line}
     end

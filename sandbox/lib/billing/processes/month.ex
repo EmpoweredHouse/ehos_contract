@@ -16,6 +16,7 @@ defmodule Billing.Processes.Month do
     id: "billing.month",
     domain: Billing.Domain,
     label: "A subscription's billing month",
+    description: "One month of a subscription, from its close to its payment or write-off.",
     accountable: :account_manager
 
   correlate [:subscription_id, :period_id]

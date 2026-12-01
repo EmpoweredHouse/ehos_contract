@@ -96,8 +96,7 @@ defmodule EhosContract.OpenAPI do
 
   defp command_path(model, domain, capability, access) do
     command = Enum.find(model.commands, &(&1.name == access.name))
-    unit = Enum.find(model.units, &(&1.name == command.unit))
-    fields = command_fields(command, unit)
+    fields = command_fields(model, command)
 
     {"/commands/#{capability}",
      %{
@@ -144,13 +143,9 @@ defmodule EhosContract.OpenAPI do
 
   # What a request sends: not an identity the library generates, and not a field the
   # host supplies (plan T1), which a request that sends it is refused for.
-  defp command_fields(command, unit) do
-    generated =
-      if Map.get(unit, :generated) && Map.get(command, :creates, false),
-        do: unit.identity,
-        else: []
-
-    Enum.reject(command.fields, &(&1.name in generated or Map.get(&1, :supplied_by) == :host))
+  defp command_fields(model, command) do
+    excluded = EhosContract.Form.excluded(model, command)
+    Enum.reject(command.fields, &(&1.name in excluded))
   end
 
   defp command_headers(command) do
@@ -230,19 +225,7 @@ defmodule EhosContract.OpenAPI do
   end
 
   defp query_responses(query, read_model, domain) do
-    row = JsonSchema.object(read_model.fields, domain, erased: true)
-
-    {key, answer} =
-      if query.returns == :one,
-        do: {"row", %{"anyOf" => [row, %{"type" => "null"}]}},
-        else: {"rows", %{"type" => "array", "items" => row}}
-
-    response = %{
-      "type" => "object",
-      "properties" => %{key => answer},
-      "required" => [key],
-      "additionalProperties" => false
-    }
+    response = query_answer(query, read_model, domain)
 
     %{
       "200" => %{"description" => "Query answered", "content" => json(response)},
@@ -250,6 +233,26 @@ defmodule EhosContract.OpenAPI do
       "403" => %{"description" => "Capability or scope refused"},
       "404" => %{"description" => "Capability not found"},
       "422" => %{"description" => "Invalid query parameters"}
+    }
+  end
+
+  @doc false
+  # A query's answer, `{"rows": [...]}` or `{"row": ...}`: the OpenAPI document's response
+  # and the assistant document's output (#713).
+  @spec query_answer(map(), map(), module() | map()) :: map()
+  def query_answer(query, read_model, domain) do
+    row = JsonSchema.object(read_model.fields, domain, erased: true)
+
+    {key, answer} =
+      if query.returns == :one,
+        do: {"row", %{"anyOf" => [row, %{"type" => "null"}]}},
+        else: {"rows", %{"type" => "array", "items" => row}}
+
+    %{
+      "type" => "object",
+      "properties" => %{key => answer},
+      "required" => [key],
+      "additionalProperties" => false
     }
   end
 

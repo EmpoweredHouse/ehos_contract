@@ -18,6 +18,7 @@ defmodule EhosContract.Contract.Links do
   #   #210): its domain, its accountable actor, and the contracts' events it includes.
   # - `Links.ContextMap` — X11–X13, the context map holding the contracts to it (plan DD,
   #   M1, #316).
+  # - `Links.Assistant` — E1–E4, what a contract and its domain open to an assistant (#713).
   #
   # A violation points at the declaration at fault. L3 reads the declarations Spark
   # kept in each compiled contract (`spark_dsl_config/0`), the same ones L2 read,
@@ -64,7 +65,8 @@ defmodule EhosContract.Contract.Links do
     Links.System,
     Links.Scenarios,
     Links.Processes,
-    Links.ContextMap
+    Links.ContextMap,
+    Links.Assistant
   ]
 
   @doc """

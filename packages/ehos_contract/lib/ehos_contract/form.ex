@@ -487,8 +487,11 @@ defmodule EhosContract.Form do
     do: {"is invalid", validation: problem}
 
   # What dispatch gives rather than the caller: the host's supplied fields, and a generated
-  # identity of a unit the command creates.
-  defp excluded(model, declaration) do
+  # identity of a unit the command creates. The OpenAPI document and the assistant document
+  # leave the same fields out of what a request sends (#713).
+  @doc false
+  @spec excluded(map(), map()) :: [atom()]
+  def excluded(model, declaration) do
     supplied = declaration.fields |> Supplier.fields() |> Enum.map(& &1.name)
 
     case unit(model, declaration) do
