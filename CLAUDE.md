@@ -128,9 +128,13 @@ and a message (`docs/refusals.md`). Everything the library does reads those modu
   The report and the dashboard ask **four questions and no more**: which declared paths were never taken,
   which transitions were not declared, which promises are broken, and which version of the contract is
   deployed and since when.
+- **What an AI assistant may do.** A contract opens its commands, queries and recorded events to an assistant by
+  implementing `EhosContract.Assistant`, and its domain may give the default for its contracts; without either,
+  everything stays hidden. `mix ehos_contract.assistant` writes the `ehos.assistant/v1` document for the platform;
+  `mix ehos_contract.bundle` (in `ehos_contract_auth`) does not carry it yet.
 - **Tasks:** `check` (the rules a compiler cannot hold: errors, warnings and notices), `report`, `graph`, `pages`, `glossary`,
   `view`, `subscriptions`, `rewrap`, `schema` (every event's fields by version in the host's `ehos_contract.lock`,
-  and a recorded version whose fields changed refused).
+  and a recorded version whose fields changed refused), `assistant` (what the application opens to an AI assistant).
 
 **`packages/ehos_contract_web`** is a dashboard a host mounts: each contract's conformance and its graph, and a
 JSON API with the model, the conformance and the OpenAPI and AsyncAPI documents. The host decides who may see it
