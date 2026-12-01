@@ -43,7 +43,8 @@ defmodule Mix.Tasks.Contract.ReleaseFileTest do
                "ehos.manifest/v9",
                "ehos.manifest/v10",
                "ehos_contract.api/v1",
-               "ehos_contract.graph/v1"
+               "ehos_contract.graph/v1",
+               "ehos.assistant/v1"
              ],
              "accepts" => ["ehos.credential/v1"],
              "requires" => %{},
@@ -60,8 +61,13 @@ defmodule Mix.Tasks.Contract.ReleaseFileTest do
   test "produces the manifest versions EhosContract.Auth.Manifest writes" do
     produces = ReleaseFile.release(@commit)["produces"]
 
-    assert produces -- ["ehos_contract.api/v1", "ehos_contract.graph/v1"] ==
+    assert produces -- ["ehos_contract.api/v1", "ehos_contract.graph/v1", "ehos.assistant/v1"] ==
              EhosContract.Auth.Manifest.schemas()
+  end
+
+  # The assistant document for the platform (#713), in the version its writer names.
+  test "produces the assistant document's version, as its writer names it" do
+    assert EhosContract.Assistant.Document.version() in ReleaseFile.release(@commit)["produces"]
   end
 
   # The graph document names its version in its own `schema`; the release names that version in

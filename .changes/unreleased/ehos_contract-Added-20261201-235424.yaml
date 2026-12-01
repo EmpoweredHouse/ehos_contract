@@ -1,0 +1,11 @@
+project: ehos_contract
+kind: Added
+body: |-
+    `mix ehos_contract.pages` shows a `description:` under the title of its page: the page of a
+      contract, a process module, a command, an event or a query, for the engineer and for the business
+      owner. A page without a description does not change.
+time: 2026-12-01T23:54:24.242998+01:00
+custom:
+    Breaking: "No"
+    Issue: '#714'
+    MovesVerdict: "No"
