@@ -27,6 +27,9 @@ defmodule Mix.Tasks.EhosContract.Assistant do
   compiler counts those of the project it compiles, and the task those of
   `config :ehos_contract, applications:`, which can name more than one application.
 
+  `--output` replaces the file whole: the task writes the document beside it and renames it
+  into place, so a run that fails leaves the earlier document as it was.
+
   Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
   and labels are in the client's language. Mix also prints the compile to the standard
   output before the task runs.
@@ -65,8 +68,21 @@ defmodule Mix.Tasks.EhosContract.Assistant do
         Mix.shell().info(text)
 
       path ->
-        File.write!(path, text)
+        replace!(path, text)
         Mix.shell().info("written: #{path}, #{open} capabilities open to an assistant")
+    end
+  end
+
+  # Written beside the file, then renamed over it: a write that fails or is cut short leaves
+  # the earlier document whole, never half of the new one in its place.
+  defp replace!(path, text) do
+    temporary = "#{path}.#{System.unique_integer([:positive])}.tmp"
+
+    try do
+      File.write!(temporary, text)
+      File.rename!(temporary, path)
+    after
+      File.rm(temporary)
     end
   end
 end

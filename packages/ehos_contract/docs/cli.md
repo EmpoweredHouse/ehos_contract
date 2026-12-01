@@ -96,6 +96,9 @@ same, naming each answer. The two can count the five over different contracts: t
 compiler counts those of the project it compiles, and the task those of
 `config :ehos_contract, applications:`, which can name more than one application.
 
+`--output` replaces the file whole: the task writes the document beside it and renames it
+into place, so a run that fails leaves the earlier document as it was.
+
 Use `--output`: Erlang keeps the standard output in latin1 when it is not a terminal,
 and labels are in the client's language. Mix also prints the compile to the standard
 output before the task runs.
