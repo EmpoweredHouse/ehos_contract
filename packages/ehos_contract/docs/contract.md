@@ -478,8 +478,8 @@ A person can ask an AI assistant to use an application for them. The platform th
 application connects the assistant. The contract tells which capabilities the assistant sees. A
 capability is a command, a query or a recorded event that a person can use. Each capability is
 hidden until you open it. To open a capability does not authorize it, and to hide it does not
-refuse it: the engine asks the `EhosContract.Authorizer` for each call that comes with a
-credential, also for a call of a hidden capability.
+refuse it. The engine asks the `EhosContract.Authorizer` for each call that comes with a
+credential. It asks also for a hidden capability.
 
 Implement `EhosContract.Assistant` in the module of the contract. Each callback takes an
 `EhosContract.Assistant.Capability`, and each callback is optional:
