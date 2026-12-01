@@ -106,7 +106,7 @@ defmodule EhosContract.Assistant.Document do
           ArgumentError,
           Enum.map_join(twice, "\n", fn {name, modules} ->
             "D14: the capability #{name} is declared by " <>
-              Enum.map_join(modules, " and ", &inspect/1) <>
+              names(modules) <>
               "; " <>
               "the platform grants a capability by its name, so it is declared once"
           end)
@@ -134,6 +134,11 @@ defmodule EhosContract.Assistant.Document do
         |> Enum.sort_by(& &1.id)
         |> Enum.map(&process/1)
     }
+  end
+
+  defp names(modules) do
+    {last, rest} = modules |> Enum.map(&inspect/1) |> List.pop_at(-1)
+    if rest == [], do: last, else: Enum.join(rest, ", ") <> " and " <> last
   end
 
   # Every capability a person may use, open or not, with the contract module that declares it.

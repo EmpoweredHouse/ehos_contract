@@ -78,7 +78,10 @@ defmodule Mix.Tasks.EhosContract.Assistant do
   # Written beside the file, then renamed over it: a write that fails or is cut short leaves
   # the earlier document whole, never half of the new one in its place. The name is random
   # and the file new, so nothing another process placed there is written through or removed.
-  defp replace!(path, text) do
+  @doc false
+  # Public for its test: the write, apart from the project the task reads.
+  @spec replace!(Path.t(), iodata()) :: :ok
+  def replace!(path, text) do
     suffix = 8 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     temporary = "#{path}.#{suffix}.tmp"
 
@@ -91,11 +94,19 @@ defmodule Mix.Tasks.EhosContract.Assistant do
     end
   end
 
+  # Synced before the rename, so a crash of the machine after it finds the new document whole;
+  # a write, sync or close that fails names the path, as an open that fails does.
   defp written(path, temporary, file, text) do
     try do
-      IO.binwrite(file, text)
-      :ok = File.close(file)
-      File.rename!(temporary, path)
+      with :ok <- :file.write(file, text),
+           :ok <- :file.sync(file),
+           :ok <- File.close(file) do
+        File.rename!(temporary, path)
+      else
+        {:error, reason} ->
+          File.close(file)
+          Mix.raise("cannot write #{path}: #{:file.format_error(reason)}")
+      end
     after
       File.rm(temporary)
     end
