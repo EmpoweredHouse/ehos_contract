@@ -577,6 +577,13 @@ defmodule EhosContract.Pages do
 
   # Where a declaration listed on another's page comes from, after its other facts (plan
   # EP1). A declaration with a page of its own says it under its title instead.
+  defp source_note(declaration) do
+    case Map.get(declaration, :source) do
+      nil -> ""
+      source -> " · _source: #{cell(source)}_"
+    end
+  end
+
   # What a contract, a process module, a command, an event or a query is for, in the
   # owner's words (#713), as a paragraph under its page's title. Nothing where none is
   # written, so a page without one is as it was.
@@ -584,13 +591,6 @@ defmodule EhosContract.Pages do
     case Map.get(declaration, :description) do
       nil -> []
       text -> ["", text]
-    end
-  end
-
-  defp source_note(declaration) do
-    case Map.get(declaration, :source) do
-      nil -> ""
-      source -> " · _source: #{cell(source)}_"
     end
   end
 
