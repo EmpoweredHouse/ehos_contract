@@ -159,12 +159,12 @@ defmodule EhosContract.Assistant.Decision do
     end
   end
 
+  defp guidance_answer(capability, module, other),
+    do: {nil, [invalid(capability, module, :guidance, other)]}
+
   # As JSON Schema's `maxLength` counts: a letter with a combining mark is two, which bounds
   # the bytes as a count of graphemes would not.
   defp code_points(text), do: text |> String.codepoints() |> length()
-
-  defp guidance_answer(capability, module, other),
-    do: {nil, [invalid(capability, module, :guidance, other)]}
 
   # A query is never confirmed, so neither is asked about one.
   defp confirm(%Capability{kind: :query}, _contract, _default), do: {false, []}
