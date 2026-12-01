@@ -65,6 +65,9 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 - An optional `description:` on a command, a query, an event, and in the `use` of a contract and of
   a process module: a few sentences for the process owner, which the assistant document carries. It
   does not change a contract's version. (#713)
+- `mix ehos_contract.pages` shows a `description:` under the title of its page: the page of a
+  contract, a process module, a command, an event or a query, for the engineer and for the business
+  owner. A page without a description does not change. (#714)
 
 ## [0.19.0] - 2026-11-28
 

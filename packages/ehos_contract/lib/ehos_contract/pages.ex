@@ -26,7 +26,7 @@ defmodule EhosContract.Pages do
   # a unit's name. Every link is relative, so the pages read the same wherever the
   # directory goes — a repository, ExDoc's `extras`, a file browser.
   #
-  # The words around the model are the library's, in English; labels, terms,
+  # The words around the model are the library's, in English; labels, descriptions, terms,
   # definitions and scenario descriptions are the client's, printed as declared.
   # Everything comes in declaration order, as every reader of the model prints (v2 §9).
   # Each page starts with `marker/2` of its domain, which is how the task tells the
@@ -577,6 +577,16 @@ defmodule EhosContract.Pages do
 
   # Where a declaration listed on another's page comes from, after its other facts (plan
   # EP1). A declaration with a page of its own says it under its title instead.
+  # What a contract, a process module, a command, an event or a query is for, in the
+  # owner's words (#713), as a paragraph under its page's title. Nothing where none is
+  # written, so a page without one is as it was.
+  defp description(declaration) do
+    case Map.get(declaration, :description) do
+      nil -> []
+      text -> ["", text]
+    end
+  end
+
   defp source_note(declaration) do
     case Map.get(declaration, :source) do
       nil -> ""
@@ -941,6 +951,7 @@ defmodule EhosContract.Pages do
         link(context_name(site, model.context), context_path(model.context)),
         code_fact(site, [" · version #{code(model.version)} · ", link("graph", graph_path(model))])
       ]),
+      description(model),
       section("Units", model.units, &declaration_bullet(site, model, :unit, &1)),
       for {key, _dir, word} <- @kinds, key not in [:commands, :events] do
         section(plural(word), Map.fetch!(model, key), &declaration_bullet(site, model, key, &1))
@@ -1205,6 +1216,7 @@ defmodule EhosContract.Pages do
           link("graph", graph_path(model))
         ])
       ]),
+      description(model),
       if(p.source, do: ["", "_Source: #{p.source}_"], else: []),
       facts([
         # As the report and the dashboard say it; nothing for a model without `correlate`.
@@ -1428,6 +1440,7 @@ defmodule EhosContract.Pages do
       "# #{title(key, d)} #{declaration_title(site, d)}",
       "",
       declaration_header(site, model),
+      description(d),
       if(Map.get(d, :source), do: ["", "_Source: #{d.source}_"], else: []),
       body(site, model, key, d),
       scenarios(site, model, Enum.filter(model.scenarios, &about?(&1, key, d)))

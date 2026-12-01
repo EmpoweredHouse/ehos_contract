@@ -346,6 +346,9 @@ only reads them.
 - The page of a process module gives its stages in order with their events, and
   what ends a run. It also gives its promises, its deadline, and the external
   systems that its events rest on.
+- The page of a contract, a process module, a command, an event and a query gives
+  its `description:` under its title, if it has one. The pages for the business
+  owner give it too.
 - `graph/<contract id>.json` holds the `graph.v1` document of each contract
   (`EhosContract.Graph.Document`). `graph/process/<process id>.json` holds the
   document of each process module. The page of each one links its document.

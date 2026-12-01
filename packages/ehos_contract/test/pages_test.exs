@@ -381,6 +381,78 @@ defmodule EhosContract.PagesTest do
     assert page =~ ~s|Broken by: `` "a`b" ``|
   end
 
+  # Issue #714: what a declaration is for, in the owner's words, under its page's title,
+  # and every other line of every page as it was without it.
+  describe "a description" do
+    # The pages of `models`, then those of the same models described, for each audience:
+    # each page that changed, by its path, with the line its description is on.
+    defp described(domain, models, described) do
+      for opts <- [[], [audience: :owner]] do
+        before = Pages.render(domain, models, opts)
+        now = Pages.render(domain, described, opts)
+
+        for {path, text} <- now, text != before[path], into: %{} do
+          {path, {String.split(text, "\n"), before[path]}}
+        end
+      end
+    end
+
+    # A description is a paragraph of its own under the title and the row below it:
+    # the page's seventh line, after the marker, the title and the row, each with a
+    # blank line after it. Without it the page is as it was.
+    defp under_title({lines, before}, words) do
+      assert Enum.at(lines, 6) == words
+      assert lines |> List.delete_at(6) |> List.delete_at(5) |> Enum.join("\n") == before
+    end
+
+    defp describe_first([d | rest], words), do: [Map.put(d, :description, words) | rest]
+
+    test "of a contract, a command, an event and a query stands under each one's title" do
+      till = EhosContract.Model.fetch(ValueRig.Till)
+      [command | _] = till.commands
+      [event | _] = till.events
+      [query | _] = till.queries
+
+      described =
+        till
+        |> Map.put(:description, "What the till is for.")
+        |> Map.update!(:commands, &describe_first(&1, "What paying in is for."))
+        |> Map.update!(:events, &describe_first(&1, "What the event is for."))
+        |> Map.update!(:queries, &describe_first(&1, "What the query is for."))
+
+      for changed <- described(ValueRig.Domain, [till], [described]) do
+        assert Enum.sort(Map.keys(changed)) ==
+                 Enum.sort([
+                   "till/till/index.md",
+                   "till/till/commands/#{command.name}.md",
+                   "till/till/events/#{event.name}.md",
+                   "till/till/queries/#{query.name}.md"
+                 ])
+
+        under_title(changed["till/till/index.md"], "What the till is for.")
+        under_title(changed["till/till/commands/#{command.name}.md"], "What paying in is for.")
+        under_title(changed["till/till/events/#{event.name}.md"], "What the event is for.")
+        under_title(changed["till/till/queries/#{query.name}.md"], "What the query is for.")
+      end
+    end
+
+    test "of a process module stands under its title" do
+      run = EhosContract.Model.fetch(UniversalityGate.TreatmentEpisodeRun)
+      described = Map.put(run, :description, "One episode, from referral to closing.")
+      contracts = Registry.contracts()
+
+      for changed <-
+            described(UniversalityGate.Domain, [run | contracts], [described | contracts]) do
+        assert Map.keys(changed) == ["processes/treatment_episode_run.md"]
+
+        under_title(
+          changed["processes/treatment_episode_run.md"],
+          "One episode, from referral to closing."
+        )
+      end
+    end
+  end
+
   test "two contracts of one context that would share a directory are refused" do
     till = EhosContract.Model.fetch(ValueRig.Till)
     twin = %{till | module: Module.concat([Other, Till])}
