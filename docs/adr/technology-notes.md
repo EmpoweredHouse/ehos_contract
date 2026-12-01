@@ -1161,6 +1161,25 @@ infrastructure stays with that client until a pattern repeats.
 frontends separate. Stated with its diagram in [ADR §16–17](architecture.md#d-what-ships),
 and argued in [design rationale](design-rationale.md#1617--almost-nothing-is-generated-and-what-ships-is-hex-packages).
 
+*Amended 30 November 2026* ([#709](https://github.com/EmpoweredHouse/ehos_contract/issues/709)). **How a
+version reaches a host changed, and two assumptions behind it did not hold.** Until now each package's
+`CHANGELOG.md` was written by hand under `## [Unreleased]`, `main` held the next patch's `-dev`, and a
+maintainer released by moving the versions, tagging and opening a pull request after the tag that moved
+them back to `-dev`. That assumed a release is a maintainer's sequence of edits, checked by review. It is
+now one pull request that EHOS's shared release workflow opens from changie fragments, which an
+administrator merges and the workflow tags once the repository's checks pass on the merge commit
+([eh-os D-205](https://github.com/EmpoweredHouse/eh-os/blob/main/docs/adr/0205-a-release-is-one-pull-request-a-workflow-opens-from-changelog-fragments-and-tags-on-its-merge-main-keeps-the-last-released-version-and-a-component-pins-another-by-a-commit.md)).
+`main` keeps each package's last released version, and a fragment's `MovesVerdict` answer raises its
+package's minor, as the hand-written rule did for the engine.
+
+The second assumption was that a package's requirement on a sibling can trail its release by a pull
+request. Without `-dev` it cannot: Mix holds `~> 0.19.0` against the engine by path too, so a release
+that moved the engine to 0.20.0 would fail its own checks, and nothing before the release can name a
+version that does not exist yet. The requirement lines are therefore version lines of the package they
+require, written by the release with it ([ehos-tools T-40](https://github.com/EmpoweredHouse/ehos-tools/blob/main/docs/adr/0040-a-version-line-belongs-to-its-project-not-its-file-so-a-release-raises-a-sibling-s-requirement-on-a-package-it-moves.md)).
+A released package is one whose version no earlier tag carried, not one that moved since the previous
+tag: the graph renderer held 0.12.1-dev at v0.19.0 while its 0.12.0 had been released at v0.17.0.
+
 ## 16. Where to look for what
 
 Three documents, three questions. This one answers **how it is built and what it looks like** — code

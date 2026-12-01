@@ -2,7 +2,7 @@
 #
 # Mix: each package and the sandbox are their own Mix project, with their own mix.lock.
 # A bump inside a package's requirement changes only its mix.lock, which ships to no host,
-# so it needs no changelog line (changelog.yml). The ehos-tools dependencies are pinned
+# so it needs no changie fragment (changelog.yml). The ehos-tools dependencies are pinned
 # by commit on purpose (CONTRIBUTING.md) and are moved by hand, with
 # .github/private-references.allow in the same pull request.
 #

@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Before approving or sending back a pull request to this repository — a new declaration, a decider or a reaction, a contract edit, or anything under packages/ehos_contract/lib/ or sandbox/lib/ — separate what `mix check` already guarantees (the compile refusals with their codes, the scenarios as tests) from what only a person can catch: a new `mix ehos_contract.check` warning left unexplained, a decision or a scenario that reads invented, an edit to a contract with history that `change-contract`'s table flags, a fix without a reverse check, Polish outside the allowed strings, a change a host sees without a CHANGELOG line or with one that says too little, a verdict-moving change not marked as one, a diff larger than its stated scope. Use for any review here, by a person or by an agent on a person's behalf. Not for your own change before its pull request — that is `ehos-dev:pre-pr-review`.
+description: Before approving or sending back a pull request to this repository — a new declaration, a decider or a reaction, a contract edit, or anything under packages/ehos_contract/lib/ or sandbox/lib/ — separate what `mix check` already guarantees (the compile refusals with their codes, the scenarios as tests) from what only a person can catch: a new `mix ehos_contract.check` warning left unexplained, a decision or a scenario that reads invented, an edit to a contract with history that `change-contract`'s table flags, a fix without a reverse check, Polish outside the allowed strings, a change a host sees without a changie fragment or with one that says too little, a verdict-moving change not marked as one, a diff larger than its stated scope. Use for any review here, by a person or by an agent on a person's behalf. Not for your own change before its pull request — that is `ehos-dev:pre-pr-review`.
 ---
 
 # Reviewing a pull request
@@ -122,17 +122,18 @@ A change to what `docs/adr/` assumes or a stage's issue decided comes as a dated
 that erases what was believed before (`CLAUDE.md`, "Before you change anything"). For a change to
 contract semantics or to a check's meaning, look for the note in the same pull request.
 
-### A changelog line that is missing, says too little, or misses a marker
+### A changelog fragment that is missing, says too little, or misses a marker
 
-Every change a host can see has a line under `## [Unreleased]` in its package's `CHANGELOG.md`, or a
+Every change a host can see adds a changie fragment for its package in `.changes/unreleased/`, or a
 line `No changelog: <why>` in the description (`CONTRIBUTING.md`, "Changelogs and releases"). The
 Changelog check (`.github/workflows/changelog.yml`) fails a pull request with neither, but judges
-neither: read the line as a host would. Does it say what changed for them, in their words? Does a
-change a host has to act on when it upgrades start with `**Breaking:**`? Is the `No changelog:`
-reason true — a change to `lib/` that a host cannot see, not one nobody wanted to describe?
+neither: read the fragment's `body` as a host would. Does it say what changed for them, in their
+words? Does a change a host has to act on when it upgrades answer `Breaking: "Yes"`, which writes
+`**Breaking:**`? Is the `No changelog:` reason true — a change to `lib/` that a host cannot see, not
+one nobody wanted to describe?
 
-`packages/ehos_contract/CHANGELOG.md`: a change that can move a verdict raises the minor version and
-gets a line starting with `**Moves a verdict:**`. A verdict is anything the conformance report prints
+The engine: a change that can move a verdict answers `MovesVerdict: "Yes"`, which raises the minor
+version at the release and starts the line with `**Moves a verdict:**`. A verdict is anything the conformance report prints
 as a number or a state. Nothing mechanical enforces that part, and this list of files that trigger
 the question lives here and only here:
 
@@ -179,8 +180,8 @@ not reviewed, only stamped.
 4. For each edited declaration, find its row in `change-contract`'s table and the author's row count.
 5. For each fix, find the reverse check.
 6. Read the strings for Polish.
-7. Look for the dated note, for each package's CHANGELOG line or the `No changelog:` reason, and for
-   `**Breaking:**` and `**Moves a verdict:**` where they belong.
+7. Look for the dated note, for each package's changie fragment or the `No changelog:` reason, and
+   for `Breaking` and `MovesVerdict` answered "Yes" where they belong.
 8. Compare the diff's size with its stated scope.
 9. Approve, or send back naming the finding, the row or the line — never "looks fine".
 

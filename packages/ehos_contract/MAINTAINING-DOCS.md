@@ -125,7 +125,7 @@ Markdown it is made from, and an `index.html` linking them.
 
 "View source" links to the commit built: `EHOS_CONTRACT_DOCS_SOURCE_REF`, which the script sets, overrides
 each package's `source_ref`, `main` otherwise. Not a version tag: the repository's tag follows the engine's
-version, each package keeps its own, and a `-dev` version has no tag.
+version, and each package keeps its own.
 
 Nothing is published to a site (#201). That was decided while the repository was private, when a GitHub
 Pages site would have been public. The packages' documentation goes to HexDocs when they go to Hex.

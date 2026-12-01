@@ -14,7 +14,8 @@ You do not need the maintainers' tools or their planning process for a fix or a 
    can say whether it fits ("What we do not build", in `CLAUDE.md`).
 2. **Fork the repository and make a branch.** Any branch name works for a contribution from a fork.
 3. **Run the gate** ("Run the gate", below). It needs Elixir, Erlang/OTP and Docker. It has to pass.
-4. **Add a changelog line** if a user of a package can see the change ("Changelogs and releases", below).
+4. **Add a changelog fragment** with `changie new` if a user of a package can see the change ("Changelogs and
+   releases", below).
 5. **Open a pull request from the template.** Its first line is `Closes #N` for the issue it fixes, or
    `No issue: <why>`. Fill the sections that apply to your change; a small fix needs a few lines.
 
@@ -244,7 +245,7 @@ stale, so each place links to the next instead.
 | A GitHub issue | Why and how was this stage done? In short for anyone, then the technical detail, scope, expected result, decisions with the options they beat, the review | While the stage is worked on; closed by the pull request that says `Closes #N`, or by hand after its closing comment |
 | `docs/adr/` | What is the library meant to be? Its assumptions, the contract's rules and shapes, alternatives rejected for the design | When a stage changes an assumption or a rule later stages and applications rely on; always as a dated amendment that links the issue, never a silent rewrite |
 | A pull request | The problem and its fix in short for anyone, its risks, then what changed in the code, why, how it was tested, what the review found | Once, when it is opened and as review comments are settled |
-| A package's `CHANGELOG.md` | What changed for a host, version by version | In the pull request that changes what a host sees ("Changelogs and releases", below) |
+| A package's `CHANGELOG.md` | What changed for a host, version by version | At a release, from the changie fragments that pull requests add ("Changelogs and releases", below) |
 | The code and its tests | What the library does | — |
 | `packages/ehos_contract/docs/`, the READMEs, the `@doc`s | How does a host use the library? | With the change that alters what they describe; what is generated, what is written and what to run is in [`MAINTAINING-DOCS.md`](packages/ehos_contract/MAINTAINING-DOCS.md) |
 
@@ -284,8 +285,8 @@ follows "Your first contribution", above.
    `.claude/review.md` gives in "The pull request". Its first line is `Closes #N` on the pull request that
    finishes the issue, `Part of #N` on earlier ones, or `No issue: <why>` for a change that needs none — a typo, a
    dependency bump. A check (`.github/workflows/pr-links-issue.yml`) fails a pull request that says none of
-   them; it does not decide which one is right. A change a host can see has its line in the package's
-   `CHANGELOG.md`, or the description says why not on a line `No changelog: <why>` (below).
+   them; it does not decide which one is right. A change a host can see adds a changie fragment for its
+   package, or the description says why not on a line `No changelog: <why>` (below).
 7. **Before it is opened**, the author reviews it (what to look at is in `.claude/review.md`, and the
    maintainers run the `ehos-dev:pre-pr-review` skill on it), and `mix check` in `sandbox/` passes
    ("Run the gate", above).
@@ -327,77 +328,96 @@ repository's part of a retro is as follows:
 
 ## Changelogs and releases
 
-Each package keeps a `CHANGELOG.md`, written by hand for whoever uses the package — a host application's
-developer — in [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+Each package keeps a `CHANGELOG.md` for whoever uses the package: a host application's developer. A person
+does not edit it. A pull request adds a changie fragment, and a release writes the fragments into the
+changelog, in [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
-- **Every change a user of a package can see gets a line under `## [Unreleased]` in that package's
-  `CHANGELOG.md`, in its own pull request.** What a host sees is the package's public API, its Mix tasks, what it
-  writes (the manifest, the pages, the graph documents, its tables), what it verifies and what the dashboard
-  reports, and the engine's `docs/`, the DSL reference a host writes contracts by. Its tests, its README,
-  `sandbox/` and CI are not.
-- **A pull request with no such line says why** on a line of its description: `No changelog: <why>`. The
+- **Every change a user of a package can see adds a fragment for that package, in its own pull request.** What a
+  host sees is the package's public API, its Mix tasks, what it writes (the manifest, the pages, the graph
+  documents, its tables), what it verifies and what the dashboard reports, and the engine's `docs/`, the DSL
+  reference a host writes contracts by. Its tests, its README, `sandbox/` and CI are not.
+- **Write a fragment with `changie new`** (changie 1.26.0, which `mise.toml` pins). It asks for the package, the
+  kind, the line, whether a host has to act on the change, the issue, and whether it can move a verdict. It
+  writes a file in `.changes/unreleased/`.
+- **A pull request with no fragment says why** on a line of its description: `No changelog: <why>`. The
   Changelog check (`.github/workflows/changelog.yml`) fails a pull request that changes a package's code with
-  neither, naming each package; it does not judge the line.
-- **A breaking change**, one a host has to act on when it upgrades, starts its line with `**Breaking:**`, under the
-  subsection it belongs to. In the engine, a change that can move a verdict starts its line with
-  `**Moves a verdict:**` and raises the minor version: the rule at the top of
-  [`packages/ehos_contract/CHANGELOG.md`](packages/ehos_contract/CHANGELOG.md).
-- **The format is Keep a Changelog as written**: one `## [Unreleased]`, `## [X.Y.Z] - YYYY-MM-DD` for a release
-  (a version never published, as the engine's 0.1.0, has no date: `## [X.Y.Z]` and "Never published."),
-  only the subsections `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`, prose only between a
-  version's heading and its first subsection, and no link references at the end.
-- **Between releases a package's version ends in `-dev`**, and a feature's pull request never changes it.
+  neither, naming each package. It does not judge the line.
+- **A breaking change** is one that a host has to act on when it upgrades. Answer "Yes" to "Breaking", and the
+  line starts with `**Breaking:**`. In the engine, a change that can move a verdict answers "Yes" to "Moves a
+  verdict": its line starts with `**Moves a verdict:**`, and the release raises the minor version. The header of
+  each changelog, `.changes/header.tpl.md`, gives the rule.
+- **Only a release changes a changelog, a package's notes in `.changes/<package>/` or a version.** The
+  Changelog check knows a release's pull request by its author, the release App, and its branch, and fails
+  any other pull request that does, except one that changes `.changes/header.tpl.md`, the header all
+  changelogs share. To correct a line before its release, edit its fragment.
+- **`main` keeps the version of each package's last release.** There is no `-dev`, and a feature's pull
+  request never changes a version.
 - **A package that depends on another of this repository's names the version it needs** in its `mix.exs`
   (`@ehos_contract_requirement` in the dashboard and the verifier, `@ehos_contract_graph_requirement` in the
-  dashboard), and Mix holds the sibling to it even by path. A pull request that makes a package use something
-  its sibling has not released yet raises the requirement to the sibling's `-dev` version, `~> 0.9.2-dev` (a
-  plain `~> 0.9.2` refuses `0.9.2-dev`), and the release turns it into `~> 0.9.2`. A release that moves a
-  sibling to a new minor raises every requirement on it in the same pull request, or nothing resolves:
-  `0.10.0` does not satisfy `~> 0.9.1`.
+  dashboard), and Mix holds the sibling to it even by path. A release writes each requirement with the
+  version of the package it requires, because `.github/ehos-release.json` names the requirement lines as
+  version lines of that package.
 - **A package is built for Hex with `EHOS_CONTRACT_HEX=1` on the command line** of `mix hex.build` or
   `mix hex.publish`, which then see its siblings by version rather than by path; installed from Hex, the
   package finds the same by the `hex_metadata.config` beside its `mix.exs`. Left exported in a shell, the
   variable makes the sandbox and the packages look for the siblings on Hex. CI's `hex-build` job builds and
   reads all four that way.
 
-Releases are made by the maintainers, with the `ehos-dev:release` skill ("Working with Claude Code"), which
-follows the same procedure in this repository and EHOS's others. In this repository:
+### How a release goes
 
-- **One tag, `vX.Y.Z`, follows the engine's version; each package keeps its own.** An application requires
-  `ehos_contract_auth` `~> 0.2.0` while the engine is at 0.4.0, and one shared number would break it.
-- **At a release, each package with lines under `## [Unreleased]` moves to its next version**, its lines under
-  `## [X.Y.Z] - YYYY-MM-DD`, in the release's pull request; a package with none stays at its `-dev` and is not
-  released at that tag, though `release.json` names its version.
-- **Every release moves the engine**, since the tag is its version. A release of other packages alone moves the
-  engine by a patch from its last release, and that version's section says so under `### Changed`: "Released
-  with ehos_contract_auth 0.1.1; nothing in the engine changed."
-- **The tag runs `.github/workflows/release.yml`.** Its Prepare job, which can only read, checks the tag, writes
-  `release.json` (`mix contract.release_file` in `sandbox/`) and takes each released package's section of its
-  changelog; its Documentation job builds the docs archive (`docs.yml`); its Publish job, in the environment
-  `release`, creates the GitHub release with `release.json`, `notes.md` and the archive. Who may approve a release
-  and which tags may be released are that environment's settings.
+A release is one pull request. ehos-tools' release workflow opens it, an administrator merges it, and the
+workflow tags the merge. The maintainers follow the `ehos-dev:release` skill ("Working with Claude Code").
+
+1. **An administrator starts the release** on `main`:
+
+   ```bash
+   gh workflow run release-pull-request.yml -f action=open -f component=ehos_contract
+   ```
+
+   `-f version=X.Y.Z` gives the engine a higher version than its fragments give.
+2. **The release App opens a pull request** from the branch `release/ehos_contract-X.Y.Z`. It moves each
+   package with fragments to its own next version, writes their sections, and removes the fragments. A
+   package with no fragment keeps its version.
+3. **Every release moves the engine**, because the tag `vX.Y.Z` is the engine's version. If only other
+   packages changed, the engine moves by a patch, and its section says which packages the release holds:
+   "Released with ehos_contract_auth 0.20.1; nothing in the engine changed."
+4. **An administrator merges the pull request.** The workflow then checks the merge commit, runs the costly
+   checks of `ci.yml` on it once, and tags it `vX.Y.Z`. If a check fails, it opens an issue that says why,
+   and it makes no tag.
+5. **The tag runs `.github/workflows/release.yml`.** It releases each package whose version no earlier tag
+   carried. Its Prepare job, which can only read, writes `release.json` (`mix contract.release_file` in
+   `sandbox/`) and takes each released package's section of its changelog. Its Documentation job builds the
+   docs archive (`docs.yml`). Its Publish job, in the environment `release`, creates the GitHub release with
+   `release.json`, `notes.md` and the archive.
+
+`release-pull-request.yml` is the one workflow that names the release App's secrets. The environment
+`release-app` keeps them, and only `main` may read it. `ReleaseWorkflowTest` in `sandbox/` holds both rules,
+and that every call into ehos-tools names the commit that an `ehos_release` tag names. A pull request that
+moves those calls to a later `ehos_release` changes their lines in `.github/private-references.allow` too.
+
+- **Preview a release before you start it**: `gh workflow run release.yml -f ref=main` writes into the run's
+  summary what a release of that commit would publish, and publishes nothing.
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,
   replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
   the next version.
-- **Preview a release before tagging it**: `gh workflow run release.yml -f ref=main` writes into the run's
-  summary what a release of that commit would publish (a package at `-dev` shows its `## [Unreleased]`), and
-  publishes nothing.
-- **The pull request after the tag moves each released package to its next `-dev`.** It changes `mix.exs` and
-  nothing a host sees, so its description says so on a line `No changelog: <why>`. While applications follow
-  this repository's `main` through git, that is the next patch's `-dev`, not the next minor's: an application
-  requires `~> 0.7.0` of the engine and `~> 0.4.0` of the verifier, and `0.8.0-dev` or `0.5.0-dev` on `main`
-  would refuse its next `mix deps.update`.
+- **If the workflow refuses the merge**, read its issue. If a check failed by chance, select "Re-run failed
+  jobs" on its run. If the cause is a state that changed since, such as a tag that names a pin, run
+  `release-pull-request.yml` on `main` with `-f action=tag -f commit=<the merge commit>`. If the cause is in
+  the merge commit itself, revert the release's pull request and start a new release. The Changelog check
+  refuses the revert, because it removes notes and moves versions back, so an administrator merges it past
+  that check. Delete the branch `release/ehos_contract-X.Y.Z` before the new release, or it refuses to
+  open.
 - **The `ehos-contract` Claude Code plugin** is the repository's skills an application uses, in
   `plugins/ehos-contract/skills/` and linked from `.claude/skills/` for work here; `review-pr` and
   `write-docs` stay this repository's alone. The plugin is a directory of its own so that nothing else
   in the repository reaches an application through it: a hook or an MCP server added at the root for
   work here is not the plugin's. `.claude-plugin/marketplace.json` publishes it. The plugin is not a
-  package and has no `-dev`: raise its `version` (`plugins/ehos-contract/.claude-plugin/plugin.json`)
-  in the pull request that changes one of its skills, then tag that pull request's merge commit
-  `ehos-contract-plugin-vX.Y.Z` and push the tag; it publishes no GitHub release. The tag rulesets
-  must hold it as they hold `v*`, since applications' settings name it. An application takes a new
-  version by moving the `ref` in its `.claude/settings.json`, which `ehos_app`'s installer is to do. A
-  skill it carries says, at its top, where its paths are in an application.
+  package and is not released by the workflow: raise its `version`
+  (`plugins/ehos-contract/.claude-plugin/plugin.json`) in the pull request that changes one of its skills,
+  then tag that pull request's merge commit `ehos-contract-plugin-vX.Y.Z` and push the tag; it publishes no
+  GitHub release. The tag rulesets must hold it as they hold `v*`, since applications' settings name it. An
+  application takes a new version by moving the `ref` in its `.claude/settings.json`, which `ehos_app`'s
+  installer is to do. A skill it carries says, at its top, where its paths are in an application.
 
 ## Working with Claude Code
 

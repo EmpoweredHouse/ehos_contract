@@ -1,0 +1,4 @@
+# changie writes the changelogs from fragments: `changie new` in a pull request, and the
+# release workflow at a release (#709). The version ehos_release pins for its workflow.
+[tools]
+changie = "1.26.0"

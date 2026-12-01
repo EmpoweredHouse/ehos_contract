@@ -1,7 +1,7 @@
 defmodule EhosContract.Auth.MixProject do
   use Mix.Project
 
-  @version "0.20.1-dev"
+  @version "0.20.0"
   @source_url "https://github.com/EmpoweredHouse/ehos_contract"
   @git_url "#{@source_url}.git"
   # The engine's versions this package works with, passed in every mode below, so that
@@ -141,8 +141,7 @@ defmodule EhosContract.Auth.MixProject do
       # The package is a directory of its repository, so a source link names it. A build
       # of the docs for a commit (.github/scripts/build-docs.sh, the only one anybody
       # reads) links to that commit; any other build, to `main`. Not to `v<version>`: the
-      # repository's tag follows the engine's version, not each package's, and a `-dev`
-      # version has no tag at all.
+      # repository's tag follows the engine's version, not each package's.
       source_ref: source_ref(),
       source_url_pattern:
         "#{@source_url}/blob/#{source_ref()}/packages/ehos_contract_auth/%{path}#L%{line}"

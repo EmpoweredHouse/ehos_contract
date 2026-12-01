@@ -21,8 +21,7 @@ with the options they beat, its review and its pull requests; this file holds on
   before the rename is deployed. `mix ehos_contract.manifest` refuses a project whose contracts of
   a second domain publish or take in an event: they move to their own application's image. The graph renderer stays at 0.12.0. The plugin
   `ehos-contract` is at 0.17.0. Applications install them from git, at
-  `EmpoweredHouse/ehos_contract`. The pull request after the tag moves each released package to its
-  next patch's `-dev`.
+  `EmpoweredHouse/ehos_contract`.
 - **Public since 26 November 2026.** Its GitHub settings are made: private vulnerability reporting, secret
   scanning with push protection, Dependabot, Discussions, and a protected `main` (#678).
 - **Now:** the rest of the publication programme, which makes the packages installable from Hex. PB6 is in
