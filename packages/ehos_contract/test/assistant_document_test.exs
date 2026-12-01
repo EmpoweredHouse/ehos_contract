@@ -289,6 +289,22 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # The input is what `EhosContract.call/3` reads: a request of exactly its required fields is
+  # whole, and a field it leaves out is one a request may not send.
+  test "each input is what a request may send, as EhosContract.Form reads it" do
+    for %{"capability" => capability, "kind" => kind, "input" => input} <-
+          decoded()["capabilities"] do
+      params = Map.new(input["required"], &{&1, sample(input["properties"][&1])})
+      kind = String.to_existing_atom(kind)
+
+      changeset = EhosContract.Form.changeset({kind, capability}, params, contracts: [@contract])
+      assert changeset.valid?, "#{capability}: #{inspect(changeset.errors)}"
+    end
+  end
+
+  defp sample(%{"format" => "date-time"}), do: "2026-12-01T10:00:00Z"
+  defp sample(%{"type" => "string"}), do: "v-1"
+
   test "the same declarations give the same bytes, whatever order the modules come in" do
     assert Document.encode(document(), pretty: true) ==
              Document.encode(Document.build([@contract, @hidden], [@process]), pretty: true)

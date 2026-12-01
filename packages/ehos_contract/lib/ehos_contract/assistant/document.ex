@@ -54,7 +54,7 @@ defmodule EhosContract.Assistant.Document do
   """
 
   alias EhosContract.Assistant.Decision
-  alias EhosContract.{JsonSchema, Model, Supplier}
+  alias EhosContract.{JsonSchema, Model}
   alias EhosContract.Contract.Links
 
   @version "ehos.assistant/v1"
@@ -143,19 +143,7 @@ defmodule EhosContract.Assistant.Document do
 
   defp with_kind(document, model, domain, :query, query) do
     read_model = Enum.find(model.read_models, &(&1.name == query.reads))
-    row = JsonSchema.object(read_model.fields, domain, erased: true)
-
-    {key, answer} =
-      if query.returns == :one,
-        do: {"row", %{"anyOf" => [row, %{"type" => "null"}]}},
-        else: {"rows", %{"type" => "array", "items" => row}}
-
-    Map.put(document, "output", %{
-      "type" => "object",
-      "properties" => %{key => answer},
-      "required" => [key],
-      "additionalProperties" => false
-    })
+    Map.put(document, "output", EhosContract.OpenAPI.query_answer(query, read_model, domain))
   end
 
   defp with_kind(document, _model, _domain, :command, command),
@@ -174,19 +162,11 @@ defmodule EhosContract.Assistant.Document do
 
   defp input(_model, domain, :query, query), do: JsonSchema.object(query.params, domain)
 
-  # What a request sends, as `EhosContract.Form` reads it: not a field the host
-  # supplies, nor the identity the library generates for a command that creates.
+  # What a request sends, as `EhosContract.Form` reads it: not a field the host supplies,
+  # nor the identity the library generates for a command that creates.
   defp input(model, domain, _kind, declaration) do
-    supplied = declaration.fields |> Supplier.fields() |> Enum.map(& &1.name)
-    unit = Enum.find(model.units, &(&1.name == Map.get(declaration, :unit)))
-
-    generated =
-      if unit && unit[:generated] && Map.get(declaration, :creates, false),
-        do: unit.identity,
-        else: []
-
-    fields = Enum.reject(declaration.fields, &(&1.name in supplied or &1.name in generated))
-    JsonSchema.object(fields, domain)
+    excluded = EhosContract.Form.excluded(model, declaration)
+    declaration.fields |> Enum.reject(&(&1.name in excluded)) |> JsonSchema.object(domain)
   end
 
   defp contract(model) do
