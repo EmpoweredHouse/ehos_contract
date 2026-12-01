@@ -1,0 +1,6 @@
+pre-pr-review of 2d990c9e..c1d23250, after the pull request opened, answering CodeRabbit's second review. Both reviews invoked ehos-dev:elixir and ehos-dev:elixir-anti-patterns-review on each batch.
+f091fb90, 68eab3f4 (duplicate capability across configured applications; write through a rename): findings - an application listed twice refused as a self-collision, fixed 4d016403; refusal named two of several modules, unsorted, fixed 4d016403; guessable temporary name followed a symlink, fixed 68371c23; symlinked --output replaced, documented 68371c23; killed run leaves a temporary, accepted; manifest has a similar check, no change (moving it into the registry changes boot, the maintainers' call).
+4d016403, 68371c23: low - failed write/close was a bare error, fixed 15049b48; no sync before rename, fixed 15049b48; no test of the write, fixed 15049b48; 'A and B and C', fixed 15049b48.
+15049b48: low - failed rename was a bare error, fixed c1d23250; failure branch untested, fixed c1d23250; three-module wording untested, fixed c1d23250; comment overstated sync, fixed c1d23250.
+c1d23250: no findings from either review.
+Checks: engine 2206 tests, docs check current; sandbox 227 tests, check 0/3/7. Hand checks: the task replaced a stale file and left no temporary; a missing directory refused under the given path.
