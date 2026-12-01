@@ -327,11 +327,11 @@ yet.
   [Write a domain, a contract and a process module](contract.md) shows one.
 - **Pages.** `mix ehos_contract.pages` writes a page for each process module. The page name is the
   `id:` without the name of the domain: `fulfilment.order` is `processes/order.md`. The page lists
-  the correlation, the accountable actor, and the stages in order. Each included event links to its
-  page in its contract. The page also lists the events that end a run, the promises and the
-  deadline. It names the external systems that the events depend on, and the scenarios. It says
-  which declaration the report leaves out. The page of the domain and the page of each included
-  contract link to it.
+  the description if the process module has one, the correlation, the accountable actor, and the
+  stages in order. Each included event links to its page in its contract. The page also lists the
+  events that end a run, the promises and the deadline. It names the external systems that the
+  events depend on, and the scenarios. It says which declaration the report leaves out. The page
+  of the domain and the page of each included contract link to it.
 - **Graph.** `mix ehos_contract.pages` also writes `graph/process/<id>.json`, a `graph.v1`
   document. `mix ehos_contract.graph --process <id>` prints the same document.
 - **Tree.** `mix ehos_contract.view` lists each process module under the domain, with its stages
