@@ -330,6 +330,56 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # A domain's name may hold "-", as `:"my-shop"`, and starts every capability and id.
+  test "a domain whose name holds a hyphen writes a document that holds to the schema" do
+    compile(
+      """
+      defmodule EhosContract.Fixtures.AssistDocHyphen do
+        use EhosContract.Domain, name: :"my-shop", language: :en
+
+        @behaviour EhosContract.Assistant
+
+        context :orders, "Orders", subdomain: :core
+        actor :clerk, :human, "Clerk"
+
+        subdomain :core, "Core", type: :core
+
+        @impl EhosContract.Assistant
+        def exposure(_capability), do: :listed
+      end
+
+      defmodule EhosContract.Fixtures.AssistDocHyphenOrders do
+        use EhosContract.Contract,
+          domain: EhosContract.Fixtures.AssistDocHyphen,
+          context: :orders,
+          id: "my-shop.orders"
+
+        aggregate :order, "Order" do
+          identity :order_id
+          command :place_order, "Place an order", by: :clerk, emits: :placed
+          event :placed, "Placed"
+        end
+      end
+      """,
+      "assist_doc_hyphen.ex"
+    )
+
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+
+    decoded =
+      [EhosContract.Fixtures.AssistDocHyphenOrders]
+      |> Document.build([])
+      |> Document.encode()
+      |> Jason.decode!()
+
+    assert [%{"capability" => "my-shop.place_order"}] = decoded["capabilities"]
+
+    case JSV.validate(decoded, schema) do
+      {:ok, _valid} -> :ok
+      {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+    end
+  end
+
   # A platform reads documents it did not write: the schema holds every input and output to
   # what this library writes, closed, with no reference out of the document.
   test "the schema refuses an input that is open, or that refers outside the document" do

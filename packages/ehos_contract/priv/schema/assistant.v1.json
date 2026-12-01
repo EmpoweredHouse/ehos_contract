@@ -57,9 +57,9 @@
       ],
       "properties": {
         "capability": {
-          "description": "The name the platform grants it by: the domain's name and the declaration's.",
+          "description": "The name the platform grants it by: the domain's name, which may hold a hyphen, and the declaration's.",
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+          "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?\\.[a-z][a-z0-9_]*$"
         },
         "contract": {
           "$ref": "#/$defs/id"
@@ -243,7 +243,7 @@
     "id": {
       "description": "A contract's or a process module's id: the domain's name, then dotted segments.",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+      "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?(\\.[a-z][a-z0-9_]*)+$"
     },
     "description": {
       "description": "A few sentences for the process owner, or null where none is written.",
