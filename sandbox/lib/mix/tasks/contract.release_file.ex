@@ -18,7 +18,9 @@ defmodule Mix.Tasks.Contract.ReleaseFile do
   serves) and `ehos.credential` (what `EhosContract.Auth.verify/2` reads), are named here, and
   raised here when one breaks. `ehos_contract.graph`, the `graph.v1` document
   `mix ehos_contract.graph` writes, names its version in its own `schema`, and EHOS takes a
-  domain's with a deployment; its version here follows that `schema`.
+  domain's with a deployment; its version here follows that `schema`. `ehos.assistant`, what
+  `mix ehos_contract.assistant` writes for the platform, is the version
+  `EhosContract.Assistant.Document.version/0` names.
 
   ## Options
 
@@ -68,7 +70,9 @@ defmodule Mix.Tasks.Contract.ReleaseFile do
       "component" => "ehos_contract",
       "version" => packages["ehos_contract"],
       "commit" => commit,
-      "produces" => EhosContract.Auth.Manifest.schemas() ++ [@api, @graph],
+      "produces" =>
+        EhosContract.Auth.Manifest.schemas() ++
+          [@api, @graph, EhosContract.Assistant.Document.version()],
       "accepts" => [@credential],
       "requires" => %{},
       "packages" => packages
