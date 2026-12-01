@@ -184,6 +184,21 @@ defmodule EhosContract.CheckAssistantTest do
     assert [{:info, _, "1 capability " <> _}] = findings([model.module, @rooms])
   end
 
+  test "a contract that declares the behaviour keeps the notice away, though its domain is not compiled" do
+    model =
+      compile_contract("AssistCheckOpenedNoDomain", """
+      @behaviour EhosContract.Assistant
+
+      aggregate :visit, "Visit" do
+        identity :visit_id
+        command :book_visit, "Book a visit", by: :reception, emits: :visit_booked
+        event :visit_booked, "Visit booked"
+      end
+      """)
+
+    assert findings([model.module, @rooms]) == []
+  end
+
   test "a contract listed twice is counted once" do
     assert [{:info, _, "1 capability " <> _}] = findings([@rooms, @rooms])
   end

@@ -207,9 +207,8 @@ defmodule EhosContract.Check do
     pairs = for model <- models, %{} = domain <- [Links.domain(model.domain)], do: {model, domain}
 
     opened? =
-      Enum.any?(pairs, fn {model, domain} ->
-        assistant?(model.module) or assistant?(domain.module)
-      end)
+      Enum.any?(models, &assistant?(&1.module)) or
+        Enum.any?(pairs, fn {_model, domain} -> assistant?(domain.module) end)
 
     # With neither declaring the behaviour, `decide/2` asks no callback: every
     # capability it lists is hidden.
