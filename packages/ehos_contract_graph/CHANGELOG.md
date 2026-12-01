@@ -21,6 +21,8 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 
 - The panel shows the description of a command, a query, an event, a contract and a process under

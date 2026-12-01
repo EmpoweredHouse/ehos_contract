@@ -25,10 +25,18 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+
 ### Added
 
 - The graph's panel shows the description of a command, a query, an event, a process and a contract
   under its title, where the contract or the process module writes one. (#724)
+
+### Changed
+
+- **Breaking:** the engine is required at `~> 0.20.0` and the graph renderer at `~> 0.13.0`, the
+  releases that carry a declaration's description in the graph document and show it in the
+  panel, so a host moves the packages together.
 
 ## [0.15.0] - 2026-11-28
 

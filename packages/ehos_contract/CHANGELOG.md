@@ -48,6 +48,8 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+
 ### Added
 
 - `mix ehos_contract.check` gives the notice `capabilities-without-assistant` when the application

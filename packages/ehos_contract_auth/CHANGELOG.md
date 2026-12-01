@@ -24,6 +24,14 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-01
+
+### Changed
+
+- **Breaking:** the engine is required at `~> 0.20.0`, the release that lets a contract open its
+  commands, queries and recorded events to an AI assistant, so a host moves the packages
+  together. Nothing else in this package changed.
+
 ## [0.20.0] - 2026-11-28
 
 ### Added
