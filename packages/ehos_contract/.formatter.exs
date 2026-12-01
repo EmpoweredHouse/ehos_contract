@@ -55,6 +55,7 @@ spark_locals_without_parens = [
   definition: 1,
   delivery: 1,
   depends_on: 1,
+  description: 1,
   direction: 1,
   domain_service: 2,
   domain_service: 3,

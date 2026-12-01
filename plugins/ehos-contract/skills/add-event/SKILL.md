@@ -70,6 +70,10 @@ process includes it from the contract that declares it (`X5`).
   every old row of a type the contract no longer declares.
 - **The label is the business's sentence**, in the domain's `language:`, written as the process owner
   says it. A word the context's glossary says to `avoid` is a warning (`label-with-avoided-term`).
+- **A `description:` when a label is not enough**: a few sentences for the process owner, from the
+  material too, which an AI assistant reads beside the label if the contract opens the event to one.
+  A recorded event is a capability, and it stays hidden from an assistant until the contract or its
+  domain opens it (`EhosContract.Assistant`). An engine of 0.19.0 or older has neither.
 
 ## Fields
 

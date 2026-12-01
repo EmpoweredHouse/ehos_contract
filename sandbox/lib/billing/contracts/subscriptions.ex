@@ -24,7 +24,15 @@ defmodule Billing.Contracts.Subscriptions do
   use EhosContract.Contract,
     domain: Billing.Domain,
     context: :subscriptions,
-    id: "billing.subscriptions"
+    id: "billing.subscriptions",
+    description:
+      "A customer's subscription to a plan, the usage it records, and the invoice of each month."
+
+  # What an AI assistant may do for the account manager (#713): record usage, and cancel a
+  # subscription once the account manager confirms. The rest stays hidden.
+  @behaviour EhosContract.Assistant
+
+  alias EhosContract.Assistant.Capability
 
   aggregate :subscription, "Subscription" do
     identity :subscription_id
@@ -86,6 +94,7 @@ defmodule Billing.Contracts.Subscriptions do
     end
 
     command :cancel_subscription, "Cancel a subscription",
+      description: "Ends the subscription. No later month is closed or invoiced.",
       by: :account_manager,
       emits: :cancelled,
       rejects: :only_an_active_subscription_is_billed
@@ -430,4 +439,20 @@ defmodule Billing.Contracts.Subscriptions do
     issues :add_invoice_line, %{line_id: "usage:usage-2", amount: 50}
     issues :issue_invoice, %{subscription_id: "sub-1", period_id: "2026-01"}
   end
+
+  @impl EhosContract.Assistant
+  def exposure(%Capability{name: name}) when name in [:record_usage, :cancel_subscription],
+    do: :listed
+
+  def exposure(_capability), do: :hidden
+
+  @impl EhosContract.Assistant
+  def guidance(%Capability{name: :record_usage}),
+    do: "Each usage record has its own id. Send a record again only with the same id."
+
+  def guidance(_capability), do: nil
+
+  @impl EhosContract.Assistant
+  def confirm?(%Capability{name: :cancel_subscription}), do: true
+  def confirm?(_capability), do: false
 end

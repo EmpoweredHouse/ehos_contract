@@ -470,6 +470,84 @@ suspended card cannot borrow a copy.
   ([`S12`](refusals.md#refusals-s)).
 - A node that has such a command and no `EhosContract.Entities` does not start.
 
+### Open a capability to an AI assistant
+
+A person can ask an AI assistant to use an application for them. The platform that hosts the
+application connects the assistant. The contract tells which capabilities the assistant sees. A
+capability is a command, a query or a recorded event that a person can use. Each capability is
+hidden until you open it.
+
+Implement `EhosContract.Assistant` in the module of the contract. Each callback takes an
+`EhosContract.Assistant.Capability`, and each callback is optional:
+
+<!-- in: Lending.Contracts.Loans -->
+```elixir
+@behaviour EhosContract.Assistant
+
+@impl EhosContract.Assistant
+def exposure(%EhosContract.Assistant.Capability{name: :open_loan}), do: :listed
+def exposure(_capability), do: :hidden
+
+@impl EhosContract.Assistant
+def guidance(%EhosContract.Assistant.Capability{name: :open_loan}),
+  do: "Ask for the number on the member's card. Do not guess it from a name."
+
+def guidance(_capability), do: nil
+
+@impl EhosContract.Assistant
+def confirm?(_capability), do: true
+```
+
+- `exposure/1` gives `:hidden`, `:listed` or `:featured`. The assistant finds a listed capability
+  when it searches. It gets a featured capability as a tool of its own. An application features
+  at most five capabilities ([`E4`](refusals.md#refusals-e)).
+- `guidance/1` gives text for the assistant, or `nil`. The text tells the assistant when to use the
+  capability and what to ask first. It has at most 1,000 characters
+  ([`E3`](refusals.md#refusals-e)).
+- `confirm?/1` tells if the person confirms a command or a recorded event before the assistant sends
+  it. The engine does not ask it for a query.
+- Give a declaration a `description:` for the person who owns the process. The assistant reads it
+  beside the label. A contract and a process module take `description:` in their `use`:
+
+<!-- not compiled: the command of the contract above, with one option more -->
+```elixir
+command :return_copy, "Take a copy back",
+  description: "The librarian takes back a copy that a member returns at the desk.",
+  by: :librarian,
+  emits: :copy_returned,
+  rejects: :returned_once
+```
+
+The domain can give a default for all its contracts. It implements the same behaviour:
+
+<!-- in: Lending.Domain -->
+```elixir
+@behaviour EhosContract.Assistant
+
+@impl EhosContract.Assistant
+def exposure(%EhosContract.Assistant.Capability{kind: :query}), do: :listed
+def exposure(_capability), do: :hidden
+```
+
+- For each callback, the answer of the contract wins. If the contract does not implement the
+  callback, the answer of the domain applies.
+- A domain lists or hides a capability. It cannot feature one
+  ([`E1`](refusals.md#refusals-e)).
+- A capability asks for confirmation if the contract or the domain says so. A contract's `false`
+  does not undo its domain's `true`.
+- A callback that raises, or gives an answer that it cannot give, stops the compile
+  ([`E2`](refusals.md#refusals-e)).
+
+Write the document that the platform takes with a deployment:
+
+```bash
+mix ehos_contract.assistant --output assistant.json
+```
+
+The document lists each open capability with its label, description, guidance and the JSON Schema
+of what it takes, and each contract and process module with its description
+(`EhosContract.Assistant.Document`).
+
 ## What can go wrong
 
 - **The compiler refuses the model.** Find the code of the message in

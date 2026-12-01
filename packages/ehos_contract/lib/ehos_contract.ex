@@ -14,6 +14,9 @@ defmodule EhosContract do
     exports: [
       Actor,
       AsyncAPI,
+      Assistant,
+      Assistant.Capability,
+      Assistant.Document,
       Authorizer,
       Authorizer.Default,
       Authorizer.OutsideScopeError,

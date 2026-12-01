@@ -48,6 +48,24 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
 
 ## [Unreleased]
 
+### Added
+
+- A contract opens its commands, queries and recorded events to an AI assistant by implementing
+  `EhosContract.Assistant` in its own module: `exposure/1` (`:hidden`, `:listed` or `:featured`),
+  `guidance/1` (text of at most 1,000 characters) and `confirm?/1`. A domain implements it as the
+  default for its contracts. For each callback, the contract's answer wins, but a domain cannot
+  feature a capability, and a capability asks for confirmation if either says so. With neither,
+  every capability stays hidden. The compiler refuses a domain's `:featured`, an answer a callback
+  cannot give, guidance that is blank or too long, and more than five featured capabilities (codes
+  `E1` to `E4`). (#713)
+- `mix ehos_contract.assistant --output assistant.json` writes the assistant document,
+  `ehos.assistant/v1`: each open capability with its label, description, guidance, confirmation and
+  the JSON Schema of what it takes, and each contract and process module with its description. Its
+  JSON Schema is `EhosContract.Assistant.Document.schema_path/0`. (#713)
+- An optional `description:` on a command, a query, an event, and in the `use` of a contract and of
+  a process module: a few sentences for the process owner, which the assistant document carries. It
+  does not change a contract's version. (#713)
+
 ## [0.19.0] - 2026-11-28
 
 ### Changed
