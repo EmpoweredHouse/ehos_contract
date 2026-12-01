@@ -477,15 +477,20 @@ defmodule EhosContract.AssistantDocumentTest do
 
     # JSV is PCRE, whose `$` refuses Java's terminators anyway: the `not` beside each pattern
     # is what refuses them in Java, so each `not` is asked about each on its own.
+    # A name has no dot, so its probe is `doc_a`; each base alone passes its `not`.
     nots = [
-      schema_json["$defs"]["name"]["not"],
-      schema_json["$defs"]["capability"]["properties"]["capability"]["not"],
-      schema_json["$defs"]["id"]["not"]
+      {schema_json["$defs"]["name"]["not"], "doc_a"},
+      {schema_json["$defs"]["capability"]["properties"]["capability"]["not"], "doc.a"},
+      {schema_json["$defs"]["id"]["not"], "doc.a"}
     ]
 
-    for not_schema <- nots, terminator <- ["\n", "\r", "\u0085", "\u2028", "\u2029"] do
-      assert {:ok, _} = JSV.validate("doc.a" <> terminator, JSV.build!(not_schema)),
-             inspect({not_schema, terminator})
+    for {not_schema, base} <- nots do
+      assert {:error, _} = JSV.validate(base, JSV.build!(not_schema)), inspect(not_schema)
+
+      for terminator <- ["\n", "\r", "\u0085", "\u2028", "\u2029"] do
+        assert {:ok, _} = JSV.validate(base <> terminator, JSV.build!(not_schema)),
+               inspect({not_schema, terminator})
+      end
     end
 
     for {key, entry} <- accepted do

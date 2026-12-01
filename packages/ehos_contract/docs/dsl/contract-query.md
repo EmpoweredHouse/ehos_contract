@@ -24,7 +24,7 @@ A question an actor may ask of a read model; a capability, like a command.
 | Name | Type | Required | Default | Docs |
 |------|------|----------|---------|------|
 | `reads` | `atom` | yes |  | The read model it reads. |
-| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries; at most 500 characters. |
+| `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries; at most 500 Unicode code points. |
 | `by` | `atom \| list(atom)` |  | `[]` | The actors who may ask it. |
 | `returns` | `:many \| :one` |  | `:many` | Rows or one row. |
 | `scope` | `atom` |  |  | The row field a grant narrows the answer to: a parameter and a scope of every actor. |
