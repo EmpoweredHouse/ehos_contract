@@ -56,13 +56,14 @@ their release procedure, and pushing the tag publishes it (`.github/workflows/re
   has capabilities that a person can use and no contract or domain implements
   `EhosContract.Assistant`. The notice gives the number of hidden capabilities and refers to "Open a
   capability to an AI assistant" in `docs/contract.md`. It is one notice for the application, and it
-  does not fail the check.
+  does not fail the check. (#718)
 - A contract opens its commands, queries and recorded events to an AI assistant by implementing
   `EhosContract.Assistant` in its own module: `exposure/1` (`:hidden`, `:listed` or `:featured`),
   `guidance/1` (text of at most 1,000 characters) and `confirm?/1`. A domain implements it as the
   default for its contracts. For each callback, the contract's answer wins, but a domain cannot
   feature a capability, and a capability asks for confirmation if either says so. With neither,
-  every capability stays hidden. The compiler refuses a domain's `:featured`, an answer a callback
+  every capability stays hidden. To open or hide a capability does not authorize it: the
+  `EhosContract.Authorizer` still decides each call. The compiler refuses a domain's `:featured`, an answer a callback
   cannot give, guidance that is blank or too long, and more than five featured capabilities (codes
   `E1` to `E4`). (#713)
 - `mix ehos_contract.assistant --output assistant.json` writes the assistant document,
