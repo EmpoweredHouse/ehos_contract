@@ -66,7 +66,7 @@ applications moved to them.
 | Stage | What | Issue | Status |
 | --- | --- | --- | --- |
 | Docs by the writing rules | Each hand-written page rewritten by `ehos-dev:voice` and `ehos-dev:diagrams`, `contract.md` first | #517 | ☑ #523, #532, #535, #538, #540, #545, #546, #554, #556, #564, #574, #577, #585, #588, #590 |
-| What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ◐ |
+| What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ☑ #716 |
 
 ## Earlier programmes
 

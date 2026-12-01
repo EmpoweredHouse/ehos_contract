@@ -186,7 +186,9 @@ defmodule EhosContract.MixProject do
           EhosContract.Process,
           EhosContract.Process.Dsl,
           EhosContract.Implementation,
-          EhosContract.Rejection
+          EhosContract.Rejection,
+          EhosContract.Assistant,
+          EhosContract.Assistant.Capability
         ],
         "Dispatch and queries": [
           EhosContract,
@@ -242,7 +244,8 @@ defmodule EhosContract.MixProject do
           EhosContract.Graph.Document,
           EhosContract.Graph.Overlay,
           EhosContract.OpenAPI,
-          EhosContract.AsyncAPI
+          EhosContract.AsyncAPI,
+          EhosContract.Assistant.Document
         ],
         Testing: [
           EhosContract.ScenarioCase,
