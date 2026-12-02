@@ -217,6 +217,32 @@ defmodule EhosContract.AssistantTest do
     end
   end
 
+  describe "who is asked" do
+    # One test, which the document, the compiler and the check's notice share (#719).
+    test "a module is asked only if it declares the behaviour and is compiled" do
+      alias EhosContract.Assistant.Decision
+
+      {file, source} = contract("AssistDeclares", "declares", "")
+      compile(source, file)
+
+      undeclared =
+        source
+        |> String.replace("AssistDeclares", "AssistUndeclaredToo")
+        |> String.replace("declares", "undeclared_too")
+        |> String.replace("  @behaviour EhosContract.Assistant\n", "")
+        |> String.replace("\nend\n", "\n  def exposure(_capability), do: :listed\nend\n")
+
+      compile(undeclared, "assist_undeclared_too.ex")
+
+      assert Decision.declares?(Module.concat(@fixtures, "AssistDeclares"))
+      assert Decision.declares?(@domain)
+      refute Decision.declares?(Module.concat(@fixtures, "AssistUndeclaredToo"))
+      refute Decision.declares?(@plain)
+      refute Decision.declares?(Module.concat(@fixtures, "AssistNeverCompiled"))
+      refute Decision.declares?("not a module")
+    end
+  end
+
   describe "only what a person may do is asked about" do
     # A command only the application's own code issues has no capability, so a contract that
     # features everything opens it to no assistant, and it does not count towards the five.
