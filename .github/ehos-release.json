@@ -40,17 +40,20 @@
         {
           "path": "packages/ehos_contract_web/mix.exs",
           "line": "  @ehos_contract_requirement \"~> {version}\"",
-          "project": "ehos_contract"
+          "project": "ehos_contract",
+          "required_by": "ehos_contract_web"
         },
         {
           "path": "packages/ehos_contract_web/mix.exs",
           "line": "  @ehos_contract_graph_requirement \"~> {version}\"",
-          "project": "ehos_contract_graph"
+          "project": "ehos_contract_graph",
+          "required_by": "ehos_contract_web"
         },
         {
           "path": "packages/ehos_contract_auth/mix.exs",
           "line": "  @ehos_contract_requirement \"~> {version}\"",
-          "project": "ehos_contract"
+          "project": "ehos_contract",
+          "required_by": "ehos_contract_auth"
         }
       ],
       "pins": [
