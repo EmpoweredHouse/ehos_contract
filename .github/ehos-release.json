@@ -16,7 +16,6 @@
       ],
       "tag_project": "ehos_contract",
       "tag_project_alone": "### Changed\n\n- Released with {released}; nothing in the engine changed.",
-      "requirement_raised": "Requires {required}, which this release moved.",
       "version_files": [
         {
           "path": "packages/ehos_contract/mix.exs",
@@ -42,19 +41,19 @@
           "path": "packages/ehos_contract_web/mix.exs",
           "line": "  @ehos_contract_requirement \"~> {version}\"",
           "project": "ehos_contract",
-          "requirement_of": "ehos_contract_web"
+          "required_by": "ehos_contract_web"
         },
         {
           "path": "packages/ehos_contract_web/mix.exs",
           "line": "  @ehos_contract_graph_requirement \"~> {version}\"",
           "project": "ehos_contract_graph",
-          "requirement_of": "ehos_contract_web"
+          "required_by": "ehos_contract_web"
         },
         {
           "path": "packages/ehos_contract_auth/mix.exs",
           "line": "  @ehos_contract_requirement \"~> {version}\"",
           "project": "ehos_contract",
-          "requirement_of": "ehos_contract_auth"
+          "required_by": "ehos_contract_auth"
         }
       ],
       "pins": [
