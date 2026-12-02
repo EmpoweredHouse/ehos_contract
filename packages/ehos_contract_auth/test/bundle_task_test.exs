@@ -68,7 +68,8 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   # Invented for these tests: a clinic, its domain the module `domain`, whose one contract opens
-  # six commands to an assistant as `exposure`. It is compiled here, where the compiler's check
+  # six commands to an assistant as `exposure`, and first runs the function `:on_exposure` names,
+  # if any: the assistant step asks it after the graph documents are written. It is compiled here, where the compiler's check
   # of the whole project never sees it, and loaded as an OTP application so that the engine's
   # scan finds it as it finds a host's.
   defp clinic(app, domain, exposure) do
@@ -95,7 +96,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
       end
 
       @impl EhosContract.Assistant
-      def exposure(_capability), do: #{inspect(exposure)}
+      def exposure(_capability) do
+        if meanwhile = Process.get(:on_exposure), do: meanwhile.()
+        #{inspect(exposure)}
+      end
 
       @impl EhosContract.Assistant
       def guidance(_capability), do: nil
@@ -230,6 +234,27 @@ defmodule EhosContract.Auth.BundleTaskTest do
     assert message == "cannot make #{out}/graph: file already exists"
     assert File.ls!(out) == ["graph"]
     assert File.ls!(Path.join(out, "graph")) == ["theirs.json"]
+  end
+
+  test "a link another process put in place of graph/ is not followed", %{tmp_dir: dir} do
+    clinic(:bundle_linked_graph, "#{inspect(__MODULE__)}.LinkedGraphDomain", :featured)
+    out = Path.join(dir, "bundle")
+    graph = Path.join(out, "graph")
+    elsewhere = Path.join(dir, "elsewhere")
+
+    Process.put(:on_exposure, fn ->
+      if match?({:ok, %File.Stat{type: :directory}}, File.lstat(graph)) do
+        File.cp_r!(graph, elsewhere)
+        File.rm_rf!(graph)
+        File.ln_s!(elsewhere, graph)
+      end
+    end)
+
+    {message, _output} = refused_after(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)])
+
+    assert message =~ "E4: 6 capabilities are featured"
+    assert File.ls!(out) == ["graph"]
+    assert length(File.ls!(elsewhere)) == 2
   end
 
   test "an assistant document another process wrote first stays", %{tmp_dir: dir} do

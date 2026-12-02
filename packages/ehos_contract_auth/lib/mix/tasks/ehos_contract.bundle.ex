@@ -97,7 +97,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     ehos_yaml = if opts[:ehos_yaml], do: ["--ehos-yaml", opts[:ehos_yaml]], else: []
 
     Mix.Task.rerun("ehos_contract.manifest", ["--output", Path.join(dir, @manifest) | ehos_yaml])
-    made({:file, Path.join(dir, @manifest)})
+    made({:file, @manifest})
 
     {domain, contracts, processes} = scope(dir)
     graph = write_graph(dir, domain, contracts, processes)
@@ -157,7 +157,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         Enum.map(processes, &Graph.Document.process/1)
 
     case File.mkdir(Path.join(dir, @graph)) do
-      :ok -> made({:dir, Path.join(dir, @graph)})
+      :ok -> made({:dir, @graph})
       {:error, reason} -> Mix.raise("cannot make #{dir}/#{@graph}: #{:file.format_error(reason)}")
     end
 
@@ -184,11 +184,15 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   # A new file, never one already there or a link put in its place during the run. Where case
   # is ignored, two graph documents whose names differ only in it are one file, and the second
-  # is refused here.
+  # is refused here. It is recorded once it exists, before it is written, so a refusal removes a
+  # file whose write failed half way too.
   defp create!(dir, name, data) do
-    case File.write(Path.join(dir, name), data, [:exclusive]) do
-      :ok ->
-        made({:file, Path.join(dir, name)})
+    case File.open(Path.join(dir, name), [:write, :exclusive, :binary]) do
+      {:ok, file} ->
+        made({:file, name})
+        written = IO.binwrite(file, data)
+        File.close(file)
+        written!(written, dir, name)
 
       {:error, :eexist} ->
         Mix.raise(
@@ -200,6 +204,11 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         Mix.raise("cannot write #{dir}/#{name}: #{:file.format_error(reason)}")
     end
   end
+
+  defp written!(:ok, _dir, _name), do: :ok
+
+  defp written!({:error, reason}, dir, name),
+    do: Mix.raise("cannot write #{dir}/#{name}: #{:file.format_error(reason)}")
 
   # Whether it is made here: an empty directory that was there is left, emptied, on a refusal.
   defp empty!(dir) do
@@ -218,17 +227,29 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     end
   end
 
-  defp made(path), do: Process.put(@created, [path | Process.get(@created)])
+  # A path relative to the output directory.
+  defp made(entry), do: Process.put(@created, [entry | Process.get(@created)])
 
   # The paths this run wrote, the last first, and the directory when this run made it; a directory
   # only when it is empty, so what another process put into one stays. A path another process
   # wrote first is refused and never recorded, so it stays too, except the manifest, whose task
   # writes over a file that is there. A recorded path goes even if another process wrote over it.
+  # A path is removed only while each directory between it and the output directory is still one:
+  # a remove follows a link that another process put in place of `graph/` during the run. The
+  # output directory itself may be a link, as the person named it.
   defp clear(dir, created?) do
-    Enum.each(Process.get(@created), &remove/1)
+    for {kind, name} <- Process.get(@created), folders?(dir, name), do: remove(kind, dir, name)
     if created?, do: File.rmdir(dir)
   end
 
-  defp remove({:file, path}), do: File.rm(path)
-  defp remove({:dir, path}), do: File.rmdir(path)
+  defp folders?(dir, name) do
+    name
+    |> Path.split()
+    |> Enum.drop(-1)
+    |> Enum.scan(dir, &Path.join(&2, &1))
+    |> Enum.all?(&match?({:ok, %File.Stat{type: :directory}}, File.lstat(&1)))
+  end
+
+  defp remove(:file, dir, name), do: File.rm(Path.join(dir, name))
+  defp remove(:dir, dir, name), do: File.rmdir(Path.join(dir, name))
 end
