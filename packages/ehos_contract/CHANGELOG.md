@@ -37,13 +37,6 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
-## [0.21.0] - 2026-12-02
-
-### Changed
-
-- Released with ehos_contract_auth 0.21.0; nothing in the engine changed.
-
-
 ## [0.20.0] - 2026-12-01
 
 ### Added

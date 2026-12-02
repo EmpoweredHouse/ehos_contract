@@ -37,23 +37,6 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
-## [0.21.0] - 2026-12-02
-
-### Changed
-
-- **Breaking:** `mix ehos_contract.bundle` writes the bundle format `ehos.bundle/v3`. The bundle has a fourth
-  file, `ehos.assistant.json`, which `mix ehos_contract.assistant --output` writes. The index,
-  `bundle.json`, gives its path, its size and its SHA-256. Each bundle has this file, also when
-  the application opens nothing to an AI assistant. EHOS takes the bundle only when it reads
-  `ehos.bundle/v3`: before you deploy with this version, make sure that the EHOS of your
-  installation reads it. `EhosContract.Auth.Bundle.index/4` takes the path of the assistant
-  document, and replaces `index/3`. (EmpoweredHouse/ehos_contract#733)
-- `mix ehos_contract.bundle` writes the graph documents and the assistant document only for the
-  domain that the manifest names. Before, they had all the domains of
-  `config :ehos_contract, applications:`. Thus a capability that another domain of the project
-  opens to an AI assistant is not in the bundle of this application. A project with one
-  domain gets the same bundle as before. (EmpoweredHouse/ehos_contract#734)
-
 ## [0.20.0] - 2026-11-28
 
 ### Added
