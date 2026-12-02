@@ -213,6 +213,10 @@ defmodule EhosContract.AssistantTest do
         |> String.replace("  @behaviour EhosContract.Assistant\n", "")
         |> String.replace("\nend\n", "\n  def exposure(_capability), do: :featured\nend\n")
 
+      # The rewrite took: a function of the callback's name, and no declaration.
+      assert source =~ "def exposure"
+      refute source =~ "@behaviour"
+
       assert open([contract("AssistNeitherAgain", "neither_again", ""), {file, source}]) == %{}
     end
   end
