@@ -114,18 +114,20 @@ defmodule EhosContract.Auth.BundleTaskTest do
       )
 
     engine = Application.get_env(:ehos_contract, :applications)
-    on_exit(fn -> Application.put_env(:ehos_contract, :applications, engine) end)
+
+    # The registry keeps the last scan: scanned again, it holds no clinic for a later test.
+    on_exit(fn ->
+      Application.put_env(:ehos_contract, :applications, engine)
+      :application.unload(app)
+      EhosContract.Registry.load!()
+    end)
+
     Application.put_env(:ehos_contract, :applications, [app])
   end
 
   # What a refused run printed, and its message.
   defp refused_after(args) do
-    output =
-      capture_io(fn ->
-        send(self(), {:refused, assert_raise(Mix.Error, fn -> Task.run(args) end)})
-      end)
-
-    assert_received {:refused, error}
+    {error, output} = with_io(fn -> assert_raise(Mix.Error, fn -> Task.run(args) end) end)
     {error.message, output}
   end
 
@@ -161,10 +163,11 @@ defmodule EhosContract.Auth.BundleTaskTest do
   # takes; its file name, 252, is one a file system holds. So the index is refused only after
   # the assistant document is written.
   test "an index refused after the assistant document leaves it too", %{tmp_dir: dir} do
-    domain = inspect(__MODULE__) <> "." <> String.duplicate("L", 240 - 33)
+    prefix = inspect(__MODULE__) <> "."
+    domain = prefix <> String.duplicate("L", 240 - String.length(prefix))
     clinic(:bundle_long, domain, :listed)
 
-    output = leaves_nothing(dir, "bundle.json at /graph/")
+    output = leaves_nothing(dir, "/path: value length must be at most 255 but is 258")
     assert output =~ "written: #{dir}/bundle/ehos.assistant.json, 6 capabilities"
   end
 
