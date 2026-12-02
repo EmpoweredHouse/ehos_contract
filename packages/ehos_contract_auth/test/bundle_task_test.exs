@@ -67,6 +67,112 @@ defmodule EhosContract.Auth.BundleTaskTest do
     assert File.ls!(out) == []
   end
 
+  # Invented for these tests: a clinic, its domain the module `domain`, whose one contract opens
+  # six commands to an assistant as `exposure`. It is compiled here, where the compiler's check
+  # of the whole project never sees it, and loaded as an OTP application so that the engine's
+  # scan finds it as it finds a host's.
+  defp clinic(app, domain, exposure) do
+    source = """
+    defmodule #{domain} do
+      use EhosContract.Domain, name: :clinic, language: :en
+
+      subdomain(:core, "Core", type: :core)
+      context(:visits, "Visits", subdomain: :core)
+      actor(:nurse, :human, "Nurse")
+    end
+
+    defmodule #{inspect(__MODULE__)}.#{Macro.camelize(Atom.to_string(app))} do
+      @behaviour EhosContract.Assistant
+      use EhosContract.Contract, domain: #{domain}, context: :visits, id: "clinic.visits"
+
+      aggregate :visit, "Visit" do
+        identity(:visit_id)
+
+        for n <- 1..6 do
+          command(:"step_\#{n}", "Step \#{n}", by: :nurse, emits: :"stepped_\#{n}")
+          event(:"stepped_\#{n}", "Stepped \#{n}")
+        end
+      end
+
+      @impl EhosContract.Assistant
+      def exposure(_capability), do: #{inspect(exposure)}
+
+      @impl EhosContract.Assistant
+      def guidance(_capability), do: nil
+
+      @impl EhosContract.Assistant
+      def confirm?(_capability), do: false
+    end
+    """
+
+    modules = for {module, _binary} <- Code.compile_string(source), do: module
+
+    :application.unload(app)
+
+    :ok =
+      :application.load(
+        {:application, app,
+         [description: ~c"clinic", vsn: ~c"0", modules: modules, registered: [], applications: []]}
+      )
+
+    engine = Application.get_env(:ehos_contract, :applications)
+
+    # The registry keeps the last scan: scanned again, it holds no clinic for a later test.
+    on_exit(fn ->
+      Application.put_env(:ehos_contract, :applications, engine)
+      :application.unload(app)
+      EhosContract.Registry.load!()
+    end)
+
+    Application.put_env(:ehos_contract, :applications, [app])
+  end
+
+  # What a refused run printed, and its message.
+  defp refused_after(args) do
+    {error, output} = with_io(fn -> assert_raise(Mix.Error, fn -> Task.run(args) end) end)
+    {error.message, output}
+  end
+
+  # Each step writes before the next runs. A step that refuses leaves none of what the steps
+  # before it wrote, in a directory the run made and in an empty one it was given.
+  defp leaves_nothing(dir, refusal) do
+    out = Path.join(dir, "bundle")
+    args = ["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]
+
+    {message, output} = refused_after(args)
+    assert message =~ refusal
+    refute File.exists?(out)
+
+    File.mkdir_p!(out)
+    {message, _output} = refused_after(args)
+    assert message =~ refusal
+    assert File.ls!(out) == []
+
+    output
+  end
+
+  test "an assistant document refused after the manifest and graph/ leaves neither", %{
+    tmp_dir: dir
+  } do
+    clinic(:bundle_featured, "#{inspect(__MODULE__)}.FeaturedDomain", :featured)
+    output = leaves_nothing(dir, "E4: 6 capabilities are featured")
+
+    assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
+    assert output =~ "written: 2 documents in #{dir}/bundle/graph"
+  end
+
+  # The domain's graph path, graph/domain.<module>.json, is 258 characters, over the 255 EHOS
+  # takes; its file name, 252, is one a file system holds. So the index is refused only after
+  # the assistant document is written.
+  test "an index refused after the assistant document leaves it too", %{tmp_dir: dir} do
+    prefix = inspect(__MODULE__) <> "."
+    domain = prefix <> String.duplicate("L", 240 - String.length(prefix))
+    clinic(:bundle_long, domain, :listed)
+
+    output = leaves_nothing(dir, "/path: value length must be at most 255 but is 258")
+    assert output =~ "written: #{dir}/bundle/ehos.assistant.json, 6 capabilities"
+  end
+
   test "a directory that holds anything is refused, and left as it was", %{tmp_dir: dir} do
     out = Path.join(dir, "bundle")
     File.mkdir_p!(out)
