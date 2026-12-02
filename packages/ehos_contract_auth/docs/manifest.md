@@ -37,12 +37,18 @@ mix ehos_contract.bundle --output-dir bundle
 The bundle has four parts:
 
 - `ehos.manifest.json`, the same manifest;
-- `graph/`, each graph document of the application, as `mix ehos_contract.graph --output-dir`
-  writes them;
-- `ehos.assistant.json`, what the application opens to an AI assistant, as
-  `mix ehos_contract.assistant --output` writes it. Each bundle has this document. If the
-  application opens nothing, the document lists no capabilities;
+- `graph/`, the graph documents of the application's domain: the domain, its contracts and its
+  process modules. Each document is as `mix ehos_contract.graph --output-dir` writes it;
+- `ehos.assistant.json`, what the application's domain opens to an AI assistant. It is the
+  document that `mix ehos_contract.assistant` writes, for the contracts and process modules of
+  that domain. Each bundle has this document. If the domain opens nothing, the document lists no
+  capabilities;
 - `bundle.json`, the index, which names each file with its size and its SHA-256.
+
+The application's domain is the domain that the manifest names. The bundle has no document of
+another domain in `config :ehos_contract, applications:`. Thus a capability that another domain
+opens to an AI assistant is not in the bundle. `mix ehos_contract.graph --output-dir` and
+`mix ehos_contract.assistant` write all the domains of the project.
 
 The task refuses a directory that is not empty, so an old graph document does not go with the
 bundle. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
