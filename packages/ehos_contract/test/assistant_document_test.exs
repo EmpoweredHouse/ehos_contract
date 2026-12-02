@@ -412,9 +412,10 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
-  # The compiler refuses a field named twice and an enum that repeats a member, so the
-  # engine writes neither; JSON Schema 2020-12's metaschema asks `required` to be unique.
-  test "the schema refuses a required name or an enum member given twice" do
+  # The compiler refuses a field named twice and an enum that repeats a member or has none,
+  # so the engine writes none of them; JSON Schema 2020-12's metaschema asks `required` to be
+  # unique, and an `enum` to be unique and not empty.
+  test "the schema refuses a required name or an enum member given twice, and an empty enum" do
     schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
     [command | _] = decoded()["capabilities"]
     [name | _] = command["input"]["required"]
@@ -428,7 +429,8 @@ defmodule EhosContract.AssistantDocumentTest do
       "additionalProperties" => false
     }
 
-    # Each pair differs only in the repeat, so a refusal is the repeat's and no other rule's.
+    # Each pair differs only in the repeat or the empty list, so a refusal is its own and no
+    # other rule's.
     pairs = [
       {put_in(command, ["input", "required"], [name]),
        put_in(command, ["input", "required"], [name, name])},
@@ -436,7 +438,11 @@ defmodule EhosContract.AssistantDocumentTest do
       {field.(%{"type" => "string", "enum" => ["exam"]}),
        field.(%{"type" => "string", "enum" => ["exam", "exam"]})},
       {field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam"]}}),
-       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})}
+       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})},
+      {field.(%{"type" => "string", "enum" => ["exam"]}),
+       field.(%{"type" => "string", "enum" => []})},
+      {field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam"]}}),
+       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => []}})}
     ]
 
     for {accepted, refused} <- pairs do

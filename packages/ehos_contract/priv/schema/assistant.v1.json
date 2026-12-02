@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/priv/schema/assistant.v1.json",
   "title": "ehos.assistant/v1",
-  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version, except a correction that refuses only what the library never writes, such as a name given twice in required or enum. Each pattern that describes a whole string is anchored with ^ and $, and the same string is also refused any character outside the pattern's set, so a line break that $ lets through in some validators (a final \\n in PCRE and Python; \\r, U+0085, U+2028 or U+2029 in Java) is refused in every one. The platform that reads a document bounds the length of a label, a field's title and an enum's members, the number of fields and capabilities, and how deep a field's schema nests.",
+  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version, except a correction that refuses only what the library never writes, such as a name given twice in required or enum, or an empty enum. Each pattern that describes a whole string is anchored with ^ and $, and the same string is also refused any character outside the pattern's set, so a line break that $ lets through in some validators (a final \\n in PCRE and Python; \\r, U+0085, U+2028 or U+2029 in Java) is refused in every one. The platform that reads a document bounds the length of a label, a field's title and an enum's members, the number of fields and capabilities, and how deep a field's schema nests.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -361,6 +361,7 @@
         },
         "enum": {
           "type": "array",
+          "minItems": 1,
           "uniqueItems": true,
           "items": {
             "type": "string"
@@ -502,6 +503,7 @@
           "properties": {
             "enum": {
               "type": "array",
+              "minItems": 1,
               "uniqueItems": true,
               "items": {
                 "type": "string"
