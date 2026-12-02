@@ -571,8 +571,10 @@ defmodule EhosContract.ContractFieldsTest do
           unit(fields(1023) <> "\nfield :f1024, {:enum, [#{members(1025)}]}")
         )
 
+      # The refusal points at :f1024, the first field past the bound: :f1 is on line 8.
       assert message =~
-               "F1: command :close_visit has 1025 fields, and a struct has at most 1024"
+               "F1: command :close_visit has 1025 fields, and a struct has at most 1024 " <>
+                 "(too_many.ex:1031)"
 
       assert message =~
                "F2: command :close_visit, field :f1024: an enum has 1025 members, and one " <>
