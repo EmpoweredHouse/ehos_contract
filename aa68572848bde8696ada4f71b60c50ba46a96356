@@ -1,0 +1,1 @@
+Documentation alone (ROADMAP.md, per .claude/review.md): no code reviews. Each claim checked against origin/main: versions from each mix.exs (engine 0.20.0, auth 0.20.0 with ~> 0.20.0, web 0.16.0, graph 0.13.0), plugin 0.18.1 from plugin.json and its tag, the issues and pull requests named.
