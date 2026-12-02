@@ -6,7 +6,7 @@ defmodule EhosContract.Auth.MixProject do
   @git_url "#{@source_url}.git"
   # The engine's versions this package works with, passed in every mode below, so that
   # beside it in this repository Mix holds its version to this as well.
-  @ehos_contract_requirement "~> 0.19.0"
+  @ehos_contract_requirement "~> 0.20.0"
   @description "Verifies EHOS credentials and authorizes EhosContract commands, recordings and queries."
 
   @moduledoc """
