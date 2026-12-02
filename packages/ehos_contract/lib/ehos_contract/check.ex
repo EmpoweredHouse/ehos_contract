@@ -246,8 +246,6 @@ defmodule EhosContract.Check do
     end
   end
 
-  # As `EhosContract.Assistant.Decision` reads it: a module implements the behaviour only
-  # when it declares it.
   @doc """
   The rules between modules, L3, repeated as errors for a project that does not run
   them on every compile (v2 §6, L5; plan EL1): one whose `compilers` has no

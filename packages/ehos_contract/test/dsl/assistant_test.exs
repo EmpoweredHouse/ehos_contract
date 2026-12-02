@@ -232,6 +232,10 @@ defmodule EhosContract.AssistantTest do
         |> String.replace("  @behaviour EhosContract.Assistant\n", "")
         |> String.replace("\nend\n", "\n  def exposure(_capability), do: :listed\nend\n")
 
+      # The rewrite took: a function of the callback's name, and no declaration.
+      assert undeclared =~ "def exposure"
+      refute undeclared =~ "@behaviour"
+
       compile(undeclared, "assist_undeclared_too.ex")
 
       assert Decision.declares?(Module.concat(@fixtures, "AssistDeclares"))
