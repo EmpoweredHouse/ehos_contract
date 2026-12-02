@@ -34,19 +34,26 @@ To write the bundle that EHOS takes with the image, run the other task into an e
 mix ehos_contract.bundle --output-dir bundle
 ```
 
-The bundle has three parts:
+The bundle has four parts:
 
 - `ehos.manifest.json`, the same manifest;
 - `graph/`, each graph document of the application, as `mix ehos_contract.graph --output-dir`
   writes them;
+- `ehos.assistant.json`, what the application opens to an AI assistant, as
+  `mix ehos_contract.assistant --output` writes it. Each bundle has this document. If the
+  application opens nothing, the document lists no capabilities;
 - `bundle.json`, the index, which names each file with its size and its SHA-256.
 
 The task refuses a directory that is not empty, so an old graph document does not go with the
-bundle. It checks the index against the schema of EHOS for `ehos.bundle/v1`, which the package
-carries unchanged. It also checks the two rules that EHOS keeps beside that schema:
+bundle. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
+carries unchanged. The schema keeps each file to 1048576 bytes or fewer. The task also checks the
+two rules that EHOS keeps beside that schema:
 
 - the graph documents have 33554432 bytes or fewer in all;
 - each path is in the index one time, in any case of its letters.
+
+EHOS takes an `ehos.bundle/v3` bundle only when it reads that version. Before you deploy with
+this version of the package, make sure that the EHOS of your installation reads it.
 
 If EHOS would refuse the bundle, the task gives each reason and removes the files that it wrote.
 
