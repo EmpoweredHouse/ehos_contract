@@ -100,7 +100,9 @@
     },
     {
       // CI's newest OTP and Elixir move in one pull request: an Elixir built for a new OTP often
-      // comes with it, and either alone can leave setup-beam with no build.
+      // comes with it, and either alone can leave setup-beam with no build. Elixir's match holds
+      // OTP's line too, so it has to be applied first: Renovate applies a group's regex updates
+      // in the order of their names, and `elixir` sorts before `erlang`. Renaming either breaks it.
       matchManagers: ["custom.regex"],
       matchFileNames: [".github/workflows/ci.yml"],
       matchDepNames: ["erlang", "elixir"],
