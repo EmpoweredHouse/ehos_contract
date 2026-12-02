@@ -132,13 +132,17 @@ defmodule EhosContract.Auth.BundleTaskTest do
       path = Path.join(dir, @assistant)
       capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", path]) end)
 
-      assert %{"schema" => "ehos.assistant/v1", "capabilities" => []} =
-               Jason.decode!(File.read!(path))
+      assert Map.take(Jason.decode!(File.read!(path)), ~w(schema capabilities)) ==
+               %{"schema" => "ehos.assistant/v1", "capabilities" => []}
 
-      assert {:ok, %{values: [_schema, _manifest, _graph, {"assistant", assistant}]}} =
-               Bundle.index(dir, "ehos.manifest.json", [], @assistant)
+      assert {:ok, index} = Bundle.index(dir, "ehos.manifest.json", [], @assistant)
+      document = File.read!(path)
 
-      assert assistant["sha256"] == sha256(File.read!(path))
+      assert Jason.decode!(Jason.encode!(index))["assistant"] == %{
+               "path" => @assistant,
+               "bytes" => byte_size(document),
+               "sha256" => sha256(document)
+             }
     end
 
     test "keeps the assistant document to 1 MiB", %{tmp_dir: dir} do

@@ -46,7 +46,6 @@ defmodule EhosContractHost.BundleTaskTest do
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 
-    Mix.Task.reenable("ehos_contract.assistant")
     capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.assistant.json"))
 

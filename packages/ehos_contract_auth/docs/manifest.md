@@ -46,9 +46,9 @@ The bundle has four parts:
 
 The task refuses a directory that is not empty, so an old graph document does not go with the
 bundle. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
-carries unchanged. It also checks the rules that EHOS keeps beside that schema:
+carries unchanged. The schema keeps each file to 1048576 bytes or fewer. The task also checks the
+two rules that EHOS keeps beside that schema:
 
-- each file has 1048576 bytes or fewer;
 - the graph documents have 33554432 bytes or fewer in all;
 - each path is in the index one time, in any case of its letters.
 
