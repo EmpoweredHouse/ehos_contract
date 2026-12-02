@@ -4,16 +4,17 @@ defmodule EhosContract.Auth.Bundle do
   written together by `mix ehos_contract.bundle`, each named by its path, its size and its
   SHA-256. EHOS owns the format, and explains it in its `docs/bundle.md`.
 
-  `index/3` makes the index of a manifest and graph documents already written, and checks it as
-  EHOS will: against EHOS's own JSON Schema of `ehos.bundle/v1`, copied unchanged into this
-  package's `priv/schemas/ehos.bundle/`, and the two rules EHOS keeps beside it, the graph
-  documents at most 33554432 bytes in all and each path named once, without regard to case.
+  `index/4` makes the index of a manifest, graph documents and an assistant document already
+  written, and checks it as EHOS will: against EHOS's own JSON Schema of `ehos.bundle/v3`, copied
+  unchanged into this package's `priv/schemas/ehos.bundle/`, and the two rules EHOS keeps beside
+  it, the graph documents at most 33554432 bytes in all and each path named once, without regard
+  to case.
   """
 
   alias EhosContract.Auth.EhosYaml.Schema.Ecma
 
-  @version "ehos.bundle/v1"
-  @file_path Path.expand("../../../priv/schemas/ehos.bundle/v1.json", __DIR__)
+  @version "ehos.bundle/v3"
+  @file_path Path.expand("../../../priv/schemas/ehos.bundle/v3.json", __DIR__)
   @external_resource @file_path
   @schema @file_path |> File.read!() |> Jason.decode!()
   @max_graph_bytes 33_554_432
@@ -29,23 +30,30 @@ defmodule EhosContract.Auth.Bundle do
   def schema_file, do: @file_path
 
   @doc """
-  The index of the bundle in `dir`: its manifest at `manifest` and its graph documents at `graph`,
-  each a path relative to `dir`. `{:ok, index}` as `bundle.json` holds it, keys in the order EHOS's
-  `docs/bundle.md` gives them, or `{:error, reasons}` for one EHOS would refuse.
+  The index of the bundle in `dir`: its manifest at `manifest`, its graph documents at `graph` and
+  its assistant document at `assistant`, each a path relative to `dir`. `{:ok, index}` as
+  `bundle.json` holds it, keys in the order EHOS's `docs/bundle.md` gives them, or
+  `{:error, reasons}` for one EHOS would refuse.
+
+      Bundle.index("bundle", "ehos.manifest.json", ["graph/domain.Billing.Domain.json"],
+        "ehos.assistant.json")
   """
-  @spec index(Path.t(), String.t(), [String.t()]) ::
+  @spec index(Path.t(), String.t(), [String.t()], String.t()) ::
           {:ok, Jason.OrderedObject.t()} | {:error, [String.t()]}
-  def index(dir, manifest, graph) do
-    with :ok <- sized(dir, [manifest | graph]) do
-      described(dir, manifest, graph)
+  def index(dir, manifest, graph, assistant) do
+    with :ok <- counted(graph),
+         :ok <- sized(dir, [manifest, assistant | graph]) do
+      described(dir, manifest, graph, assistant)
     end
   end
 
   # What EHOS would refuse for its number or its size is refused before any file is read.
-  defp sized(_dir, paths) when length(paths) > @max_graph + 1,
+  defp counted(graph) when length(graph) > @max_graph,
     do:
       {:error,
-       ["the bundle holds #{length(paths) - 1} graph documents; EHOS takes at most #{@max_graph}"]}
+       ["the bundle holds #{length(graph)} graph documents; EHOS takes at most #{@max_graph}"]}
+
+  defp counted(_graph), do: :ok
 
   defp sized(dir, paths) do
     case Enum.filter(paths, &(File.stat!(Path.join(dir, &1)).size > @max_file)) do
@@ -58,11 +66,16 @@ defmodule EhosContract.Auth.Bundle do
     end
   end
 
-  defp described(dir, manifest, graph) do
-    files = Enum.map([manifest | Enum.sort(graph)], &described(dir, &1))
-    [manifest | graph] = files
+  defp described(dir, manifest, graph, assistant) do
+    files = Enum.map([manifest, assistant | Enum.sort(graph)], &described(dir, &1))
+    [manifest, assistant | graph] = files
 
-    plain = %{"schema" => @version, "manifest" => manifest, "graph" => graph}
+    plain = %{
+      "schema" => @version,
+      "manifest" => manifest,
+      "graph" => graph,
+      "assistant" => assistant
+    }
 
     with :ok <- schema(plain),
          :ok <- total(graph),
@@ -71,7 +84,8 @@ defmodule EhosContract.Auth.Bundle do
        Jason.OrderedObject.new([
          {"schema", @version},
          {"manifest", ordered(manifest)},
-         {"graph", Enum.map(graph, &ordered/1)}
+         {"graph", Enum.map(graph, &ordered/1)},
+         {"assistant", ordered(assistant)}
        ])}
     end
   end

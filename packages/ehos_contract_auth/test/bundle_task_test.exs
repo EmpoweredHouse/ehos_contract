@@ -1,7 +1,8 @@
 defmodule EhosContract.Auth.BundleTaskTest do
   @moduledoc """
-  #456: `mix ehos_contract.bundle` writes the manifest, the graph documents and
-  `bundle.json`, which names each with its size and SHA-256, and writes nothing EHOS would refuse.
+  #456, #733: `mix ehos_contract.bundle` writes the manifest, the graph documents, the assistant
+  document and `bundle.json`, which names each with its size and SHA-256, and writes nothing EHOS
+  would refuse.
   This package's own application holds no contracts, so here a bundle is refused as its manifest
   is; the sandbox's test writes one. Not async: it runs Mix tasks.
   """
@@ -31,6 +32,17 @@ defmodule EhosContract.Auth.BundleTaskTest do
     File.write!(path, @ehos_yaml)
     path
   end
+
+  @assistant "ehos.assistant.json"
+
+  # A manifest, an assistant document and an empty graph/, for an index of files made up here.
+  defp written(dir) do
+    File.write!(Path.join(dir, "ehos.manifest.json"), "{}")
+    File.write!(Path.join(dir, @assistant), "{}")
+    File.mkdir_p!(Path.join(dir, "graph"))
+  end
+
+  defp sha256(bytes), do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
 
   defp refused(args) do
     error = assert_raise Mix.Error, fn -> capture_io(fn -> Task.run(args) end) end
@@ -83,70 +95,128 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   describe "the index" do
+    test "is ehos.bundle/v3 and names the assistant document by its size and SHA-256", %{
+      tmp_dir: dir
+    } do
+      written(dir)
+      File.write!(Path.join(dir, "graph/domain.A.json"), "{}")
+      File.write!(Path.join(dir, @assistant), ~s({"schema":"ehos.assistant/v1"}\n))
+
+      assert {:ok, index} =
+               Bundle.index(dir, "ehos.manifest.json", ["graph/domain.A.json"], @assistant)
+
+      assert Jason.decode!(Jason.encode!(index)) == %{
+               "schema" => "ehos.bundle/v3",
+               "manifest" => %{
+                 "path" => "ehos.manifest.json",
+                 "bytes" => 2,
+                 "sha256" => sha256("{}")
+               },
+               "graph" => [
+                 %{"path" => "graph/domain.A.json", "bytes" => 2, "sha256" => sha256("{}")}
+               ],
+               "assistant" => %{
+                 "path" => @assistant,
+                 "bytes" => 31,
+                 "sha256" => sha256(~s({"schema":"ehos.assistant/v1"}\n))
+               }
+             }
+
+      assert Enum.map(index.values, &elem(&1, 0)) == ~w(schema manifest graph assistant)
+    end
+
+    # This package's own application opens nothing: the document lists no capabilities, and the
+    # index takes it.
+    test "takes the document of an application that opens nothing", %{tmp_dir: dir} do
+      written(dir)
+      path = Path.join(dir, @assistant)
+      capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", path]) end)
+
+      assert %{"schema" => "ehos.assistant/v1", "capabilities" => []} =
+               Jason.decode!(File.read!(path))
+
+      assert {:ok, %{values: [_schema, _manifest, _graph, {"assistant", assistant}]}} =
+               Bundle.index(dir, "ehos.manifest.json", [], @assistant)
+
+      assert assistant["sha256"] == sha256(File.read!(path))
+    end
+
+    test "keeps the assistant document to 1 MiB", %{tmp_dir: dir} do
+      written(dir)
+      File.write!(Path.join(dir, @assistant), String.duplicate(" ", 1_048_577))
+
+      assert Bundle.index(dir, "ehos.manifest.json", [], @assistant) ==
+               {:error, ["ehos.assistant.json is larger than the 1048576 bytes EHOS reads"]}
+    end
+
     test "is refused as EHOS refuses it: a name the schema does not take", %{tmp_dir: dir} do
-      File.write!(Path.join(dir, "ehos.manifest.json"), "{}")
-      File.mkdir_p!(Path.join(dir, "graph"))
+      written(dir)
       File.write!(Path.join(dir, "graph/.hidden.json"), "{}")
 
-      assert {:error, [reason]} = Bundle.index(dir, "ehos.manifest.json", ["graph/.hidden.json"])
+      assert {:error, [reason]} =
+               Bundle.index(dir, "ehos.manifest.json", ["graph/.hidden.json"], @assistant)
+
       assert reason =~ "bundle.json at /graph/0/path"
     end
 
     test "names a path once, without regard to case", %{tmp_dir: dir} do
-      File.write!(Path.join(dir, "ehos.manifest.json"), "{}")
-      File.mkdir_p!(Path.join(dir, "graph"))
+      written(dir)
       # Two files where case counts, one where it is ignored: the names are refused either way.
       File.write!(Path.join(dir, "graph/a.json"), "{}")
       File.write!(Path.join(dir, "graph/A.json"), "{}")
 
       assert {:error, [reason]} =
-               Bundle.index(dir, "ehos.manifest.json", ["graph/a.json", "graph/A.json"])
+               Bundle.index(
+                 dir,
+                 "ehos.manifest.json",
+                 ["graph/a.json", "graph/A.json"],
+                 @assistant
+               )
 
       assert reason =~ "name one file where case is ignored"
     end
 
     test "keeps the graph documents to 32 MiB in all", %{tmp_dir: dir} do
-      File.write!(Path.join(dir, "ehos.manifest.json"), "{}")
-      File.mkdir_p!(Path.join(dir, "graph"))
+      written(dir)
       full = String.duplicate(" ", 1_048_576)
       paths = for n <- 1..33, do: "graph/c#{n}.json"
       for path <- paths, do: File.write!(Path.join(dir, path), full)
 
-      assert Bundle.index(dir, "ehos.manifest.json", paths) ==
+      assert Bundle.index(dir, "ehos.manifest.json", paths, @assistant) ==
                {:error, ["the graph documents hold 34603008 bytes; EHOS takes at most 33554432"]}
 
-      assert {:ok, _index} = Bundle.index(dir, "ehos.manifest.json", Enum.take(paths, 32))
+      assert {:ok, _index} =
+               Bundle.index(dir, "ehos.manifest.json", Enum.take(paths, 32), @assistant)
     end
 
     test "keeps 512 documents at most, and 1 MiB each, refused before any file is read", %{
       tmp_dir: dir
     } do
-      File.write!(Path.join(dir, "ehos.manifest.json"), "{}")
-      File.mkdir_p!(Path.join(dir, "graph"))
+      written(dir)
       File.write!(Path.join(dir, "graph/big.json"), String.duplicate(" ", 1_048_577))
 
-      assert Bundle.index(dir, "ehos.manifest.json", ["graph/big.json"]) ==
+      assert Bundle.index(dir, "ehos.manifest.json", ["graph/big.json"], @assistant) ==
                {:error, ["graph/big.json is larger than the 1048576 bytes EHOS reads"]}
 
       # None of these is there: their number alone refuses them.
       many = for n <- 1..513, do: "graph/c#{n}.json"
 
-      assert Bundle.index(dir, "ehos.manifest.json", many) ==
+      assert Bundle.index(dir, "ehos.manifest.json", many, @assistant) ==
                {:error, ["the bundle holds 513 graph documents; EHOS takes at most 512"]}
     end
   end
 
   describe "the schema" do
-    test "is EHOS's ehos.bundle/v1, byte for byte" do
-      # EHOS's `priv/schemas/ehos.bundle/v1.json`, as read on 26 October 2026, in no release
-      # yet. A new hash here is a new copy of EHOS's file, never an
-      # edit of this one.
+    test "is EHOS's ehos.bundle/v3, byte for byte" do
+      # EHOS's `priv/schemas/ehos.bundle/v3.json`, as EHOS defined it on 2 December 2026. A new
+      # hash here is a new copy of EHOS's file, never an edit of this one.
       document = File.read!(Bundle.schema_file())
 
-      assert :crypto.hash(:sha256, document) |> Base.encode16(case: :lower) ==
-               "fa5e6770cbe09b19c5135174866c9153ee20b9fbf848d7c0e6188ef166095473"
+      assert sha256(document) ==
+               "36b81e621d5f88a6e30386982e77ec63ff37c91eb57c47f6dda5eaf6fb54a70e"
 
-      assert Jason.decode!(document)["title"] == "ehos.bundle/v1"
+      assert Jason.decode!(document)["title"] == "ehos.bundle/v3"
+      assert Bundle.version() == "ehos.bundle/v3"
     end
   end
 end

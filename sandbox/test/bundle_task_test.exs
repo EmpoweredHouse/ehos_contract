@@ -1,7 +1,7 @@
 defmodule EhosContractHost.BundleTaskTest do
-  # #456: a project with contracts gets the bundle
-  # EHOS takes, its manifest and every graph document named in bundle.json with their size and
-  # SHA-256, each the bytes the two commands it runs write alone.
+  # #456, #733: a project with contracts gets the bundle
+  # EHOS takes, its manifest, every graph document and its assistant document named in
+  # bundle.json with their size and SHA-256, each the bytes the commands it runs write alone.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
@@ -31,9 +31,10 @@ defmodule EhosContractHost.BundleTaskTest do
     index = Jason.decode!(File.read!(Path.join(out, "bundle.json")))
 
     assert index == %{
-             "schema" => "ehos.bundle/v1",
+             "schema" => "ehos.bundle/v3",
              "manifest" => described(out, "ehos.manifest.json"),
-             "graph" => Enum.map(graph, &described(out, "graph/#{&1}"))
+             "graph" => Enum.map(graph, &described(out, "graph/#{&1}")),
+             "assistant" => described(out, "ehos.assistant.json")
            }
 
     assert %{"application" => "billing"} =
@@ -45,8 +46,12 @@ defmodule EhosContractHost.BundleTaskTest do
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 
+    Mix.Task.reenable("ehos_contract.assistant")
+    capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", alone]) end)
+    assert File.read!(alone) == File.read!(Path.join(out, "ehos.assistant.json"))
+
     # The index's keys are in the order docs/bundle.md gives them.
     assert File.read!(Path.join(out, "bundle.json")) =~
-             ~r/\A\{\n  "schema": "ehos.bundle\/v1",\n  "manifest": \{\n    "path": "ehos.manifest.json",\n    "bytes": \d+,\n    "sha256": "[0-9a-f]{64}"\n  \},\n  "graph": \[/
+             ~r/\A\{\n  "schema": "ehos.bundle\/v3",\n  "manifest": \{\n    "path": "ehos.manifest.json",\n    "bytes": \d+,\n    "sha256": "[0-9a-f]{64}"\n  \},\n  "graph": \[.*\],\n  "assistant": \{\n    "path": "ehos.assistant.json",\n/s
   end
 end
