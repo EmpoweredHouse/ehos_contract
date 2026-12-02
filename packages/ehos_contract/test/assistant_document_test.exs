@@ -414,7 +414,7 @@ defmodule EhosContract.AssistantDocumentTest do
 
   # The compiler refuses a field named twice and an enum that repeats a member or has none,
   # so the engine writes none of them; JSON Schema 2020-12's metaschema asks `required` to be
-  # unique, and an `enum` to be unique and not empty.
+  # unique, and its specification says an `enum` SHOULD be unique and not empty.
   test "the schema refuses a required name or an enum member given twice, and an empty enum" do
     schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
     [command | _] = decoded()["capabilities"]
