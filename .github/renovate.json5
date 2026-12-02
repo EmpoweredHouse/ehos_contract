@@ -1,0 +1,97 @@
+{
+  // Dependency updates as pull requests, which a person reviews and merges. Renovate runs from
+  // .github/workflows/renovate.yml under a GitHub App of its own, installed on this repository
+  // alone, not as the hosted app.
+  //
+  // It reads every workflow's actions, the Postgres image of docker-compose.yml, the newest
+  // Erlang and Elixir that CI checks, and Renovate's own image. Not read:
+  // - Mix. Its manager runs `mix`, and so the code of a dependency's new release, in the job that
+  //   holds the App's token. Dependabot keeps proposing the Hex packages (dependabot.yml).
+  // - The oldest Erlang and Elixir that CI, the docs and a release build with: the packages
+  //   support them, and they move when the packages' floor does, by hand.
+  // - changie in mise.toml, which is the version the shared release workflow pins, and the calls
+  //   into that workflow: they move with its releases, by hand, with
+  //   .github/private-references.allow.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // The rules EmpoweredHouse's repositories share: Renovate's recommended configuration, actions
+  // pinned by commit, a release of another publisher proposed 3 days after it was published (a
+  // release with no date, such as an image on ghcr.io, at once), what EmpoweredHouse publishes at
+  // once, and the label `dependencies`. Extended by the commit of the preset's release, which
+  // cannot change; whoever moves it checks by hand that the commit is the tag's
+  // (EmpoweredHouse/.github, `renovate/README.md`).
+  // renovate-v1.0.0
+  extends: ["github>EmpoweredHouse/.github//renovate/default.json5#2b6dc2878bd09d079c5522769439029403a41a05"],
+  includePaths: [".github/workflows/**", "docker-compose.yml"],
+  // `github-actions` reads the actions' tags and commits; `docker-compose` the Postgres image.
+  enabledManagers: ["github-actions", "docker-compose", "custom.regex"],
+  customManagers: [
+    {
+      // Renovate's own image, which renovate.yml runs by digest; the github-actions manager reads
+      // only a `renovate-version` without one.
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/renovate\\.yml$/"],
+      matchStrings: [
+        "renovate-image: (?<depName>ghcr\\.io/renovatebot/renovate):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})",
+      ],
+      datasourceTemplate: "docker",
+    },
+    {
+      // The newest OTP that CI checks, by its major version: setup-beam takes its latest patch.
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ['- name: newest\\n\\s+otp: "(?<currentValue>\\d+)"'],
+      depNameTemplate: "erlang",
+      packageNameTemplate: "erlang/otp",
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^OTP-(?<version>\\d+)\\.\\d+(\\.\\d+)*$",
+      versioningTemplate: "regex:^(?<major>\\d+)$",
+    },
+    {
+      // The newest Elixir that CI checks, by its minor version: setup-beam takes its latest patch.
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ['- name: newest\\n\\s+otp: "\\d+"\\n\\s+elixir: "(?<currentValue>\\d+\\.\\d+)"'],
+      depNameTemplate: "elixir",
+      packageNameTemplate: "elixir-lang/elixir",
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^v(?<version>\\d+\\.\\d+)\\.\\d+$",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$",
+    },
+  ],
+  // The Dependency Dashboard (config:recommended) is an issue Renovate keeps open, listing what it
+  // found and what waits; it is why the App writes issues.
+  // A pull request's first line says what it belongs to (CONTRIBUTING.md). No update here changes
+  // what a package ships, so the `Changelog` check passes without a fragment.
+  prHeader: "No issue: a dependency update by Renovate.",
+  prFooter: "## Review\n\nNot reviewed by an author: Renovate opened it. Whoever merges it reviews the change, and for an action that runs next to a key (`create-github-app-token`, `renovatebot/github-action`, those in `release.yml`) checks the release's date on GitHub.",
+  // No schedule: renovate.yml's cron sets when Renovate runs, and a run by hand does all it finds.
+  packageRules: [
+    {
+      // The calls into the shared release workflow, which the preset would move at once. They move
+      // with its releases, by hand, with .github/private-references.allow and
+      // sandbox/test/release_workflow_test.exs.
+      matchManagers: ["github-actions"],
+      matchPackageNames: ["/^empoweredhouse\\//i"],
+      enabled: false,
+    },
+    {
+      // The github-actions manager also reads setup-beam's `otp-version` and `elixir-version`,
+      // which hold the oldest pair the packages support (CI, the docs, a release). The newest pair
+      // has managers of its own above.
+      matchManagers: ["github-actions"],
+      matchPackageNames: ["erlang/otp", "elixir-lang/elixir"],
+      enabled: false,
+    },
+    {
+      // A new commit for a full version's tag an action already had is no new release: either the
+      // tag was moved, or a release was replaced. The 3-day delay reads a date the tag's author
+      // sets, so it does not guard this. Renovate lists it on the Dependency Dashboard, and a
+      // person asks for the pull request there. A major tag (`v4`) moves with each release, so its
+      // new commit is proposed as usual.
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["digest"],
+      matchCurrentValue: "/^v?\\d+\\.\\d+\\.\\d+$/",
+      dependencyDashboardApproval: true,
+    },
+  ],
+}
