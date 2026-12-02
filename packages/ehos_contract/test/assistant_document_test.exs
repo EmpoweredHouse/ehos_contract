@@ -412,6 +412,38 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # The compiler refuses a field named twice and an enum that repeats a member, so the
+  # engine writes neither; JSON Schema 2020-12's metaschema asks `required` to be unique.
+  test "the schema refuses a required name or an enum member given twice" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+    [name | _] = command["input"]["required"]
+
+    field = fn schema -> put_in(command, ["input", "properties", "patient"], schema) end
+
+    object = %{
+      "type" => "object",
+      "properties" => %{"a" => %{"type" => "string"}},
+      "required" => ["a", "a"],
+      "additionalProperties" => false
+    }
+
+    refused = [
+      put_in(command, ["input", "required"], [name, name]),
+      field.(object),
+      field.(%{"type" => "string", "enum" => ["exam", "exam"]}),
+      field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})
+    ]
+
+    accepted = field.(%{object | "required" => ["a"]})
+    assert {:ok, _} = JSV.validate(Map.put(decoded(), "capabilities", [accepted]), schema)
+
+    for capability <- refused do
+      document = Map.put(decoded(), "capabilities", [capability])
+      assert {:error, _} = JSV.validate(document, schema), inspect(capability["input"])
+    end
+  end
+
   # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
   # final newline in PCRE (JSV) and Python, and before a final "\r", U+0085, U+2028 or U+2029
   # in Java; the schema refuses every character outside a name's set besides, so that each
