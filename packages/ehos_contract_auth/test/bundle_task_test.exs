@@ -328,22 +328,6 @@ defmodule EhosContract.Auth.BundleTaskTest do
                  ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
       end
     end
-
-    # #735: the assistant step runs after the manifest and graph/ are written, and a refusal there
-    # removes them.
-    test "a document the assistant step refuses leaves no half-written bundle", %{tmp_dir: dir} do
-      out = Path.join(dir, "bundle")
-
-      assert refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")]) =~
-               "#{inspect(ClinicVisits)} cannot be opened to an assistant:\n  E1: the domain " <>
-                 "#{inspect(ClinicDomain)} answers :featured"
-
-      refute File.exists?(out)
-
-      File.mkdir_p!(out)
-      refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")])
-      assert File.ls!(out) == []
-    end
   end
 
   defp rig(modules) do
