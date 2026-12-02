@@ -412,6 +412,46 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # The compiler refuses a field named twice and an enum that repeats a member or has none,
+  # so the engine writes none of them; JSON Schema 2020-12's metaschema asks `required` to be
+  # unique, and its specification says an `enum` SHOULD be unique and not empty.
+  test "the schema refuses a required name or an enum member given twice, and an empty enum" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+    [name | _] = command["input"]["required"]
+
+    field = fn schema -> put_in(command, ["input", "properties", "patient"], schema) end
+
+    object = %{
+      "type" => "object",
+      "properties" => %{"a" => %{"type" => "string"}},
+      "required" => ["a"],
+      "additionalProperties" => false
+    }
+
+    # Each pair differs only in the repeat or the empty list, so a refusal is its own and no
+    # other rule's.
+    pairs = [
+      {put_in(command, ["input", "required"], [name]),
+       put_in(command, ["input", "required"], [name, name])},
+      {field.(object), field.(%{object | "required" => ["a", "a"]})},
+      {field.(%{"type" => "string", "enum" => ["exam"]}),
+       field.(%{"type" => "string", "enum" => ["exam", "exam"]})},
+      {field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam"]}}),
+       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})},
+      {field.(%{"type" => "string", "enum" => ["exam"]}),
+       field.(%{"type" => "string", "enum" => []})},
+      {field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam"]}}),
+       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => []}})}
+    ]
+
+    for {accepted, refused} <- pairs do
+      validate = &JSV.validate(Map.put(decoded(), "capabilities", [&1]), schema)
+      assert {:ok, _} = validate.(accepted), inspect(accepted["input"])
+      assert {:error, _} = validate.(refused), inspect(refused["input"])
+    end
+  end
+
   # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
   # final newline in PCRE (JSV) and Python, and before a final "\r", U+0085, U+2028 or U+2029
   # in Java; the schema refuses every character outside a name's set besides, so that each
