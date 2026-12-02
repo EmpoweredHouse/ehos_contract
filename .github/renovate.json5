@@ -107,6 +107,9 @@
       matchFileNames: [".github/workflows/ci.yml"],
       matchDepNames: ["erlang", "elixir"],
       groupName: "CI newest toolchain",
+      // Every OTP update is a major (its versioning has a major alone), and Renovate puts a major
+      // in a branch of its own unless this is off.
+      separateMajorMinor: false,
     },
     {
       // A new Postgres major refuses the data directory of the one before, and the volume of
