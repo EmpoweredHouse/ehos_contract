@@ -8,7 +8,16 @@ with the options they beat, its review and its pull requests; this file holds on
 
 ## Where things stand (2 December 2026)
 
-- **Released:** v0.20.0, what a contract opens to an AI assistant (#713): a contract and its domain
+- **Released:** v0.21.0, the assistant document in the bundle (#733). `mix ehos_contract.bundle`
+  writes the bundle format `ehos.bundle/v3`, with the application's assistant document as a fourth
+  file, `ehos.assistant.json`. The bundle also holds the graph documents and the assistant document
+  of the manifest's domain only (#734). `ehos_contract_auth` moves to 0.21.0. The engine moves to
+  0.21.0: the schema of `ehos.assistant/v1` refuses a name given twice in a `required` list or an
+  `enum`, and an empty `enum` (#738). `ehos_contract_web` stays at 0.16.0, and its requirement of
+  the engine is `~> 0.21.0`. The graph renderer stays at 0.13.0. **A host must act:** EHOS takes the bundle only when it reads `ehos.bundle/v3`, so make
+  sure that the EHOS of the installation reads it before you deploy with this version. Install the
+  packages from git at the tag `v0.21.0`.
+- **Released before:** v0.20.0, what a contract opens to an AI assistant (#713): a contract and its domain
   say which commands, queries and recorded events an assistant sees, with guidance and
   confirmation, and `mix ehos_contract.assistant` writes the `ehos.assistant/v1` document; a
   declaration's `description:`, which the pages and `graph.v1` show (#714, #724); and a notice of
