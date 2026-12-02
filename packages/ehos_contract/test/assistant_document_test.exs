@@ -424,23 +424,25 @@ defmodule EhosContract.AssistantDocumentTest do
     object = %{
       "type" => "object",
       "properties" => %{"a" => %{"type" => "string"}},
-      "required" => ["a", "a"],
+      "required" => ["a"],
       "additionalProperties" => false
     }
 
-    refused = [
-      put_in(command, ["input", "required"], [name, name]),
-      field.(object),
-      field.(%{"type" => "string", "enum" => ["exam", "exam"]}),
-      field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})
+    # Each pair differs only in the repeat, so a refusal is the repeat's and no other rule's.
+    pairs = [
+      {put_in(command, ["input", "required"], [name]),
+       put_in(command, ["input", "required"], [name, name])},
+      {field.(object), field.(%{object | "required" => ["a", "a"]})},
+      {field.(%{"type" => "string", "enum" => ["exam"]}),
+       field.(%{"type" => "string", "enum" => ["exam", "exam"]})},
+      {field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam"]}}),
+       field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => ["exam", "exam"]}})}
     ]
 
-    accepted = field.(%{object | "required" => ["a"]})
-    assert {:ok, _} = JSV.validate(Map.put(decoded(), "capabilities", [accepted]), schema)
-
-    for capability <- refused do
-      document = Map.put(decoded(), "capabilities", [capability])
-      assert {:error, _} = JSV.validate(document, schema), inspect(capability["input"])
+    for {accepted, refused} <- pairs do
+      validate = &JSV.validate(Map.put(decoded(), "capabilities", [&1]), schema)
+      assert {:ok, _} = validate.(accepted), inspect(accepted["input"])
+      assert {:error, _} = validate.(refused), inspect(refused["input"])
     end
   end
 
