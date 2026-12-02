@@ -69,9 +69,9 @@ defmodule EhosContract.Auth.BundleTaskTest do
 
   # Invented for these tests: a clinic, its domain the module `domain`, whose one contract opens
   # six commands to an assistant as `exposure`, and first runs the function `:on_exposure` names,
-  # if any: the assistant step asks it after the graph documents are written. It is compiled here, where the compiler's check
-  # of the whole project never sees it, and loaded as an OTP application so that the engine's
-  # scan finds it as it finds a host's.
+  # if any: the assistant step asks it after the graph documents are written. It is compiled
+  # here, where the compiler's check of the whole project never sees it, and loaded as an OTP
+  # application so that the engine's scan finds it as it finds a host's.
   defp clinic(app, domain, exposure) do
     source = """
     defmodule #{domain} do

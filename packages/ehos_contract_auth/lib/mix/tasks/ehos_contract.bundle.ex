@@ -190,9 +190,10 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     case File.open(Path.join(dir, name), [:write, :exclusive, :binary]) do
       {:ok, file} ->
         made({:file, name})
-        written = IO.binwrite(file, data)
-        File.close(file)
-        written!(written, dir, name)
+        # A file system may report a failed write only when the file is closed.
+        written = :file.write(file, data)
+        closed = File.close(file)
+        written!(if(written == :ok, do: closed, else: written), dir, name)
 
       {:error, :eexist} ->
         Mix.raise(
@@ -234,9 +235,10 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   # only when it is empty, so what another process put into one stays. A path another process
   # wrote first is refused and never recorded, so it stays too, except the manifest, whose task
   # writes over a file that is there. A recorded path goes even if another process wrote over it.
-  # A path is removed only while each directory between it and the output directory is still one:
-  # a remove follows a link that another process put in place of `graph/` during the run. The
-  # output directory itself may be a link, as the person named it.
+  # A remove follows a link in the path, so a path is removed only while each directory between
+  # it and the output directory is still one, not a link another process put in place of `graph/`
+  # during the run. Erlang has no unlinkat, so a link put there between the check and the remove
+  # is still followed. The output directory itself may be a link, as the person named it.
   defp clear(dir, created?) do
     for {kind, name} <- Process.get(@created), folders?(dir, name), do: remove(kind, dir, name)
     if created?, do: File.rmdir(dir)
