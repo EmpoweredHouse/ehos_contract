@@ -11,13 +11,17 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   - `ehos.manifest.json`, the manifest, as `mix ehos_contract.manifest` writes it from
     `ehos.yaml`, which `--ehos-yaml` names as it does there;
-  - `graph/`, every graph document of the application, as
-    `mix ehos_contract.graph --output-dir` writes them; empty for one with no contracts;
-  - `ehos.assistant.json`, what the application opens to an AI assistant, as
-    `mix ehos_contract.assistant --output` writes it; it lists no capabilities when the
-    application opens none;
+  - `graph/`, the graph documents of the manifest's domain: its own, its contracts' and its
+    process modules', each as `mix ehos_contract.graph --output-dir` writes it;
+  - `ehos.assistant.json`, what the manifest's domain opens to an AI assistant: the document
+    `mix ehos_contract.assistant` would write if the project held that domain alone; it lists no
+    capabilities when the domain opens none;
   - `bundle.json`, the index: the bundle's version, `ehos.bundle/v3`, and each file by its path,
     its size and its SHA-256 (`EhosContract.Auth.Bundle`).
+
+  The manifest names one application, which is one domain. A project whose
+  `config :ehos_contract, applications:` holds other domains too sends nothing of theirs: a
+  capability another domain opens to an assistant is not offered under this application.
 
   EHOS takes a bundle of `ehos.bundle/v3` only once it reads that version.
 
@@ -26,13 +30,16 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   keeps beside it before it is written; a bundle EHOS would refuse is refused here, with every
   reason, and the files written for it are removed.
 
-  The three commands it runs stay, each writing one part of a bundle.
+  `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
+  each writing one part of a bundle; the last two write every domain of the project.
   """
 
   use Boundary, classify_to: EhosContract.Auth
   use Mix.Task
 
+  alias EhosContract.Assistant
   alias EhosContract.Auth.Bundle
+  alias EhosContract.{Graph, Model, Registry}
 
   @manifest "ehos.manifest.json"
   @graph "graph"
@@ -81,22 +88,10 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     ehos_yaml = if opts[:ehos_yaml], do: ["--ehos-yaml", opts[:ehos_yaml]], else: []
 
     Mix.Task.rerun("ehos_contract.manifest", ["--output", Path.join(dir, @manifest) | ehos_yaml])
-    Mix.Task.rerun("ehos_contract.graph", ["--output-dir", Path.join(dir, @graph)])
-    Mix.Task.rerun("ehos_contract.assistant", ["--output", Path.join(dir, @assistant)])
 
-    graph =
-      Path.join(dir, @graph)
-      |> File.ls!()
-      |> Enum.map(&"#{@graph}/#{&1}")
-
-    # Where case is ignored, two documents whose names differ only in it are one file.
-    if length(graph) != documents(),
-      do:
-        Mix.raise(
-          "#{documents()} graph documents were written, and #{dir}/#{@graph} holds " <>
-            "#{length(graph)} files: two names may differ only in case on a file system that " <>
-            "ignores it, or something else wrote there during the run"
-        )
+    {domain, contracts, processes} = scope(dir)
+    graph = write_graph(dir, domain, contracts, processes)
+    write_assistant(dir, contracts, processes)
 
     case Bundle.index(dir, @manifest, graph, @assistant) do
       {:ok, index} ->
@@ -115,12 +110,89 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     end
   end
 
-  # As `ehos_contract.graph --output-dir` writes them: each domain's, contract's and process
-  # module's, from the registry it loaded.
-  defp documents,
-    do:
-      length(EhosContract.Registry.domains()) + length(EhosContract.Registry.contracts()) +
-        length(EhosContract.Registry.processes())
+  # The domain the manifest was written for, by the application it names, which is that
+  # domain's `name:`, and the contracts and process modules that name it. The manifest task, run
+  # just before, loaded the registry.
+  defp scope(dir) do
+    application =
+      Path.join(dir, @manifest) |> File.read!() |> Jason.decode!() |> Map.fetch!("application")
+
+    # The manifest's domain has contracts, and no other domain with contracts has its name: a
+    # domain of that name without contracts is not the one it was written for.
+    contracted = MapSet.new(Registry.contracts(), &Model.fetch(&1).domain)
+
+    domain =
+      case Enum.filter(
+             Registry.domains(),
+             &(&1 in contracted and to_string(Model.fetch(&1).name) == application)
+           ) do
+        [domain] ->
+          domain
+
+        _none_or_many ->
+          Mix.raise(
+            "the manifest names the application #{application}, and not exactly one domain " <>
+              "with contracts has that name"
+          )
+      end
+
+    of_domain = &(Model.fetch(&1).domain == domain)
+
+    {domain, Enum.filter(Registry.contracts(), of_domain),
+     Enum.filter(Registry.processes(), of_domain)}
+  end
+
+  # Each document named as `ehos_contract.graph --output-dir` names it.
+  defp write_graph(dir, domain, contracts, processes) do
+    documents =
+      [Graph.Document.domain(domain, contracts ++ processes)] ++
+        Enum.map(contracts, &Graph.Document.contract/1) ++
+        Enum.map(processes, &Graph.Document.process/1)
+
+    case File.mkdir(Path.join(dir, @graph)) do
+      :ok -> :ok
+      {:error, reason} -> Mix.raise("cannot make #{dir}/#{@graph}: #{:file.format_error(reason)}")
+    end
+
+    names =
+      for document <- documents do
+        name = "#{@graph}/#{document["kind"]}.#{document[document["kind"]]}.json"
+        create!(dir, name, [Graph.Document.encode(document, pretty: true), "\n"])
+        name
+      end
+
+    Enum.sort(names)
+  end
+
+  defp write_assistant(dir, contracts, processes) do
+    document =
+      try do
+        Assistant.Document.build(contracts, processes)
+      rescue
+        error in ArgumentError -> Mix.raise(Exception.message(error))
+      end
+
+    create!(dir, @assistant, [Assistant.Document.encode(document, pretty: true), "\n"])
+  end
+
+  # A new file, never one already there or a link put in its place during the run. Where case
+  # is ignored, two graph documents whose names differ only in it are one file, and the second
+  # is refused here.
+  defp create!(dir, name, data) do
+    case File.write(Path.join(dir, name), data, [:exclusive]) do
+      :ok ->
+        :ok
+
+      {:error, :eexist} ->
+        Mix.raise(
+          "#{dir}/#{name} is there already: two names may differ only in case on a file " <>
+            "system that ignores it, or something else wrote there during the run"
+        )
+
+      {:error, reason} ->
+        Mix.raise("cannot write #{dir}/#{name}: #{:file.format_error(reason)}")
+    end
+  end
 
   # Whether it is made here: an empty directory that was there is left, emptied, on a refusal.
   defp empty!(dir) do

@@ -3,14 +3,16 @@ defmodule EhosContract.Auth.BundleTaskTest do
   #456, #733: `mix ehos_contract.bundle` writes the manifest, the graph documents, the assistant
   document and `bundle.json`, which names each with its size and SHA-256, and writes nothing EHOS
   would refuse.
-  This package's own application holds no contracts, so here a bundle is refused as its manifest
-  is; the sandbox's test writes one. Not async: it runs Mix tasks.
+  This package's own application holds no contracts, so a bundle of it is refused as its manifest
+  is; two invented domains loaded here, and the sandbox's test, write one (#734, #735).
+  Not async: it runs Mix tasks.
   """
 
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
 
+  alias EhosContract.{Assistant, Graph}
   alias EhosContract.Auth.Bundle
   alias Mix.Tasks.EhosContract.Bundle, as: Task
 
@@ -198,6 +200,176 @@ defmodule EhosContract.Auth.BundleTaskTest do
     assert refused(["--output-dir"]) == "--output-dir needs a value"
     assert refused(["--output-dir", dir, "--output", "x"]) == "unknown options: --output"
     assert refused(["--output-dir", dir, "extra"]) == "unexpected arguments: extra"
+  end
+
+  # Two invented domains in one OTP application, loaded here so that the engine's scan finds
+  # them as it finds a host's: a shop that lists a command to an assistant, and a clinic whose
+  # domain features a command, which a domain may never do (E1). Compiled in a test, they skip
+  # the `:ehos_contract` compiler that would refuse the clinic.
+  defmodule ShopDomain do
+    @moduledoc false
+    use EhosContract.Domain, name: :shop, language: :en
+
+    subdomain(:core, "Core", type: :core)
+    context(:orders, "Orders", subdomain: :core)
+    actor(:clerk, :human, "Clerk")
+  end
+
+  defmodule ShopOrders do
+    @moduledoc false
+    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.orders"
+
+    @behaviour EhosContract.Assistant
+
+    aggregate :order, "Order" do
+      identity(:order_id)
+      command(:place_order, "Place an order", by: :clerk, emits: :order_placed)
+      event(:order_placed, "Order placed")
+    end
+
+    @impl EhosContract.Assistant
+    def exposure(%EhosContract.Assistant.Capability{name: :place_order}), do: :listed
+    def exposure(_capability), do: :hidden
+
+    @impl EhosContract.Assistant
+    def guidance(_capability), do: nil
+
+    @impl EhosContract.Assistant
+    def confirm?(_capability), do: true
+  end
+
+  # Another domain of the shop's name, with no contracts: never the one a manifest is written for.
+  defmodule ShopDraftDomain do
+    @moduledoc false
+    use EhosContract.Domain, name: :shop, language: :en
+
+    subdomain(:core, "Core", type: :core)
+    context(:orders, "Orders", subdomain: :core)
+    actor(:clerk, :human, "Clerk")
+  end
+
+  defmodule ClinicDomain do
+    @moduledoc false
+    use EhosContract.Domain, name: :clinic, language: :en
+
+    @behaviour EhosContract.Assistant
+
+    subdomain(:core, "Core", type: :core)
+    context(:visits, "Visits", subdomain: :core)
+    actor(:nurse, :human, "Nurse")
+
+    @impl EhosContract.Assistant
+    def exposure(_capability), do: :featured
+
+    @impl EhosContract.Assistant
+    def guidance(_capability), do: nil
+
+    @impl EhosContract.Assistant
+    def confirm?(_capability), do: true
+  end
+
+  defmodule ClinicVisits do
+    @moduledoc false
+    use EhosContract.Contract, domain: ClinicDomain, context: :visits, id: "clinic.visits"
+
+    aggregate :visit, "Visit" do
+      identity(:visit_id)
+      command(:close_visit, "Close a visit", by: :nurse, emits: :visit_closed)
+      event(:visit_closed, "Visit closed")
+    end
+  end
+
+  describe "a project of two domains" do
+    setup do
+      engine = Application.get_env(:ehos_contract, :applications)
+      rig([ShopDomain, ShopOrders, ClinicDomain, ClinicVisits])
+
+      on_exit(fn ->
+        Application.put_env(:ehos_contract, :applications, engine)
+        :application.unload(:bundle_rig)
+        EhosContract.Registry.load!()
+      end)
+    end
+
+    # #734: the clinic's contracts, and what its domain would open, stay out of the shop's bundle.
+    test "sends only the documents of the domain its manifest names", %{tmp_dir: dir} do
+      out = Path.join(dir, "bundle")
+
+      capture_io(fn ->
+        Task.run(["--output-dir", out, "--ehos-yaml", application(dir, "shop")])
+      end)
+
+      assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
+               ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
+
+      assert File.read!(Path.join(out, "graph/contract.shop.orders.json")) ==
+               Graph.Document.encode(Graph.Document.contract(ShopOrders), pretty: true) <> "\n"
+
+      assert File.read!(Path.join(out, @assistant)) ==
+               Assistant.Document.encode(Assistant.Document.build([ShopOrders], []), pretty: true) <>
+                 "\n"
+    end
+
+    # ehos.yaml names no application, so the manifest takes the one domain with contracts; the
+    # contractless domain of the same name stays out, whichever the registry lists first.
+    test "takes the domain the manifest was written for, not another of its name", %{
+      tmp_dir: dir
+    } do
+      for modules <- [
+            [ShopDraftDomain, ShopDomain, ShopOrders],
+            [ShopDomain, ShopDraftDomain, ShopOrders]
+          ] do
+        rig(modules)
+        out = Path.join(dir, "bundle-#{System.unique_integer([:positive])}")
+        capture_io(fn -> Task.run(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]) end)
+
+        assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
+                 ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
+      end
+    end
+
+    # #735: the assistant step runs after the manifest and graph/ are written, and a refusal there
+    # removes them.
+    test "a document the assistant step refuses leaves no half-written bundle", %{tmp_dir: dir} do
+      out = Path.join(dir, "bundle")
+
+      assert refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")]) =~
+               "#{inspect(ClinicVisits)} cannot be opened to an assistant:\n  E1: the domain " <>
+                 "#{inspect(ClinicDomain)} answers :featured"
+
+      refute File.exists?(out)
+
+      File.mkdir_p!(out)
+      refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")])
+      assert File.ls!(out) == []
+    end
+  end
+
+  defp rig(modules) do
+    :application.unload(:bundle_rig)
+
+    :ok =
+      :application.load(
+        {:application, :bundle_rig,
+         [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
+      )
+
+    Application.put_env(:ehos_contract, :applications, [:bundle_rig])
+  end
+
+  defp application(dir, name) do
+    path = Path.join(dir, "#{name}.ehos.yaml")
+
+    File.write!(
+      path,
+      String.replace(
+        @ehos_yaml,
+        "schema: ehos.yaml/v1\n",
+        "schema: ehos.yaml/v1\napplication: #{name}\n"
+      )
+    )
+
+    path
   end
 
   describe "the index" do
