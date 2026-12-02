@@ -564,16 +564,19 @@ defmodule EhosContract.ContractFieldsTest do
     defp fields(count), do: Enum.map_join(1..count//1, "\n", &"field :f#{&1}, :string")
     defp members(count), do: Enum.map_join(1..count, ", ", &":m#{&1}")
 
-    test "1025 fields, the identity counted, and an enum of 1025 members are refused" do
+    test "1026 fields, the identity counted, and an enum of 1025 members are refused" do
       message =
         refuse_contract(
           "TooMany",
-          unit(fields(1023) <> "\nfield :f1024, {:enum, [#{members(1025)}]}")
+          unit(
+            fields(1023) <> "\nfield :f1024, {:enum, [#{members(1025)}]}\nfield :f1025, :string"
+          )
         )
 
-      # The refusal points at :f1024, the first field past the bound: :f1 is on line 8.
+      # The refusal points at :f1024, the first field past the bound and not the last one:
+      # :f1 is on line 8.
       assert message =~
-               "F1: command :close_visit has 1025 fields, and a struct has at most 1024 " <>
+               "F1: command :close_visit has 1026 fields, and a struct has at most 1024 " <>
                  "(too_many.ex:1031)"
 
       assert message =~
