@@ -1,0 +1,5 @@
+Two reviews, two rounds (ehos-dev:elixir, ehos-dev:elixir-anti-patterns-review invoked by each).
+Round 1 correctness: v1.json still shipped -> no change (kept on purpose, task brief); docs counted the schema's 1 MiB among rules beside it -> fixed 1c0088a6; refusal at the assistant step untested -> skipped #735; partial comparison in a test -> fixed 1c0088a6; no-op reenable -> fixed 1c0088a6.
+Round 1 security: assistant document covers every application of applications: -> skipped #734 (host-visible shape, maintainers); temp file left on a killed BEAM -> no change (next run refuses the non-empty directory).
+Round 2 security: none. Round 2 correctness: Map.take still partial -> fixed ec393f44; remaining pre-existing manifest reenable no-op -> skipped (pre-existing, outside the change).
+Gate: mix check in sandbox EXIT=0 (local formatter drift on untouched files neutralised for the run); bundle tests re-run after fixes. Real run: MIX_ENV=dev mix ehos_contract.bundle in sandbox wrote ehos.bundle/v3 with assistant 4196 bytes, digest matching the file.
