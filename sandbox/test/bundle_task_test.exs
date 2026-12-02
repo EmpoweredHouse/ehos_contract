@@ -6,7 +6,7 @@ defmodule EhosContractHost.BundleTaskTest do
 
   import ExUnit.CaptureIO
 
-  alias EhosContract.{Assistant, Graph, Model, Registry}
+  alias EhosContract.{Assistant, Model, Registry}
 
   @moduletag :tmp_dir
 
@@ -48,32 +48,35 @@ defmodule EhosContractHost.BundleTaskTest do
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 
-    # The graph documents and the assistant document are billing's alone, as the engine
-    # writes them for its contracts and process modules.
-    billing =
-      Enum.filter(
-        Registry.contracts() ++ Registry.processes(),
-        &(Model.fetch(&1).domain == Billing.Domain)
-      )
+    # The graph documents are those the graph task writes for billing, byte for byte, and none
+    # of the sandbox's other domains.
+    every = Path.join(dir, "every")
+    capture_io(fn -> Mix.Tasks.EhosContract.Graph.run(["--output-dir", every]) end)
 
-    {processes, contracts} = Enum.split_with(billing, &(Model.fetch(&1).kind == :process))
-
-    documents =
-      [Graph.Document.domain(Billing.Domain, billing)] ++
-        Enum.map(contracts, &Graph.Document.contract/1) ++
-        Enum.map(processes, &Graph.Document.process/1)
-
-    assert graph == Enum.sort(for d <- documents, do: "#{d["kind"]}.#{d[d["kind"]]}.json")
-
-    for d <- documents,
+    for name <- graph,
         do:
           assert(
-            File.read!(Path.join(out, "graph/#{d["kind"]}.#{d[d["kind"]]}.json")) ==
-              Graph.Document.encode(d, pretty: true) <> "\n"
+            File.read!(Path.join([out, "graph", name])) == File.read!(Path.join(every, name))
           )
 
+    assert graph ==
+             every
+             |> File.ls!()
+             |> Enum.filter(&String.contains?(&1, ["Billing.Domain", ".billing."]))
+             |> Enum.sort()
+
+    refute "domain.Lending.Domain.json" in graph
+
+    # The assistant document is billing's alone, as the engine writes it for its contracts and
+    # process modules.
+    billing? = &(Model.fetch(&1).domain == Billing.Domain)
+
     assert File.read!(Path.join(out, "ehos.assistant.json")) ==
-             Assistant.Document.encode(Assistant.Document.build(contracts, processes),
+             Assistant.Document.encode(
+               Assistant.Document.build(
+                 Enum.filter(Registry.contracts(), billing?),
+                 Enum.filter(Registry.processes(), billing?)
+               ),
                pretty: true
              ) <> "\n"
 

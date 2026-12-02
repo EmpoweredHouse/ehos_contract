@@ -13,13 +13,13 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     `ehos.yaml`, which `--ehos-yaml` names as it does there;
   - `graph/`, the graph documents of the manifest's domain: its own, its contracts' and its
     process modules', each as `mix ehos_contract.graph --output-dir` writes it;
-  - `ehos.assistant.json`, what the manifest's domain opens to an AI assistant, as
-    `mix ehos_contract.assistant` writes it for the contracts and process modules of that
-    domain alone; it lists no capabilities when the domain opens none;
+  - `ehos.assistant.json`, what the manifest's domain opens to an AI assistant: the document
+    `mix ehos_contract.assistant` would write if the project held that domain alone; it lists no
+    capabilities when the domain opens none;
   - `bundle.json`, the index: the bundle's version, `ehos.bundle/v3`, and each file by its path,
     its size and its SHA-256 (`EhosContract.Auth.Bundle`).
 
-  The manifest names one application, the domain `ehos.yaml` selects. A project whose
+  The manifest names one application, which is one domain. A project whose
   `config :ehos_contract, applications:` holds other domains too sends nothing of theirs: a
   capability another domain opens to an assistant is not offered under this application.
 
@@ -89,9 +89,9 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
     Mix.Task.rerun("ehos_contract.manifest", ["--output", Path.join(dir, @manifest) | ehos_yaml])
 
-    {domain, modules} = scope(dir)
-    graph = write_graph(dir, domain, modules)
-    write_assistant(dir, modules)
+    {domain, contracts, processes} = scope(dir)
+    graph = write_graph(dir, domain, contracts, processes)
+    write_assistant(dir, contracts, processes)
 
     case Bundle.index(dir, @manifest, graph, @assistant) do
       {:ok, index} ->
@@ -111,28 +111,28 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   end
 
   # The domain the manifest was written for, by the application it names, which is that
-  # domain's `name:`, and the contracts and process modules that name it.
+  # domain's `name:`, and the contracts and process modules that name it. The manifest task, run
+  # just before, loaded the registry.
   defp scope(dir) do
     application =
       Path.join(dir, @manifest) |> File.read!() |> Jason.decode!() |> Map.fetch!("application")
 
-    domain = Enum.find(Registry.domains(), &(to_string(Model.fetch(&1).name) == application))
+    domain =
+      Enum.find(Registry.domains(), &(to_string(Model.fetch(&1).name) == application)) ||
+        Mix.raise(
+          "the manifest names the application #{application}, and no domain has that name"
+        )
 
-    modules =
-      Enum.filter(
-        Registry.contracts() ++ Registry.processes(),
-        &(Model.fetch(&1).domain == domain)
-      )
+    of_domain = &(Model.fetch(&1).domain == domain)
 
-    {domain, modules}
+    {domain, Enum.filter(Registry.contracts(), of_domain),
+     Enum.filter(Registry.processes(), of_domain)}
   end
 
   # Each document named as `ehos_contract.graph --output-dir` names it.
-  defp write_graph(dir, domain, modules) do
-    {processes, contracts} = Enum.split_with(modules, &(Model.fetch(&1).kind == :process))
-
+  defp write_graph(dir, domain, contracts, processes) do
     documents =
-      [Graph.Document.domain(domain, modules)] ++
+      [Graph.Document.domain(domain, contracts ++ processes)] ++
         Enum.map(contracts, &Graph.Document.contract/1) ++
         Enum.map(processes, &Graph.Document.process/1)
 
@@ -159,9 +159,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     Enum.sort(names)
   end
 
-  defp write_assistant(dir, modules) do
-    {processes, contracts} = Enum.split_with(modules, &(Model.fetch(&1).kind == :process))
-
+  defp write_assistant(dir, contracts, processes) do
     document =
       try do
         Assistant.Document.build(contracts, processes)

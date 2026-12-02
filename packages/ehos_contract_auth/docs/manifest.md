@@ -40,8 +40,8 @@ The bundle has four parts:
 - `graph/`, the graph documents of the application's domain: the domain, its contracts and its
   process modules. Each document is as `mix ehos_contract.graph --output-dir` writes it;
 - `ehos.assistant.json`, what the application's domain opens to an AI assistant. It is the
-  document that `mix ehos_contract.assistant` writes, for the contracts and process modules of
-  that domain. Each bundle has this document. If the domain opens nothing, the document lists no
+  document that `mix ehos_contract.assistant` writes for a project that has only that domain.
+  Each bundle has this document. If the domain opens nothing, the document lists no
   capabilities;
 - `bundle.json`, the index, which names each file with its size and its SHA-256.
 

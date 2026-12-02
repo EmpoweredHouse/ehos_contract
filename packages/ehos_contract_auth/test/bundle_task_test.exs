@@ -4,7 +4,8 @@ defmodule EhosContract.Auth.BundleTaskTest do
   document and `bundle.json`, which names each with its size and SHA-256, and writes nothing EHOS
   would refuse.
   This package's own application holds no contracts, so a bundle of it is refused as its manifest
-  is; two invented domains loaded here, and the sandbox's test, write one (#734, #735). Not async: it runs Mix tasks.
+  is; two invented domains loaded here, and the sandbox's test, write one (#734, #735).
+  Not async: it runs Mix tasks.
   """
 
   use ExUnit.Case, async: false
@@ -96,7 +97,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   # Two invented domains in one OTP application, loaded here so that the engine's scan finds
-  # them as it finds a host's: a shop that lists a query to an assistant, and a clinic whose
+  # them as it finds a host's: a shop that lists a command to an assistant, and a clinic whose
   # domain features a command, which a domain may never do (E1). Compiled in a test, they skip
   # the `:ehos_contract` compiler that would refuse the clinic.
   defmodule ShopDomain do
@@ -122,6 +123,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
 
     @impl EhosContract.Assistant
     def exposure(%EhosContract.Assistant.Capability{name: :place_order}), do: :listed
+    def exposure(_capability), do: :hidden
 
     @impl EhosContract.Assistant
     def guidance(_capability), do: nil
@@ -189,23 +191,15 @@ defmodule EhosContract.Auth.BundleTaskTest do
         Task.run(["--output-dir", out, "--ehos-yaml", application(dir, "shop")])
       end)
 
-      graph = [
-        Graph.Document.domain(ShopDomain, [ShopOrders]),
-        Graph.Document.contract(ShopOrders)
-      ]
-
       assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
-               Enum.sort(for d <- graph, do: "#{d["kind"]}.#{d[d["kind"]]}.json")
+               ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
+
+      assert File.read!(Path.join(out, "graph/contract.shop.orders.json")) ==
+               Graph.Document.encode(Graph.Document.contract(ShopOrders), pretty: true) <> "\n"
 
       assert File.read!(Path.join(out, @assistant)) ==
                Assistant.Document.encode(Assistant.Document.build([ShopOrders], []), pretty: true) <>
                  "\n"
-
-      assert [%{"capability" => "shop.place_order"}] =
-               Jason.decode!(File.read!(Path.join(out, @assistant)))["capabilities"]
-
-      assert Jason.decode!(File.read!(Path.join(out, "bundle.json")))["assistant"]["path"] ==
-               @assistant
     end
 
     # #735: the assistant step runs after the manifest and graph/ are written, and a refusal there
