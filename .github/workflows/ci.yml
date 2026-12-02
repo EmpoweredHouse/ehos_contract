@@ -304,8 +304,8 @@ jobs:
   # The diagrams of the engine, the credential verifier and the graph renderer in `docs/img/` against their sources in
   # `docs/diagrams/`, by `mix ehos_diagrams.gen --check` in `:dev`. The generator and the design system it reads
   # live in ehos-tools, which is public, so the job fetches them without a token and runs for a pull request
-  # from a fork or from Dependabot too (#527). No workflow here holds a GitHub App's key: one in a repository
-  # secret could be printed by any branch that edits a workflow (#688).
+  # from a fork or from Dependabot too (#527). No GitHub App's key is a repository secret, which any branch
+  # that edits a workflow could print: the App keys live in environments that admit `main` alone (#688).
   diagrams:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest

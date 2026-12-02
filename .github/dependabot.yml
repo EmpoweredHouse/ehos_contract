@@ -1,4 +1,4 @@
-# Dependency updates, once a week, one pull request per ecosystem.
+# Updates of the Hex packages, once a week, in one pull request.
 #
 # Mix: each package and the sandbox are their own Mix project, with their own mix.lock.
 # A bump inside a package's requirement changes only its mix.lock, which ships to no host,
@@ -6,8 +6,10 @@
 # by commit on purpose (CONTRIBUTING.md) and are moved by hand, with
 # .github/private-references.allow in the same pull request.
 #
-# GitHub Actions: the workflows' actions. Once the publication pins them by commit (PB7),
-# Dependabot moves a pinned commit and its version comment together.
+# Renovate moves the workflows' actions, the Postgres image, CI's newest Erlang and Elixir and
+# its own image (.github/renovate.json5, which says what stays by hand). Its Mix manager stays
+# off, because it would run `mix`, and so a new release's code, in the job that holds its GitHub
+# App's token.
 version: 2
 updates:
   - package-ecosystem: mix
@@ -26,11 +28,3 @@ updates:
       mix:
         patterns: ["*"]
     open-pull-requests-limit: 5
-
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    groups:
-      actions:
-        patterns: ["*"]
