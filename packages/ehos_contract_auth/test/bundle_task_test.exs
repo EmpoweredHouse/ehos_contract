@@ -153,7 +153,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
     output
   end
 
-  test "an assistant document refused after the manifest and graph/ leaves neither", %{
+  test "an assistant document refused after the manifest leaves nothing", %{
     tmp_dir: dir
   } do
     clinic(:bundle_featured, "#{inspect(__MODULE__)}.FeaturedDomain", :featured)
