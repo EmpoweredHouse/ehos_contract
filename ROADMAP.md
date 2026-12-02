@@ -6,21 +6,18 @@ with the options they beat, its review and its pull requests; this file holds on
 
 ☐ not started · ◐ in progress · ☑ in `main` · ✕ dropped
 
-## Where things stand (28 November 2026)
+## Where things stand (2 December 2026)
 
-- **Released:** v0.19.0, the name of a published event built by the library from the domain, the
-  publication and its version, with each publication's fields kept in `ehos_contract.lock` (#697),
-  and the manifest that names the events an application publishes and subscribes to, in
-  `ehos.manifest/v10` (#702): the engine 0.19.0 and `ehos_contract_auth` 0.20.0;
-  `ehos_contract_web` 0.15.0 only requires the engine, so a host moves the three packages together.
-  A host that publishes or subscribes acts, as the engine's 0.19.0 section says: it removes `as:`
-  from each `publish`, writes each `subscribe` as `{namespace, publication, version}`, runs
-  `mix ehos_contract.schema` and commits `ehos_contract.lock`, and deploys to an EHOS that reads
-  `ehos.manifest/v10`, which no EHOS release does yet. A name of more than three segments changes:
-  the publisher and its subscribers move together, and the old relay publishes what it holds
-  before the rename is deployed. `mix ehos_contract.manifest` refuses a project whose contracts of
-  a second domain publish or take in an event: they move to their own application's image. The graph renderer stays at 0.12.0. The plugin
-  `ehos-contract` is at 0.17.0. Applications install them from git, at
+- **Released:** v0.20.0, what a contract opens to an AI assistant (#713): a contract and its domain
+  say which commands, queries and recorded events an assistant sees, with guidance and
+  confirmation, and `mix ehos_contract.assistant` writes the `ehos.assistant/v1` document; a
+  declaration's `description:`, which the pages and `graph.v1` show (#714, #724); and a notice of
+  the check when nothing is open (#718). The engine 0.20.0, `ehos_contract_web` 0.16.0 and the
+  graph renderer 0.13.0 move together. `ehos_contract_auth` stays at 0.20.0, which at the tag
+  `v0.20.0` requires the engine `~> 0.20.0`: install the packages from git at the tag, which gives
+  the right pair. A host acts on nothing:
+  every capability stays hidden until a contract or its domain opens it. The plugin
+  `ehos-contract` is at 0.18.1. Applications install them from git, at
   `EmpoweredHouse/ehos_contract`.
 - **Public since 26 November 2026.** Its GitHub settings are made: private vulnerability reporting, secret
   scanning with push protection, Dependabot, Discussions, and a protected `main` (#678).
@@ -65,7 +62,7 @@ applications moved to them.
 | Stage | What | Issue | Status |
 | --- | --- | --- | --- |
 | Docs by the writing rules | Each hand-written page rewritten by `ehos-dev:voice` and `ehos-dev:diagrams`, `contract.md` first | #517 | ☑ #523, #532, #535, #538, #540, #545, #546, #554, #556, #564, #574, #577, #585, #588, #590 |
-| What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ◐ #716 |
+| What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ☑ #716, #720, #721, #722, #723, #725; released in v0.20.0 |
 
 ## Earlier programmes
 
