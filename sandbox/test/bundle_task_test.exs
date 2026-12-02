@@ -1,10 +1,12 @@
 defmodule EhosContractHost.BundleTaskTest do
-  # #456, #733: a project with contracts gets the bundle
-  # EHOS takes, its manifest, every graph document and its assistant document named in
-  # bundle.json with their size and SHA-256, each the bytes the commands it runs write alone.
+  # #456, #733, #734: a project with contracts gets the bundle EHOS takes, its manifest, the
+  # graph documents and the assistant document of the domain the manifest names, in bundle.json
+  # with their size and SHA-256. The sandbox holds three domains, and ehos.yaml names billing.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
+
+  alias EhosContract.{Assistant, Model, Registry}
 
   @moduletag :tmp_dir
 
@@ -46,8 +48,37 @@ defmodule EhosContractHost.BundleTaskTest do
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 
-    capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", alone]) end)
-    assert File.read!(alone) == File.read!(Path.join(out, "ehos.assistant.json"))
+    # The graph documents are those the graph task writes for billing, byte for byte, and none
+    # of the sandbox's other domains.
+    every = Path.join(dir, "every")
+    capture_io(fn -> Mix.Tasks.EhosContract.Graph.run(["--output-dir", every]) end)
+
+    for name <- graph,
+        do:
+          assert(
+            File.read!(Path.join([out, "graph", name])) == File.read!(Path.join(every, name))
+          )
+
+    assert graph ==
+             every
+             |> File.ls!()
+             |> Enum.filter(&String.contains?(&1, ["Billing.Domain", ".billing."]))
+             |> Enum.sort()
+
+    refute "domain.Lending.Domain.json" in graph
+
+    # The assistant document is billing's alone, as the engine writes it for its contracts and
+    # process modules.
+    billing? = &(Model.fetch(&1).domain == Billing.Domain)
+
+    assert File.read!(Path.join(out, "ehos.assistant.json")) ==
+             Assistant.Document.encode(
+               Assistant.Document.build(
+                 Enum.filter(Registry.contracts(), billing?),
+                 Enum.filter(Registry.processes(), billing?)
+               ),
+               pretty: true
+             ) <> "\n"
 
     # The index's keys are in the order docs/bundle.md gives them.
     assert File.read!(Path.join(out, "bundle.json")) =~
