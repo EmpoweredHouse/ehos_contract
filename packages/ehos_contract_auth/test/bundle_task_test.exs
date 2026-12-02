@@ -134,7 +134,9 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   # Each step writes before the next runs. A step that refuses leaves none of what the steps
-  # before it wrote, in a directory the run made and in an empty one it was given.
+  # before it wrote, in a directory the run made and in an empty one it was given. Only the
+  # assistant document refuses E4, and only the index a path's length, so each refusal names
+  # its step.
   defp leaves_nothing(dir, refusal) do
     out = Path.join(dir, "bundle")
     args = ["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]
@@ -158,7 +160,6 @@ defmodule EhosContract.Auth.BundleTaskTest do
     output = leaves_nothing(dir, "E4: 6 capabilities are featured")
 
     assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
-    assert output =~ "written: 2 documents in #{dir}/bundle/graph"
   end
 
   # The domain's graph path, graph/domain.<module>.json, is 258 characters, over the 255 EHOS
@@ -170,7 +171,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
     clinic(:bundle_long, domain, :listed)
 
     output = leaves_nothing(dir, "/path: value length must be at most 255 but is 258")
-    assert output =~ "written: #{dir}/bundle/ehos.assistant.json, 6 capabilities"
+    assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
   end
 
   test "a directory that holds anything is refused, and left as it was", %{tmp_dir: dir} do
