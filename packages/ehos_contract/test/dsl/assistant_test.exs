@@ -213,7 +213,41 @@ defmodule EhosContract.AssistantTest do
         |> String.replace("  @behaviour EhosContract.Assistant\n", "")
         |> String.replace("\nend\n", "\n  def exposure(_capability), do: :featured\nend\n")
 
+      # The rewrite took: a function of the callback's name, and no declaration.
+      assert source =~ "def exposure"
+      refute source =~ "@behaviour"
+
       assert open([contract("AssistNeitherAgain", "neither_again", ""), {file, source}]) == %{}
+    end
+  end
+
+  describe "who is asked" do
+    # One test, which the document, the compiler and the check's notice share (#719).
+    test "a module is asked only if it declares the behaviour and is compiled" do
+      alias EhosContract.Assistant.Decision
+
+      {file, source} = contract("AssistDeclares", "declares", "")
+      compile(source, file)
+
+      undeclared =
+        source
+        |> String.replace("AssistDeclares", "AssistUndeclaredToo")
+        |> String.replace("declares", "undeclared_too")
+        |> String.replace("  @behaviour EhosContract.Assistant\n", "")
+        |> String.replace("\nend\n", "\n  def exposure(_capability), do: :listed\nend\n")
+
+      # The rewrite took: a function of the callback's name, and no declaration.
+      assert undeclared =~ "def exposure"
+      refute undeclared =~ "@behaviour"
+
+      compile(undeclared, "assist_undeclared_too.ex")
+
+      assert Decision.declares?(Module.concat(@fixtures, "AssistDeclares"))
+      assert Decision.declares?(@domain)
+      refute Decision.declares?(Module.concat(@fixtures, "AssistUndeclaredToo"))
+      refute Decision.declares?(@plain)
+      refute Decision.declares?(Module.concat(@fixtures, "AssistNeverCompiled"))
+      refute Decision.declares?("not a module")
     end
   end
 

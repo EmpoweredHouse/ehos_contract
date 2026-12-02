@@ -217,8 +217,8 @@ defmodule EhosContract.Check do
     pairs = for model <- models, %{} = domain <- [Links.domain(model.domain)], do: {model, domain}
 
     opened? =
-      Enum.any?(models, &assistant?(&1.module)) or
-        Enum.any?(pairs, fn {_model, domain} -> assistant?(domain.module) end)
+      Enum.any?(models, &Decision.declares?(&1.module)) or
+        Enum.any?(pairs, fn {_model, domain} -> Decision.declares?(domain.module) end)
 
     # With neither declaring the behaviour, `decide/2` asks no callback: every
     # capability it lists is hidden.
@@ -244,13 +244,6 @@ defmodule EhosContract.Check do
     else
       []
     end
-  end
-
-  # As `EhosContract.Assistant.Decision` reads it: a module implements the behaviour only
-  # when it declares it.
-  defp assistant?(module) do
-    behaviours = module.module_info(:attributes) |> Keyword.get_values(:behaviour)
-    EhosContract.Assistant in List.flatten(behaviours)
   end
 
   @doc """

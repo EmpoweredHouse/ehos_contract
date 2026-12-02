@@ -219,15 +219,22 @@ defmodule EhosContract.Assistant.Decision do
   defp describe(%Capability{kind: :record, name: name}), do: "recorded event #{inspect(name)}"
   defp describe(%Capability{kind: kind, name: name}), do: "#{kind} #{inspect(name)}"
 
-  # A module that declares the behaviour, or `nil`.
-  defp implementer(module) do
-    behaviours =
-      if is_atom(module) and Code.ensure_loaded?(module),
-        do: module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten(),
-        else: []
-
-    if Assistant in behaviours, do: module
+  @doc """
+  Whether `module` declares `@behaviour EhosContract.Assistant`: the one test of what is asked,
+  which the document, the compiler and `mix ehos_contract.check` share. A function of the same
+  name in a module that does not declare it does not count, and neither does a module that is not
+  compiled.
+  """
+  @spec declares?(term()) :: boolean()
+  def declares?(module) do
+    is_atom(module) and Code.ensure_loaded?(module) and
+      Assistant in (module.module_info(:attributes)
+                    |> Keyword.get_values(:behaviour)
+                    |> List.flatten())
   end
+
+  # A module that declares the behaviour, or `nil`.
+  defp implementer(module), do: if(declares?(module), do: module)
 
   defp implements?(nil, _callback), do: false
 
