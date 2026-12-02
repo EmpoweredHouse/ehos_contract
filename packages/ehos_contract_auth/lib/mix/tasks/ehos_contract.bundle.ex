@@ -149,25 +149,17 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         Enum.map(contracts, &Graph.Document.contract/1) ++
         Enum.map(processes, &Graph.Document.process/1)
 
-    File.mkdir_p!(Path.join(dir, @graph))
+    case File.mkdir(Path.join(dir, @graph)) do
+      :ok -> :ok
+      {:error, reason} -> Mix.raise("cannot make #{dir}/#{@graph}: #{:file.format_error(reason)}")
+    end
 
     names =
       for document <- documents do
         name = "#{@graph}/#{document["kind"]}.#{document[document["kind"]]}.json"
-        File.write!(Path.join(dir, name), [Graph.Document.encode(document, pretty: true), "\n"])
+        create!(dir, name, [Graph.Document.encode(document, pretty: true), "\n"])
         name
       end
-
-    # Where case is ignored, two documents whose names differ only in it are one file.
-    written = length(File.ls!(Path.join(dir, @graph)))
-
-    if written != length(names),
-      do:
-        Mix.raise(
-          "#{length(names)} graph documents were written, and #{dir}/#{@graph} holds " <>
-            "#{written} files: two names may differ only in case on a file system that " <>
-            "ignores it, or something else wrote there during the run"
-        )
 
     Enum.sort(names)
   end
@@ -180,10 +172,26 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         error in ArgumentError -> Mix.raise(Exception.message(error))
       end
 
-    File.write!(Path.join(dir, @assistant), [
-      Assistant.Document.encode(document, pretty: true),
-      "\n"
-    ])
+    create!(dir, @assistant, [Assistant.Document.encode(document, pretty: true), "\n"])
+  end
+
+  # A new file, never one already there or a link put in its place during the run. Where case
+  # is ignored, two graph documents whose names differ only in it are one file, and the second
+  # is refused here.
+  defp create!(dir, name, data) do
+    case File.write(Path.join(dir, name), data, [:exclusive]) do
+      :ok ->
+        :ok
+
+      {:error, :eexist} ->
+        Mix.raise(
+          "#{dir}/#{name} is there already: two names may differ only in case on a file " <>
+            "system that ignores it, or something else wrote there during the run"
+        )
+
+      {:error, reason} ->
+        Mix.raise("cannot write #{dir}/#{name}: #{:file.format_error(reason)}")
+    end
   end
 
   # Whether it is made here: an empty directory that was there is left, emptied, on a refusal.
