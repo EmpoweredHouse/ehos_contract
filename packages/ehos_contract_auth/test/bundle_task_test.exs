@@ -134,7 +134,9 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   # Each step writes before the next runs. A step that refuses leaves none of what the steps
-  # before it wrote, in a directory the run made and in an empty one it was given.
+  # before it wrote, in a directory the run made and in an empty one it was given. Only the
+  # assistant document refuses E4, and only the index a path's length, so each refusal names
+  # its step.
   defp leaves_nothing(dir, refusal) do
     out = Path.join(dir, "bundle")
     args = ["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]
@@ -151,14 +153,13 @@ defmodule EhosContract.Auth.BundleTaskTest do
     output
   end
 
-  test "an assistant document refused after the manifest and graph/ leaves neither", %{
+  test "an assistant document refused after the manifest leaves nothing", %{
     tmp_dir: dir
   } do
     clinic(:bundle_featured, "#{inspect(__MODULE__)}.FeaturedDomain", :featured)
     output = leaves_nothing(dir, "E4: 6 capabilities are featured")
 
     assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
-    assert output =~ "written: 2 documents in #{dir}/bundle/graph"
   end
 
   # The domain's graph path, graph/domain.<module>.json, is 258 characters, over the 255 EHOS
@@ -170,7 +171,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
     clinic(:bundle_long, domain, :listed)
 
     output = leaves_nothing(dir, "/path: value length must be at most 255 but is 258")
-    assert output =~ "written: #{dir}/bundle/ehos.assistant.json, 6 capabilities"
+    assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
   end
 
   test "a directory that holds anything is refused, and left as it was", %{tmp_dir: dir} do
@@ -326,22 +327,6 @@ defmodule EhosContract.Auth.BundleTaskTest do
         assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
                  ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
       end
-    end
-
-    # #735: the assistant step runs after the manifest and graph/ are written, and a refusal there
-    # removes them.
-    test "a document the assistant step refuses leaves no half-written bundle", %{tmp_dir: dir} do
-      out = Path.join(dir, "bundle")
-
-      assert refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")]) =~
-               "#{inspect(ClinicVisits)} cannot be opened to an assistant:\n  E1: the domain " <>
-                 "#{inspect(ClinicDomain)} answers :featured"
-
-      refute File.exists?(out)
-
-      File.mkdir_p!(out)
-      refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")])
-      assert File.ls!(out) == []
     end
   end
 
