@@ -28,9 +28,9 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   It refuses a directory that holds anything, so a document of a contract removed since an earlier
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
   keeps beside it before it is written; a bundle EHOS would refuse is refused here, with every
-  reason, and the files and directories the run made are removed. A file or a directory that
-  another process wrote into the output directory during the run stays, except a manifest:
-  `mix ehos_contract.manifest` writes over one that is there.
+  reason, and each path the run wrote is removed, a directory only when it is empty. A path the
+  run did not write stays, with what another process wrote there. The manifest is the exception:
+  the run writes it even when another process wrote a file there first.
 
   `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
   each writing one part of a bundle; the last two write every domain of the project.
@@ -220,10 +220,10 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   defp made(path), do: Process.put(@created, [path | Process.get(@created)])
 
-  # Only the paths this run made, the last first, and the directory when this run made it: a
-  # directory is removed only when empty, so whatever another process put there meanwhile stays,
-  # and so does a file of the same name another process wrote first. Not the manifest: its task
-  # writes over a file that is there, so this run made it either way.
+  # The paths this run wrote, the last first, and the directory when this run made it; a directory
+  # only when it is empty, so what another process put into one stays. A path another process
+  # wrote first is refused and never recorded, so it stays too, except the manifest, whose task
+  # writes over a file that is there. A recorded path goes even if another process wrote over it.
   defp clear(dir, created?) do
     Enum.each(Process.get(@created), &remove/1)
     if created?, do: File.rmdir(dir)
