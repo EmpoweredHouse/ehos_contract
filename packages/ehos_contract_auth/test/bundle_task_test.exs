@@ -132,8 +132,12 @@ defmodule EhosContract.Auth.BundleTaskTest do
       path = Path.join(dir, @assistant)
       capture_io(fn -> Mix.Tasks.EhosContract.Assistant.run(["--output", path]) end)
 
-      assert Map.take(Jason.decode!(File.read!(path)), ~w(schema capabilities)) ==
-               %{"schema" => "ehos.assistant/v1", "capabilities" => []}
+      assert Jason.decode!(File.read!(path)) == %{
+               "schema" => "ehos.assistant/v1",
+               "capabilities" => [],
+               "contracts" => [],
+               "processes" => []
+             }
 
       assert {:ok, index} = Bundle.index(dir, "ehos.manifest.json", [], @assistant)
       document = File.read!(path)
