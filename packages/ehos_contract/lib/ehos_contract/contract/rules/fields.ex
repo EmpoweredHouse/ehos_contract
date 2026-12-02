@@ -15,8 +15,11 @@ defmodule EhosContract.Contract.Rules.Fields do
   #   hold the key; that the value exists and rests on `:id` is checked between
   #   modules, where the domain is known (L3). A generated identity is a new UUID: no
   #   other's number, and no value whose invariants it could not keep.
+  #   Since #740 a struct, its injected identity counted, has at most
+  #   `Domain.Rules.max_fields/0` fields.
   # - **F2.** A type is well formed: a built-in type, `{:list, type}`, a non-empty
-  #   `{:enum, members}` with no member twice, the name of a domain value, or
+  #   `{:enum, members}` with no member twice and at most `Domain.Rules.max_members/0`
+  #   of them (#740), the name of a domain value, or
   #   `{:id, name}`, the identifier of a domain entity or, since plan DD, L3 (#286), of a
   #   unit of one of the domain's contracts. Whether that value, entity or unit exists is
   #   the domain's and its contracts' to say, and a Mix compiler checks it (L3, X3).
@@ -438,7 +441,26 @@ defmodule EhosContract.Contract.Rules.Fields do
 
     personal = for f <- fields, v <- personal_violations(where, f, by_name), do: v
 
-    reserved ++ form ++ twice ++ redeclared ++ types ++ defaults ++ correlation ++ personal
+    reserved ++
+      form ++
+      twice ++
+      too_many(where, fields, injected) ++
+      redeclared ++ types ++ defaults ++ correlation ++ personal
+  end
+
+  # A struct with the identity injected, as the assistant's document lists its required
+  # fields, is at most `Domain.Rules.max_fields/0` of them; the refusal points at the
+  # first field past it.
+  defp too_many(where, fields, injected) do
+    count = length(fields) + length(injected)
+    max = Domain.Rules.max_fields()
+
+    if count > max do
+      at = Enum.at(fields, max - length(injected), List.last(fields))
+      [{"F1: #{where} has #{count} fields, and a struct has at most #{max}", at}]
+    else
+      []
+    end
   end
 
   defp personal_violations(where, field, by_name) do

@@ -308,6 +308,46 @@ defmodule EhosContract.DomainRulesTest do
   end
 
   describe "D3: a value is one type or fields, well formed, without cycles" do
+    # #740: the assistant's document lists a value's required fields and an enum's members,
+    # and its schema bounds each list at 1024.
+    test "a value or an entity of 1025 fields, and an enum of 1025 members, are refused" do
+      fields = fn count -> Enum.map_join(1..count, "\n", &"field :f#{&1}, :string") end
+      members = fn count -> Enum.map_join(1..count, ", ", &":m#{&1}") end
+
+      message =
+        refused("TooMany", """
+          context :settlement, "Settlement", subdomain: :supporting
+
+          value :wide do
+            #{fields.(1025)}
+          end
+
+          value :kind, {:enum, [#{members.(1025)}]}
+
+          entity :row, "Row", context: :settlement, identity: :row_id do
+            #{fields.(1025)}
+          end
+        """)
+
+      assert message =~ "D3: value :wide has 1025 fields, and a struct has at most 1024"
+      assert message =~ "D3: value :kind: an enum has 1025 members, and one has at most 1024"
+      assert message =~ "D6: entity :row has 1025 fields, and a struct has at most 1024"
+
+      compiles("AtMost", """
+        context :settlement, "Settlement", subdomain: :supporting
+
+        value :wide do
+          #{fields.(1024)}
+        end
+
+        value :kind, {:enum, [#{members.(1024)}]}
+
+        entity :row, "Row", context: :settlement, identity: :row_id do
+          #{fields.(1024)}
+        end
+      """)
+    end
+
     test "neither a type nor fields, and both, are refused" do
       message =
         refused("TypeOrFields", """

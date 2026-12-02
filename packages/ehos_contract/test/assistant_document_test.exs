@@ -452,6 +452,39 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # #740: a validator that checks `uniqueItems` pair by pair is quadratic in a list's length,
+  # so each list it holds is bounded at what the compiler admits (F1, F2, D3).
+  test "the schema accepts 1024 required names or enum members, and refuses 1025" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+    field = fn schema -> put_in(command, ["input", "properties", "patient"], schema) end
+    names = fn count -> for i <- 1..count, do: "f#{i}" end
+
+    object =
+      &%{
+        "type" => "object",
+        "properties" => %{},
+        "required" => &1,
+        "additionalProperties" => false
+      }
+
+    lists = [
+      &put_in(command, ["input", "required"], &1),
+      &field.(object.(&1)),
+      &field.(%{"type" => "string", "enum" => &1}),
+      &field.(%{"type" => "string", "x-ehos-contract-type" => %{"enum" => &1}})
+    ]
+
+    assert EhosContract.Domain.Rules.max_fields() == 1024
+    assert EhosContract.Domain.Rules.max_members() == 1024
+
+    for list <- lists do
+      validate = &JSV.validate(Map.put(decoded(), "capabilities", [list.(names.(&1))]), schema)
+      assert {:ok, _} = validate.(1024)
+      assert {:error, _} = validate.(1025)
+    end
+  end
+
   # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
   # final newline in PCRE (JSV) and Python, and before a final "\r", U+0085, U+2028 or U+2029
   # in Java; the schema refuses every character outside a name's set besides, so that each
