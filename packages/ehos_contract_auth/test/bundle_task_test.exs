@@ -132,6 +132,16 @@ defmodule EhosContract.Auth.BundleTaskTest do
     def confirm?(_capability), do: true
   end
 
+  # Another domain of the shop's name, with no contracts: never the one a manifest is written for.
+  defmodule ShopDraftDomain do
+    @moduledoc false
+    use EhosContract.Domain, name: :shop, language: :en
+
+    subdomain(:core, "Core", type: :core)
+    context(:orders, "Orders", subdomain: :core)
+    actor(:clerk, :human, "Clerk")
+  end
+
   defmodule ClinicDomain do
     @moduledoc false
     use EhosContract.Domain, name: :clinic, language: :en
@@ -166,15 +176,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
   describe "a project of two domains" do
     setup do
       engine = Application.get_env(:ehos_contract, :applications)
-      modules = [ShopDomain, ShopOrders, ClinicDomain, ClinicVisits]
-
-      :ok =
-        :application.load(
-          {:application, :bundle_rig,
-           [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
-        )
-
-      Application.put_env(:ehos_contract, :applications, [:bundle_rig])
+      rig([ShopDomain, ShopOrders, ClinicDomain, ClinicVisits])
 
       on_exit(fn ->
         Application.put_env(:ehos_contract, :applications, engine)
@@ -202,6 +204,24 @@ defmodule EhosContract.Auth.BundleTaskTest do
                  "\n"
     end
 
+    # ehos.yaml names no application, so the manifest takes the one domain with contracts; the
+    # contractless domain of the same name stays out, whichever the registry lists first.
+    test "takes the domain the manifest was written for, not another of its name", %{
+      tmp_dir: dir
+    } do
+      for modules <- [
+            [ShopDraftDomain, ShopDomain, ShopOrders],
+            [ShopDomain, ShopDraftDomain, ShopOrders]
+          ] do
+        rig(modules)
+        out = Path.join(dir, "bundle-#{System.unique_integer([:positive])}")
+        capture_io(fn -> Task.run(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]) end)
+
+        assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
+                 ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
+      end
+    end
+
     # #735: the assistant step runs after the manifest and graph/ are written, and a refusal there
     # removes them.
     test "a document the assistant step refuses leaves no half-written bundle", %{tmp_dir: dir} do
@@ -217,6 +237,18 @@ defmodule EhosContract.Auth.BundleTaskTest do
       refused(["--output-dir", out, "--ehos-yaml", application(dir, "clinic")])
       assert File.ls!(out) == []
     end
+  end
+
+  defp rig(modules) do
+    :application.unload(:bundle_rig)
+
+    :ok =
+      :application.load(
+        {:application, :bundle_rig,
+         [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
+      )
+
+    Application.put_env(:ehos_contract, :applications, [:bundle_rig])
   end
 
   defp application(dir, name) do

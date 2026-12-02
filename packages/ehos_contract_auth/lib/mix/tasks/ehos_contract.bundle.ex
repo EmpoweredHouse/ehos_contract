@@ -117,11 +117,24 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     application =
       Path.join(dir, @manifest) |> File.read!() |> Jason.decode!() |> Map.fetch!("application")
 
+    # The manifest's domain has contracts, and no other domain with contracts has its name: a
+    # domain of that name without contracts is not the one it was written for.
+    contracted = MapSet.new(Registry.contracts(), &Model.fetch(&1).domain)
+
     domain =
-      Enum.find(Registry.domains(), &(to_string(Model.fetch(&1).name) == application)) ||
-        Mix.raise(
-          "the manifest names the application #{application}, and no domain has that name"
-        )
+      case Enum.filter(
+             Registry.domains(),
+             &(&1 in contracted and to_string(Model.fetch(&1).name) == application)
+           ) do
+        [domain] ->
+          domain
+
+        _none_or_many ->
+          Mix.raise(
+            "the manifest names the application #{application}, and not exactly one domain " <>
+              "with contracts has that name"
+          )
+      end
 
     of_domain = &(Model.fetch(&1).domain == domain)
 
