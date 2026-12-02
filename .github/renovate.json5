@@ -3,7 +3,8 @@
   // .github/workflows/renovate.yml under a GitHub App of its own, installed on this repository
   // alone, not as the hosted app.
   //
-  // It reads every workflow's actions, the Postgres image of docker-compose.yml, the newest
+  // It reads every workflow's actions and versioned runners, the Postgres image of
+  // docker-compose.yml (a new major only, which waits on the Dependency Dashboard), the newest
   // Erlang and Elixir that CI checks, and Renovate's own image. Not read:
   // - Mix. Its manager runs `mix`, and so the code of a dependency's new release, in the job that
   //   holds the App's token. Dependabot keeps proposing the Hex packages (dependabot.yml).
@@ -22,7 +23,8 @@
   // renovate-v1.0.0
   extends: ["github>EmpoweredHouse/.github//renovate/default.json5#2b6dc2878bd09d079c5522769439029403a41a05"],
   includePaths: [".github/workflows/**", "docker-compose.yml"],
-  // `github-actions` reads the actions' tags and commits; `docker-compose` the Postgres image.
+  // `github-actions` reads the actions' tags and commits; `docker-compose` the Postgres image, whose
+  // tag `17-alpine` names a major alone.
   enabledManagers: ["github-actions", "docker-compose", "custom.regex"],
   customManagers: [
     {
@@ -63,8 +65,10 @@
   // A pull request's first line says what it belongs to (CONTRIBUTING.md). No update here changes
   // what a package ships, so the `Changelog` check passes without a fragment.
   prHeader: "No issue: a dependency update by Renovate.",
-  prFooter: "## Review\n\nNot reviewed by an author: Renovate opened it. Whoever merges it reviews the change, and for an action that runs next to a key (`create-github-app-token`, `renovatebot/github-action`, those in `release.yml`) checks the release's date on GitHub.",
-  // No schedule: renovate.yml's cron sets when Renovate runs, and a run by hand does all it finds.
+  prFooter: "## Review\n\nNot reviewed by an author: Renovate opened it. Whoever merges it reviews the change, and for what runs next to a key (`create-github-app-token`, `renovatebot/github-action`, Renovate's image, the actions of `release.yml`) checks the release's date on GitHub. Renovate pushes a newer version to this branch when one appears: an approval covers only the commit it was given on.",
+  // No schedule: renovate.yml's cron sets when Renovate runs. No hourly limit, so that a run
+  // opens up to the concurrent limit (10) at once, not 2.
+  prHourlyLimit: 0,
   packageRules: [
     {
       // The calls into the shared release workflow, which the preset would move at once. They move
@@ -87,11 +91,31 @@
       // tag was moved, or a release was replaced. The 3-day delay reads a date the tag's author
       // sets, so it does not guard this. Renovate lists it on the Dependency Dashboard, and a
       // person asks for the pull request there. A major tag (`v4`) moves with each release, so its
-      // new commit is proposed as usual.
+      // new commit is proposed as usual. A pull request that fixes a Dependabot alert takes
+      // Renovate's `vulnerabilityAlerts`, which neither this rule nor the delay holds.
       matchManagers: ["github-actions"],
       matchUpdateTypes: ["digest"],
       matchCurrentValue: "/^v?\\d+\\.\\d+\\.\\d+$/",
       dependencyDashboardApproval: true,
+    },
+    {
+      // CI's newest OTP and Elixir move in one pull request: an Elixir built for a new OTP often
+      // comes with it, and either alone can leave setup-beam with no build.
+      matchManagers: ["custom.regex"],
+      matchFileNames: [".github/workflows/ci.yml"],
+      matchDepNames: ["erlang", "elixir"],
+      groupName: "CI newest toolchain",
+    },
+    {
+      // A new Postgres major refuses the data directory of the one before, and the volume of
+      // docker-compose.yml is shared by every checkout on a machine; CI starts from an empty one,
+      // so it cannot show this. Renovate lists it on the Dependency Dashboard, and a person asks
+      // for the pull request there.
+      matchManagers: ["docker-compose"],
+      matchPackageNames: ["postgres"],
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+      prHeader: "No issue: a dependency update by Renovate.\n\nA new Postgres major does not start on the old one's volume. Before merging, say in this pull request how a developer moves the data (`docker compose down -v` drops it), and check the image's data path against the volume.",
     },
   ],
 }
