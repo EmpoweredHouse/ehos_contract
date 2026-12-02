@@ -1,0 +1,6 @@
+Review of origin/main...92440b0b (#743). Skills: ehos-dev:elixir, ehos-dev:elixir-anti-patterns-review (both reviews, both rounds); ehos-dev:voice (correctness round 2).
+Round 1 correctness: (1) manifest written over by its task and recorded as the run own, comment overstated -> fixed in docs (47a671ae); (2) half-written manifest no longer removed -> skipped, #753.
+Round 1 security: (1) moduledoc/fragment promise false for the manifest -> fixed in docs (47a671ae), exclusive manifest write skipped to #753; (2) partly written file not recorded, left on refusal -> skipped, #753.
+Round 2 correctness: (1) rule is by path, a recorded path is removed even when overwritten by another process -> fixed (92440b0b); (2) fragment did not say the manifest is removed -> fixed (92440b0b).
+Round 2 security: (1) manifest write follows a symlink -> skipped, already #753; (2) fragment did not say removed -> fixed (92440b0b); outside the change: graph/ swapped for a link, output dir race -> comment on #753.
+Checks: sandbox mix check EXIT=0 (formatter of local Elixir 1.20.5 applied to 3 unrelated files in the working tree only, then restored); ehos_contract_auth mix check at HEAD EXIT=0. Reverse check: old clear/2 makes both new tests fail (16/18).
