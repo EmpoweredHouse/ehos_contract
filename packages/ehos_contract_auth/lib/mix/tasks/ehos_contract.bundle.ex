@@ -29,7 +29,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
   keeps beside it before it is written; a bundle EHOS would refuse is refused here, with every
   reason, and the files and directories the run made are removed. A file or a directory that
-  another process wrote into the output directory during the run stays.
+  another process wrote into the output directory during the run stays, except a manifest:
+  `mix ehos_contract.manifest` writes over one that is there.
 
   `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
   each writing one part of a bundle; the last two write every domain of the project.
@@ -221,7 +222,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   # Only the paths this run made, the last first, and the directory when this run made it: a
   # directory is removed only when empty, so whatever another process put there meanwhile stays,
-  # and so does a file of the same name another process wrote first.
+  # and so does a file of the same name another process wrote first. Not the manifest: its task
+  # writes over a file that is there, so this run made it either way.
   defp clear(dir, created?) do
     Enum.each(Process.get(@created), &remove/1)
     if created?, do: File.rmdir(dir)
