@@ -1,0 +1,7 @@
+Review of 92440b0b..2ac108c2 (after #754 opened; CodeRabbit findings). Skills: ehos-dev:elixir, ehos-dev:elixir-anti-patterns-review in every review.
+CodeRabbit: (1) half-written file not recorded -> fixed (0a5b21aa, open/record/write); (2) clean-up follows a link put in place of graph/ -> fixed (0a5b21aa, lstat of each folder below the output dir), test fails without it (18/19).
+Round 1 correctness: close result dropped -> fixed (2ac108c2); absolute "does not follow a link" -> fixed, race noted (2ac108c2); test comment over 98 columns -> fixed; no test for a failed write -> accepted, needs a full disk.
+Round 1 security: comment said the opposite of the code -> fixed (2ac108c2); lstat/rm race remains -> skipped, #753 comment; swapped output dir -> skipped, #753 comment.
+Compile with warnings as errors: IO.binwrite error clause unreachable -> fixed with :file.write (2ac108c2).
+Round 2 (both, on 2ac108c2): no defects.
+Checks: sandbox mix check EXIT=0 (local formatter workaround on 3 untouched files, restored).
