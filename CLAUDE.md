@@ -192,16 +192,16 @@ out=$(mix check 2>&1); rc=$?; echo "$out" | tail -4; echo "EXIT=$rc"
 support (`~> 1.18`). CI's `check (oldest)` job runs `format --check-formatted` with it. A newer Elixir formats some
 files differently, so with one the gate fails on files no one changed (with 1.20.5 on 3 December: three files,
 among them a long `scenario` line in `sandbox/lib/fulfilment/`). Never commit a newer Elixir's formatting. Either
-install Elixir 1.18.4 with OTP 27 for this repository, or run the gate as CI's `check (newest)` job does:
+install Elixir 1.18.4 with OTP 27 for this repository, or run the gate as CI's `check (newest)` job does. Start each step at the repository root: the gate's command
+begins with `cd sandbox`, and the paths `git status --porcelain` prints are relative to the root.
 
 1. Commit your change, unformatted by the newer Elixir. The last step discards every uncommitted change, so only
    the formatter's may be left.
-2. Run `MIX_ENV=test mix format` in `sandbox/` and in each package (in `:dev`, the packages ask for their
-   private dependencies).
-3. Run the gate.
-4. From the repository root, since the paths `git status --porcelain` prints are relative to it, `git restore`
-   each file it shows modified, and check that `git diff --quiet` then exits with 0. If the gate failed, do this
-   before you fix anything, commit the fix, and start again at step 2.
+2. Run `MIX_ENV=test mix format` in `sandbox/` and in each package, then go back to the root (in `:dev`, the
+   packages ask for their private dependencies).
+3. Run the gate, then go back to the root.
+4. `git restore` each file that `git status --porcelain` shows modified, and check that `git diff --quiet` then
+   exits with 0. If the gate failed, do this before you fix anything, commit the fix, and start again at step 2.
 
 This cannot check your own files against 1.18.4: `check (oldest)` does, and its diff is the one to apply.
 
