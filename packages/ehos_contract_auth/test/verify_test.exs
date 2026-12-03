@@ -159,7 +159,8 @@ defmodule EhosContract.Auth.VerifyTest do
       assert Auth.verify(credential(pair, %{"sub" => "u-anna" <> <<0>>}), keys: keys) ==
                {:error, :bad_signature}
 
-      # A subject past 255 bytes would fail the insert of the decision row it names (#771).
+      # A subject is held to 255 bytes, as client_id is; past about 2.7 KB it would fail
+      # the insert of the decision row it names (#771).
       long = String.duplicate("u", 256)
 
       assert Auth.verify(credential(pair, %{"sub" => long}), keys: keys) ==

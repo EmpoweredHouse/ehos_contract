@@ -111,7 +111,8 @@ defmodule EhosContract.Actor do
 
     # The subject is who the actor is: its label in the log, and the space its
     # idempotency keys live in. An empty one would be one actor for every credential
-    # that has it, and one past the bound fails the insert of every row it names (#771).
+    # that has it. The bound is the one `client_id` has: past about 2.7 KB the index of
+    # a row that names the subject refuses its insert (#771).
     subject = name!(subject, "a credential's subject")
 
     unless Enum.all?(capabilities, &is_binary/1) and scopes?(scopes) do

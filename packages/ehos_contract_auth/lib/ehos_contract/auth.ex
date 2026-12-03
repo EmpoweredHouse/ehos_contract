@@ -53,9 +53,8 @@ defmodule EhosContract.Auth do
       one EHOS issues, whoever signed it.
 
   Anything that is not a well-formed credential in this form — not a JWT, no
-  `kid`, a `crit` header, a `sub` that is not a string, is blank or is longer than 255
-  bytes, a `cap` that is not
-  a list of strings, a `client_id` that is not a non-empty string, an `act` that is not
+  `kid`, a `crit` header, a `sub` that is not a string, is blank, has a NUL or is
+  longer than 255 bytes, a `cap` that is not a list of strings, a `client_id` that is not a non-empty string, an `act` that is not
   an object with a `sub` — is
   `:bad_signature`: it is not something EHOS signed, whatever its bytes say.
 
