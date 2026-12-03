@@ -188,6 +188,13 @@ count. It happened on 6 August: 24 failures committed. To shorten the output:
 out=$(mix check 2>&1); rc=$?; echo "$out" | tail -4; echo "EXIT=$rc"
 ```
 
+**The format is the one Elixir 1.18.4 writes**, the oldest Elixir the packages support: CI's `check (oldest)` job
+runs `format --check-formatted` with it. A newer Elixir formats some files differently, so with one the gate fails
+on files no one changed (with 1.20.5 on 3 December: three files, among them a long `scenario` line split in
+`sandbox/lib/fulfilment/`). Do not commit that formatting. CI's `check (newest)` job runs `mix format` in
+`sandbox/` and in each package before the gate and commits nothing. Do the same with a newer Elixir, then
+`git restore` the files the change does not touch; or install Elixir 1.18.4 for this repository.
+
 **`mix run` with `MIX_ENV=test` writes outside the Ecto sandbox** (the test transaction, not the `sandbox/`
 directory). The Ecto sandbox covers tests, not Mix tasks, so one `MIX_ENV=test mix run -e '...'` leaves rows in
 the test database **for good** and breaks everything that counts records afterwards — the same trap
