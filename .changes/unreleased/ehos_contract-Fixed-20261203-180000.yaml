@@ -11,8 +11,9 @@ body: |-
       a contract's field and 2 levels for a query's answer, no schema that
       `mix ehos_contract.assistant` writes nests more than 31 levels, so each document still
       validates. A domain with a deeper value no longer compiles. A document that an earlier
-      version wrote for such a value does not validate against this schema: change the value, write
-      the document again and deploy it before the platform validates with this schema. This is a
+      version wrote can hold a field's schema deeper than 31 levels. Validate each such document
+      against this schema before the platform does. If one fails, change the value, write the
+      document again and deploy it before the platform validates with this schema. This is a
       correction to v1, not a new version. If you keep a copy of the schema, copy it again.
 time: 2026-12-03T18:00:00.000000+01:00
 custom:
