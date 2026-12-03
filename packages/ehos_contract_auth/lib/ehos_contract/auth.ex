@@ -486,7 +486,7 @@ defmodule EhosContract.Auth do
   defp within_lifetime?(exp),
     do: exp - DateTime.to_unix(EhosContract.Clock.now()) <= @max_lifetime
 
-  # The claims' shapes are checked here, and the members' by `Actor.credential/3`,
+  # The claims' shapes are checked here, and the members' by `Actor.credential/4`,
   # whose ArgumentError is the one thing rescued: any other exception is a defect in
   # this code, not a credential to refuse.
   # A subject with a NUL is not EHOS's either: no text column holds it, and it names the actor

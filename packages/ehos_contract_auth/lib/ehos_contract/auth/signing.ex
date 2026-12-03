@@ -14,11 +14,11 @@ defmodule EhosContract.Auth.Signing do
   @doc false
   # A credential for `subject` with `capabilities` and `scopes`, the configured `iss` and `aud`,
   # living ten minutes from `now`, signed by `private` under `kid`; and when it expires.
-  # `claims` adds what else EHOS may put in one: `client_id`, `act`.
+  # `extra` adds what else EHOS may put in one, `client_id` and `act`, and never replaces
+  # the claims above.
   @spec credential(map(), String.t(), String.t(), [String.t()], map(), DateTime.t(), map()) ::
           {String.t(), DateTime.t()}
-  def credential(private, kid, subject, capabilities, scopes, now, claims \\ %{}) do
-    extra = claims
+  def credential(private, kid, subject, capabilities, scopes, now, extra \\ %{}) do
     config = Application.get_all_env(:ehos_contract_auth)
     now = DateTime.to_unix(now)
 
@@ -33,7 +33,7 @@ defmodule EhosContract.Auth.Signing do
         "cap" => Enum.sort(capabilities)
       }
       |> then(&if scopes == %{}, do: &1, else: Map.put(&1, "scp", scopes))
-      |> Map.merge(extra)
+      |> then(&Map.merge(extra, &1))
 
     signer = Joken.Signer.create("Ed25519", private, %{"kid" => kid})
     {:ok, token, _claims} = Joken.encode_and_sign(claims, signer)

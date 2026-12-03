@@ -286,6 +286,9 @@ Some actors write none of them:
 - A credential that names no client gives an actor with no client.
 - The rows that the engine wrote before version 8 of its storage have no client.
 
+The engine stores these values as it gets them, and an erasure does not remove them. So the
+credential must name a client and a party by an opaque identifier, as it names its subject.
+
 The client does not change what the actor may do. The engine does not use it in the idempotency
 key, so a retry of a person through another client is the same command. A decision does not read
 the client: `EhosContract.Meta` does not contain it.

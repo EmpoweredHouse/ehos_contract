@@ -98,7 +98,8 @@ defmodule EhosContract.Actor do
   A blank subject raises: the subject is the actor's label and the space its
   idempotency keys live in, so a blank one would make every such credential one
   actor. A `client_id` that is not a non-empty string, an `act` without a non-empty
-  `"sub"` at some level or deeper than 4, and a NUL in either raise too.
+  `"sub"` at some level or deeper than 4, a NUL in either, a name longer than 255
+  bytes, and an option it does not take raise too.
   """
   @spec credential(String.t(), [String.t()] | MapSet.t(String.t()), scopes(), [
           {:client_id, String.t() | nil} | {:act, act() | nil}
