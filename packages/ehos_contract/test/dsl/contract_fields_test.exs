@@ -558,6 +558,41 @@ defmodule EhosContract.ContractFieldsTest do
     end
   end
 
+  # #740: the assistant's document lists a struct's required fields and an enum's members,
+  # and its schema bounds each list at 1024.
+  describe "F1, F2: at most 1024 fields in a struct and 1024 members in an enum" do
+    defp fields(count), do: Enum.map_join(1..count//1, "\n", &"field :f#{&1}, :string")
+    defp members(count), do: Enum.map_join(1..count, ", ", &":m#{&1}")
+
+    test "1026 fields, the identity counted, and an enum of 1025 members are refused" do
+      message =
+        refuse_contract(
+          "TooMany",
+          unit(
+            fields(1023) <> "\nfield :f1024, {:enum, [#{members(1025)}]}\nfield :f1025, :string"
+          )
+        )
+
+      # The refusal points at :f1024, the first field past the bound and not the last one:
+      # :f1 is on line 8.
+      assert message =~
+               "F1: command :close_visit has 1026 fields, and a struct has at most 1024 " <>
+                 "(too_many.ex:1031)"
+
+      assert message =~
+               "F2: command :close_visit, field :f1024: an enum has 1025 members, and one " <>
+                 "has at most 1024"
+    end
+
+    test "control: 1024 fields, the identity counted, and an enum of 1024 members compile" do
+      assert %{} =
+               compile_contract(
+                 "AtMost",
+                 unit(fields(1022) <> "\nfield :f1023, {:enum, [#{members(1024)}]}")
+               )
+    end
+  end
+
   describe "F5: personal data names a subject's identifier in the same struct" do
     test "a missing, optional or subject-less identifier is refused" do
       message =

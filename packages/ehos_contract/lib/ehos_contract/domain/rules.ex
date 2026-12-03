@@ -27,7 +27,8 @@ defmodule EhosContract.Domain.Rules do
   # **D3** and **D6**, since the review of the domain's names: a value's and an
   # entity's field is snake_case and named once — a value's fields were not checked
   # for either, and one declared twice gave the JSON Schema the later definition with
-  # the earlier one's `required`.
+  # the earlier one's `required`. Since #740, a value and an entity have at most
+  # `max_fields/0` fields, and **D3** refuses an enum of more than `max_members/0`.
   #
   # **D4**, since the review of the domain's `name:`: an actor's name is snake_case, as a
   # contract's names are (N1). A person's is a role, `<domain>.<actor>`, in the manifest
@@ -336,6 +337,14 @@ defmodule EhosContract.Domain.Rules do
   # The built-in types of v2 §4.3. Each names a shape, never a thing: a domain type
   # is a `value` of the client's domain.
   @built_in [:id, :string, :integer, :decimal, :boolean, :date, :timestamp]
+
+  # How many fields one struct declares, and how many members one enum has, at most: a
+  # contract's struct (F1), a value or an entity (D3, D6), an enum anywhere (F2, D3). The
+  # assistant's document lists a struct's required fields and an enum's members, and its
+  # schema (`priv/schema/assistant.v1.json`) bounds each list at the same number (#740):
+  # a validator that checks `uniqueItems` pair by pair is quadratic in a list's length.
+  @max_fields 1024
+  @max_members 1024
   @numeric [:integer, :decimal]
 
   @doc false
@@ -501,6 +510,8 @@ defmodule EhosContract.Domain.Rules do
         for field <- duplicates(value.fields, & &1.name),
             do: {"#{where} declares field #{inspect(field.name)} twice", field}
 
+    field_names = field_names ++ too_many_fields(where, value.fields, value)
+
     one_of ++ unit ++ code ++ context ++ types ++ fields ++ field_names
   end
 
@@ -583,7 +594,7 @@ defmodule EhosContract.Domain.Rules do
       ) ++
         for field <- duplicates(entity.fields, & &1.name) do
           {"#{where} declares field #{inspect(field.name)} twice", field}
-        end
+        end ++ too_many_fields(where, entity.fields, entity)
 
     context =
       if MapSet.member?(scope.contexts, entity.context),
@@ -663,6 +674,14 @@ defmodule EhosContract.Domain.Rules do
   def references(_type), do: []
 
   @doc false
+  @spec max_fields() :: pos_integer()
+  def max_fields, do: @max_fields
+
+  @doc false
+  @spec max_members() :: pos_integer()
+  def max_members, do: @max_members
+
+  @doc false
   @spec type_problems(term(), MapSet.t(atom())) :: [String.t()]
   def type_problems(type, _values) when type in @built_in, do: []
 
@@ -683,6 +702,9 @@ defmodule EhosContract.Domain.Rules do
     cond do
       not Enum.all?(members, &enum_member?/1) ->
         ["an enum member is an atom, or an atom with a label: #{inspect(members)}"]
+
+      length(members) > @max_members ->
+        ["an enum has #{length(members)} members, and one has at most #{@max_members}"]
 
       length(Enum.uniq(names)) != length(names) ->
         ["an enum repeats a member: #{inspect(names)}"]
@@ -715,6 +737,12 @@ defmodule EhosContract.Domain.Rules do
   # `true`, `false` and `nil` are refused in both forms.
   defp enum_member?({name, label}), do: enum_member?(name) and is_binary(label)
   defp enum_member?(name), do: is_atom(name) and not is_boolean(name) and not is_nil(name)
+
+  defp too_many_fields(where, fields, at) do
+    if length(fields) > @max_fields,
+      do: [{"#{where} has #{length(fields)} fields, and a struct has at most #{@max_fields}", at}],
+      else: []
+  end
 
   defp blank_member?({_name, label}), do: DslRules.blank?(label)
   defp blank_member?(_name), do: false
