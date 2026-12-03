@@ -5,9 +5,7 @@ body: |-
       that the run made. Before, it removed `bundle.json`, the manifest, `ehos.assistant.json` and
       all of `graph/` by name, also a file or a `graph/` that another process wrote into the output
       directory during the run. Before it removes a file in `graph/`, it checks that `graph/` is
-      still a directory and not a link. It also removes a file whose write failed half way. A
-      refusal still removes a manifest that another process wrote first, because the run writes
-      over it.
+      still a directory and not a link. It also removes a file whose write failed half way.
 time: 2026-12-02T22:30:00.000000+01:00
 custom:
     Breaking: "No"
