@@ -288,6 +288,29 @@ defmodule EhosContract.Auth.BundleTaskTest do
     refute File.exists?(Path.join(dir, "build"))
   end
 
+  # The directory is made before anything is read, so the refusal of the ehos.yaml that follows
+  # shows that it was made, and then removed.
+  test "an output directory named with a trailing slash is made", %{tmp_dir: dir} do
+    bad = Path.join(dir, "ehos.yaml")
+    File.write!(bad, "schema: ehos.yaml/v1\n")
+
+    assert refused(["--output-dir", dir <> "/build/bundle/", "--ehos-yaml", bad]) =~
+             "is refused, as EHOS would refuse it"
+
+    refute File.exists?(Path.join(dir, "build"))
+  end
+
+  test "an output directory that cannot be made leaves none of the directories above it", %{
+    tmp_dir: dir
+  } do
+    out = Path.join(dir, "build/release/" <> String.duplicate("x", 300))
+
+    assert refused(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]) ==
+             "cannot make #{out}: file name too long"
+
+    refute File.exists?(Path.join(dir, "build"))
+  end
+
   test "its arguments are said as the manifest's are", %{tmp_dir: dir} do
     assert refused([]) == "say where the bundle goes: --output-dir <dir>"
     assert refused(["--output-dir"]) == "--output-dir needs a value"

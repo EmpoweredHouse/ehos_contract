@@ -31,9 +31,10 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   reason, and each path the run wrote is removed, a directory only when it is empty. A path the
   run did not write stays, with what another process wrote there.
 
-  Write the bundle into a directory that no other user can write to, nor any directory above it.
-  Such a user could put a link in place of `graph/` or of the output directory during the run, and
-  the task would then write or remove files where the link points. The task does not check this.
+  Write the bundle into a directory that no other user can write to, with no such directory above
+  it. Such a user could put a link in place of `graph/` or of the output directory during the run,
+  and the task would then write or remove files where the link points. The task does not check
+  this.
 
   `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
   each writing one part of a bundle; the last two write every domain of the project.
@@ -230,30 +231,34 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   # Made here, with each missing directory above it, not by the first file written into it: a
   # directory another process made since it was looked at is refused, and never removed as this
-  # run's, and a refusal removes the directories above it that the run made.
+  # run's, and a refusal removes the directories above it that the run made. The parents come from
+  # `Path.split/1`, for which `out/` has none, as `Path.dirname/1` would not.
   defp make!(dir) do
-    above =
-      dir
-      |> Path.dirname()
-      |> Path.split()
-      |> Enum.scan(&Path.join(&2, &1))
-      |> Enum.drop_while(&File.exists?/1)
-      |> Enum.filter(&made_here?/1)
+    dir
+    |> Path.split()
+    |> Enum.drop(-1)
+    |> Enum.scan(&Path.join(&2, &1))
+    |> Enum.drop_while(&File.exists?/1)
+    |> Enum.concat([dir])
+    |> Enum.reduce([], &mkdir!(&1, &2, dir))
+  end
 
-    case File.mkdir(dir) do
-      :ok ->
-        [dir | Enum.reverse(above)]
-
-      {:error, :eexist} ->
-        Mix.raise("#{dir} was made by something else during the run")
-
-      {:error, reason} ->
-        Mix.raise("cannot make #{dir}: #{:file.format_error(reason)}")
+  # What this run made, the deepest first. A directory above the output directory that another
+  # process made first is not this run's to remove; the output directory made so is refused. A
+  # refusal here removes what this run made before it.
+  defp mkdir!(path, made, dir) do
+    case File.mkdir(path) do
+      :ok -> [path | made]
+      {:error, :eexist} when path != dir -> made
+      {:error, :eexist} -> unmake!(made, "#{dir} was made by something else during the run")
+      {:error, reason} -> unmake!(made, "cannot make #{path}: #{:file.format_error(reason)}")
     end
   end
 
-  # One that another process made first is not this run's to remove.
-  defp made_here?(dir), do: File.mkdir(dir) == :ok
+  defp unmake!(made, message) do
+    Enum.each(made, &File.rmdir/1)
+    Mix.raise(message)
+  end
 
   # A path relative to the output directory.
   defp made(entry), do: Process.put(@created, [entry | Process.get(@created)])
