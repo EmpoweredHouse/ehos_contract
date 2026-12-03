@@ -512,6 +512,106 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # #763: a field's schema holds others through `items`, `anyOf` and `properties`, and a
+  # validator that recurses through a `$ref` can run out of stack on a small document
+  # nested deep, so the schema bounds the depth at what the compiler admits (D3).
+  test "the schema accepts a field's schema of 31 levels, and refuses 32, down each path" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+    leaf = %{"type" => "string"}
+
+    paths = [
+      fn inner -> %{"type" => "array", "items" => inner} end,
+      fn inner -> %{"anyOf" => [inner, %{"type" => "null"}]} end,
+      fn inner ->
+        %{
+          "type" => "object",
+          "properties" => %{"a" => inner},
+          "required" => ["a"],
+          "additionalProperties" => false
+        }
+      end
+    ]
+
+    for wrap <- paths do
+      validate = fn levels ->
+        field = Enum.reduce(List.duplicate(wrap, levels - 1), leaf, & &1.(&2))
+        capability = put_in(command, ["input", "properties", "patient"], field)
+        JSV.validate(Map.put(decoded(), "capabilities", [capability]), schema)
+      end
+
+      assert {:ok, _} = validate.(31)
+      assert {:error, _} = validate.(32)
+    end
+  end
+
+  # #763: the deepest schema the engine writes is a query's answer: 2 levels for the answer
+  # and its row, 1 for a field that may be null, 8 lists, and a value of 20 levels.
+  test "the deepest field's schema the compiler admits is 31 levels, and the schema takes it" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+    lists = fn depth, inner -> Enum.reduce(1..depth//1, inner, fn _, i -> "{:list, #{i}}" end) end
+
+    assert EhosContract.Domain.Rules.max_value_depth() == 20
+
+    compile(
+      """
+      defmodule EhosContract.Fixtures.AssistDocDeepest do
+        use EhosContract.Domain, name: :deep, language: :en
+
+        value :row, #{lists.(8, ":string")}
+        value :table, #{lists.(8, ":row")}
+
+        value :cell do
+          field :mark, {:list, :table}, optional: true
+        end
+
+        value :sheet, :cell
+
+        subdomain :core, "Core", type: :core
+      end
+      """,
+      "assist_doc_deepest.ex"
+    )
+
+    field = %{
+      name: :sheet,
+      type: Code.eval_string(lists.(8, ":sheet")) |> elem(0),
+      optional: true
+    }
+
+    answer =
+      EhosContract.OpenAPI.query_answer(
+        %{returns: :one},
+        %{fields: [field]},
+        EhosContract.Fixtures.AssistDocDeepest
+      )
+
+    depth = fn depth, node ->
+      children =
+        Enum.concat([
+          node |> Map.get("properties", %{}) |> Map.values(),
+          node |> Map.get("anyOf", []),
+          node |> Map.get("items") |> List.wrap()
+        ])
+
+      1 + Enum.reduce(children, 0, &max(&2, depth.(depth, &1)))
+    end
+
+    assert depth.(depth, answer["properties"]["row"]) == 31
+
+    query = %{
+      command
+      | "kind" => "query",
+        "confirm" => false,
+        "input" => put_in(command["input"], ["properties"], %{})
+    }
+
+    query = query |> Map.delete("creates") |> Map.put("output", answer)
+    query = put_in(query, ["input", "required"], [])
+    assert {:ok, _} = JSV.validate(Map.put(decoded(), "capabilities", [query]), schema)
+  end
+
   # #755: what the schema cannot bound itself, the platform that reads a document does, and
   # the description names it.
   test "the schema's description names what the platform bounds" do
@@ -521,8 +621,7 @@ defmodule EhosContract.AssistantDocumentTest do
     for bound <- [
           "the document's size in bytes",
           "context_label",
-          "the number of fields, capabilities, contracts and processes",
-          "how deep a field's schema nests"
+          "the number of fields, capabilities, contracts and processes"
         ] do
       assert description =~ bound
     end

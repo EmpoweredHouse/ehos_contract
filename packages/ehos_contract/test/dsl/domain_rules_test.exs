@@ -393,6 +393,46 @@ defmodule EhosContract.DomainRulesTest do
       """)
     end
 
+    # #763: the assistant's document expands a value into its fields' schemas, and its schema
+    # bounds how deep a field's schema nests; a value takes at most 20 of those levels.
+    test "a value whose JSON Schema nests 21 levels is refused, and one of 20 compiles" do
+      lists = fn depth -> Enum.reduce(1..depth//1, ":string", fn _, i -> "{:list, #{i}}" end) end
+
+      message =
+        refused("TooDeepValue", """
+          value :row, #{lists.(8)}
+          value :table, {:list, {:list, {:list, {:list, {:list, {:list, {:list, {:list, :row}}}}}}}}
+
+          value :cell do
+            field :mark, {:list, {:list, :table}}, optional: true
+          end
+
+          value :sheet, {:list, :cell}
+
+          value :book do
+            field :sheets, :cell
+            field :cover, :sheet
+          end
+        """)
+
+      assert message =~
+               "D3: value :cell nests 21 levels in a JSON Schema, and a value nests at most 20"
+
+      assert message =~ "D3: value :sheet nests 22 levels"
+      assert message =~ "D3: value :book nests 23 levels"
+
+      compiles("DeepEnoughValue", """
+        value :row, #{lists.(8)}
+        value :table, {:list, {:list, {:list, {:list, {:list, {:list, {:list, {:list, :row}}}}}}}}
+
+        value :cell do
+          field :mark, {:list, :table}, optional: true
+        end
+
+        value :alias, :cell
+      """)
+    end
+
     test "neither a type nor fields, and both, are refused" do
       message =
         refused("TypeOrFields", """
