@@ -49,15 +49,16 @@
       versioningTemplate: "regex:^(?<major>\\d+)$",
     },
     {
-      // The newest Elixir that CI checks, by its minor version: setup-beam takes its latest patch.
+      // The newest Elixir that CI checks, by its patch: the repository is formatted as it formats,
+      // and a new patch may format differently, so each one comes as a pull request of its own.
       customType: "regex",
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
-      matchStrings: ['- name: newest\\n\\s+otp: "\\d+"\\n\\s+elixir: "(?<currentValue>\\d+\\.\\d+)"'],
+      matchStrings: ['- name: newest\\n\\s+otp: "\\d+"\\n\\s+elixir: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
       depNameTemplate: "elixir",
       packageNameTemplate: "elixir-lang/elixir",
       datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>\\d+\\.\\d+)\\.\\d+$",
-      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$",
+      extractVersionTemplate: "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
     },
   ],
   // The Dependency Dashboard (config:recommended) is an issue Renovate keeps open, listing what it
@@ -100,7 +101,9 @@
     },
     {
       // CI's newest OTP and Elixir move in one pull request: an Elixir built for a new OTP often
-      // comes with it, and either alone can leave setup-beam with no build. Elixir's match holds
+      // comes with it, and either alone can leave setup-beam with no build. The Elixir is pinned to
+      // its patch, so an OTP major that comes first leaves the pull request red until a patch built
+      // for it is added to the same branch. Elixir's match holds
       // OTP's line too, so it has to be applied first: Renovate applies a group's regex updates
       // in the order of their names, and `elixir` sorts before `erlang`. Renaming either breaks it.
       matchManagers: ["custom.regex"],

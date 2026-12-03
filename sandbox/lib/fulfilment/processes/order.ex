@@ -45,7 +45,9 @@ defmodule Fulfilment.Processes.Order do
 
   @paid %{order_id: "order-1", warehouse_id: "w-1"}
 
-  scenario "dispatched the evening of the payment — kept", verdict: :satisfied, via: :eventually do
+  scenario "dispatched the evening of the payment — kept",
+    verdict: :satisfied,
+    via: :eventually do
     given :placed, %{order_id: "order-1", warehouse_id: "w-1", items: 3},
       at: "2026-09-01T09:00:00Z"
 
