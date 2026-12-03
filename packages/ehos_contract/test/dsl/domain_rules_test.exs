@@ -348,6 +348,36 @@ defmodule EhosContract.DomainRulesTest do
       """)
     end
 
+    # #755: the assistant's document nests one `x-ehos-contract-type` object per list, and
+    # its schema bounds the depth at 8.
+    test "a type of 9 nested lists is refused, and one of 8 compiles" do
+      nested = fn depth ->
+        Enum.reduce(1..depth, ":string", fn _, inner -> "{:list, #{inner}}" end)
+      end
+
+      message =
+        refused("TooDeep", """
+          value :grid, #{nested.(9)}
+
+          value :row do
+            field :cells, #{nested.(9)}
+          end
+        """)
+
+      assert message =~ "D3: value :grid: a type nests 9 lists, and one nests at most 8"
+
+      assert message =~
+               "D3: value :row, field :cells: a type nests 9 lists, and one nests at most 8"
+
+      compiles("DeepEnough", """
+        value :grid, #{nested.(8)}
+
+        value :row do
+          field :cells, #{nested.(8)}
+        end
+      """)
+    end
+
     test "neither a type nor fields, and both, are refused" do
       message =
         refused("TypeOrFields", """

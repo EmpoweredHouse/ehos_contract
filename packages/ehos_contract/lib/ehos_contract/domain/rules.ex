@@ -28,7 +28,8 @@ defmodule EhosContract.Domain.Rules do
   # entity's field is snake_case and named once — a value's fields were not checked
   # for either, and one declared twice gave the JSON Schema the later definition with
   # the earlier one's `required`. Since #740, a value and an entity have at most
-  # `max_fields/0` fields, and **D3** refuses an enum of more than `max_members/0`.
+  # `max_fields/0` fields, and **D3** refuses an enum of more than `max_members/0`. Since
+  # #755, **D3** refuses a type that nests more than `max_list_depth/0` lists.
   #
   # **D4**, since the review of the domain's `name:`: an actor's name is snake_case, as a
   # contract's names are (N1). A person's is a role, `<domain>.<actor>`, in the manifest
@@ -345,6 +346,12 @@ defmodule EhosContract.Domain.Rules do
   # a validator that checks `uniqueItems` pair by pair is quadratic in a list's length.
   @max_fields 1024
   @max_members 1024
+
+  # How many lists one type nests, at most: `{:list, {:list, :string}}` nests two. The
+  # document's `x-ehos-contract-type` nests one object per list, and its schema bounds the
+  # depth at the same number (#755): a validator that recurses through a `$ref` can run out
+  # of stack on a small document nested deep.
+  @max_list_depth 8
   @numeric [:integer, :decimal]
 
   @doc false
@@ -682,6 +689,27 @@ defmodule EhosContract.Domain.Rules do
   def max_members, do: @max_members
 
   @doc false
+  @spec max_list_depth() :: pos_integer()
+  def max_list_depth, do: @max_list_depth
+
+  @doc false
+  # A type that nests more lists than `max_list_depth/0`, whether a contract's (F2) or a
+  # domain's (D3).
+  @spec list_depth_problems(term()) :: [String.t()]
+  def list_depth_problems(type) do
+    case list_depth(type) do
+      depth when depth > @max_list_depth ->
+        ["a type nests #{depth} lists, and one nests at most #{@max_list_depth}"]
+
+      _depth ->
+        []
+    end
+  end
+
+  defp list_depth({:list, inner}), do: 1 + list_depth(inner)
+  defp list_depth(_type), do: 0
+
+  @doc false
   @spec type_problems(term(), MapSet.t(atom())) :: [String.t()]
   def type_problems(type, _values) when type in @built_in, do: []
 
@@ -690,7 +718,12 @@ defmodule EhosContract.Domain.Rules do
       when is_atom(entity) and entity not in [nil, true, false],
       do: []
 
-  def type_problems({:list, inner}, values), do: type_problems(inner, values)
+  def type_problems({:list, inner} = type, values) do
+    case list_depth_problems(type) do
+      [] -> type_problems(inner, values)
+      problems -> problems
+    end
+  end
 
   def type_problems({:enum, members}, _values) when is_list(members) and members != [] do
     names =
