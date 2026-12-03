@@ -7,7 +7,7 @@ body: |-
       each reference can run out of stack on a small document that nests deeply. The engine writes
       a domain value into each field's schema in full, so a chain of values gave any depth. The
       compiler now refuses a domain value whose schema nests more than 20 levels (D3): each list,
-      each value of fields, and each field that may be null is one level. With at most 8 lists in
+      each value of fields, and each optional or personal field is one level. With at most 8 lists in
       a contract's field and 2 levels for a query's answer, no schema that
       `mix ehos_contract.assistant` writes nests more than 31 levels, so each document still
       validates. A domain with a deeper value no longer compiles. This is a correction to v1, not

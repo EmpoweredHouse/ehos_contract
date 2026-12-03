@@ -387,8 +387,8 @@ defmodule EhosContract.Domain.Rules do
 
     for {value, depth} <- Enum.zip(values, depths), depth > @max_value_depth do
       {"D3: value #{inspect(value.name)} nests #{depth} levels in a JSON Schema, and a value " <>
-         "nests at most #{@max_value_depth}; each list, each value of fields and each field " <>
-         "that may be null is a level", value}
+         "nests at most #{@max_value_depth}; each list, each value of fields and each optional " <>
+         "or personal field is a level", value}
     end
   end
 
