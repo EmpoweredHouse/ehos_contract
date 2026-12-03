@@ -593,6 +593,25 @@ defmodule EhosContract.ContractFieldsTest do
     end
   end
 
+  # #755: the assistant's document nests one `x-ehos-contract-type` object per list, and its
+  # schema bounds the depth at 8.
+  describe "F2: at most 8 lists nested in one type" do
+    defp nested(depth),
+      do: Enum.reduce(1..depth//1, ":string", fn _, inner -> "{:list, #{inner}}" end)
+
+    test "a field type of 9 nested lists is refused" do
+      message =
+        refuse_contract("TooDeep", unit("field :grid, #{nested(9)}"))
+
+      assert message =~
+               "F2: command :close_visit, field :grid: a type nests 9 lists, and one nests at most 8"
+    end
+
+    test "control: a field type of 8 nested lists compiles" do
+      assert %{} = compile_contract("DeepEnough", unit("field :grid, #{nested(8)}"))
+    end
+  end
+
   describe "F5: personal data names a subject's identifier in the same struct" do
     test "a missing, optional or subject-less identifier is refused" do
       message =

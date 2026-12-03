@@ -485,6 +485,49 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # #755: `x-ehos-contract-type` nests one object per list, and a validator that recurses
+  # through a `$ref` can run out of stack on a small document nested deep, so the schema
+  # bounds the depth at what the compiler admits (F2, D3).
+  test "the schema accepts an x-ehos-contract-type of 8 nested lists, and refuses 9" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    [command | _] = decoded()["capabilities"]
+
+    nested = fn depth, leaf ->
+      Enum.reduce(List.duplicate("list", depth), leaf, &%{&1 => &2})
+    end
+
+    assert EhosContract.Domain.Rules.max_list_depth() == 8
+
+    for leaf <- ["string", %{"id" => "patient"}, %{"enum" => ["exam"]}] do
+      validate = fn depth ->
+        field = %{"type" => "string", "x-ehos-contract-type" => nested.(depth, leaf)}
+        capability = put_in(command, ["input", "properties", "patient"], field)
+        JSV.validate(Map.put(decoded(), "capabilities", [capability]), schema)
+      end
+
+      for depth <- 0..8,
+          do: assert({:ok, _} = validate.(depth), "#{depth} lists of #{inspect(leaf)}")
+
+      assert {:error, _} = validate.(9)
+    end
+  end
+
+  # #755: what the schema cannot bound itself, the platform that reads a document does, and
+  # the description names it.
+  test "the schema's description names what the platform bounds" do
+    description =
+      Document.schema_path() |> File.read!() |> Jason.decode!() |> Map.fetch!("description")
+
+    for bound <- [
+          "the document's size in bytes",
+          "context_label",
+          "the number of fields, capabilities, contracts and processes",
+          "how deep a field's schema nests"
+        ] do
+      assert description =~ bound
+    end
+  end
+
   # #717: `$` in a pattern is the end of the input in ECMA-262, and also the place before a
   # final newline in PCRE (JSV) and Python, and before a final "\r", U+0085, U+2028 or U+2029
   # in Java; the schema refuses every character outside a name's set besides, so that each

@@ -1,0 +1,20 @@
+project: ehos_contract
+kind: Fixed
+body: |-
+    The JSON Schema of `ehos.assistant/v1` (`priv/schema/assistant.v1.json`) refuses an
+      `x-ehos-contract-type` that nests more than 8 lists. Before, the schema let this extension's
+      list refer to itself with no limit, and a validator that follows each reference can run out
+      of stack on a small document that nests deeply. The compiler now refuses a type that nests
+      more than 8 lists, such as `{:list, {:list, ...}}`, in a contract (F2) and in a domain's
+      value or entity (D3, D6), so a contract or a domain with such a type no longer compiles.
+      Thus every document that `mix ehos_contract.assistant` writes still validates. How deep a
+      field's own schema nests is still for the platform that reads a document to bound. The
+      schema's description now also names what else that platform bounds and the schema does not:
+      the document's size in bytes, the length of a contract's `context_label`, and the number of
+      contracts and processes. This is a correction to v1, not a new version. If you keep a copy
+      of the schema, copy it again.
+time: 2026-12-03T12:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#755
+    MovesVerdict: "No"

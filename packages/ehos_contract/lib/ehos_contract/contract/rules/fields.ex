@@ -17,7 +17,8 @@ defmodule EhosContract.Contract.Rules.Fields do
   #   other's number, and no value whose invariants it could not keep.
   #   Since #740 a struct, its injected identity counted, has at most
   #   `Domain.Rules.max_fields/0` fields.
-  # - **F2.** A type is well formed: a built-in type, `{:list, type}`, a non-empty
+  # - **F2.** A type is well formed: a built-in type, `{:list, type}` with at most
+  #   `Domain.Rules.max_list_depth/0` lists nested in one type (#755), a non-empty
   #   `{:enum, members}` with no member twice and at most `Domain.Rules.max_members/0`
   #   of them (#740), the name of a domain value, or
   #   `{:id, name}`, the identifier of a domain entity or, since plan DD, L3 (#286), of a
@@ -504,7 +505,13 @@ defmodule EhosContract.Contract.Rules.Fields do
   def type_problems({:id, entity}) when is_atom(entity) and entity not in [nil, true, false],
     do: []
 
-  def type_problems({:list, inner}), do: type_problems(inner)
+  def type_problems({:list, inner} = type) do
+    case Domain.Rules.list_depth_problems(type) do
+      [] -> type_problems(inner)
+      problems -> problems
+    end
+  end
+
   def type_problems({:enum, _} = enum), do: Domain.Rules.type_problems(enum, MapSet.new())
   def type_problems(other), do: ["#{inspect(other)} is not a type"]
 end
