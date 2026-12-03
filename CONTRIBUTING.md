@@ -52,7 +52,9 @@ has a domain, contracts, and implementations that decide and react.
 
 You need these:
 
-- Elixir 1.18 or later, and Erlang/OTP 27.
+- The Elixir and Erlang/OTP of the `newest` pair in `.github/workflows/ci.yml`'s matrix (Elixir 1.20.5 and
+  OTP 29 when this was written). The packages support Elixir 1.18 and OTP 27 and later, but the gate checks the
+  format the pinned Elixir writes, and another version formats a few lines differently.
 - Docker, for PostgreSQL. PostgreSQL listens on port 5433.
 - Optional: read access to EmpoweredHouse's private repository `ehos-tools`. The engine, the
   credential verifier and the graph renderer take their diagram generator from there, in `:dev` only. Without access, the gate does not check the

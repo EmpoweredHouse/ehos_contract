@@ -88,6 +88,13 @@
       enabled: false,
     },
     {
+      // The newest OTP and Elixir move in one pull request: the Elixir is pinned to its patch, and
+      // a new OTP major has no build of an Elixir released before it.
+      matchManagers: ["custom.regex"],
+      matchPackageNames: ["erlang/otp", "elixir-lang/elixir"],
+      groupName: "newest Erlang and Elixir",
+    },
+    {
       // A new commit for a full version's tag an action already had is no new release: either the
       // tag was moved, or a release was replaced. The 3-day delay reads a date the tag's author
       // sets, so it does not guard this. Renovate lists it on the Dependency Dashboard, and a

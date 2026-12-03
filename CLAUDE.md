@@ -188,11 +188,12 @@ count. It happened on 6 August: 24 failures committed. To shorten the output:
 out=$(mix check 2>&1); rc=$?; echo "$out" | tail -4; echo "EXIT=$rc"
 ```
 
-**The format is the one Elixir 1.20.5 writes**: the newest pair CI runs, pinned to its patch in
-`.github/workflows/ci.yml`. CI's `check (newest)` job runs `format --check-formatted` with it, and `check (oldest)`
-runs `mix format` before its gate and commits nothing. Another Elixir formats a few lines differently, so with one
-the gate fails on files no one changed: run the gate with the pinned version. When Renovate's pull request moves
-the pin, the formatting the new version writes goes into that pull request.
+**The format is the one the newest Elixir CI runs writes**: the `newest` pair of `.github/workflows/ci.yml`'s
+matrix, pinned to its patch there. CI's `check (newest)` job runs `format --check-formatted` with it, and
+`check (oldest)` runs `mix format` before its gate and commits nothing. Another Elixir formats a few lines
+differently, so with one the gate fails on files no one changed: run the gate with the version that matrix names.
+Renovate's pull request that moves the pin runs no `mix`; a maintainer runs `mix format` in `sandbox/` and in each
+package with the new version and pushes what it changes to that pull request.
 
 **`mix run` with `MIX_ENV=test` writes outside the Ecto sandbox** (the test transaction, not the `sandbox/`
 directory). The Ecto sandbox covers tests, not Mix tasks, so one `MIX_ENV=test mix run -e '...'` leaves rows in

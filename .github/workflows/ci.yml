@@ -71,10 +71,9 @@ jobs:
     # The oldest Elixir and OTP the packages support and the newest released. The
     # floor is Elixir 1.18 (each `mix.exs`) and OTP 27, which `oidcc` in the credential
     # verifier needs. Code is formatted as the newest pair formats it, so the newest
-    # Elixir is pinned to its patch: a new one may format a few lines differently, and
-    # Renovate's pull request for it is where that change lands. On a pull request the
-    # newest also runs the suite
-    # on the newest Spark the engine's range admits.
+    # Elixir is pinned to its patch: a new one may format a few lines differently, and a
+    # maintainer pushes that formatting to the pull request that moves the pin. On a pull
+    # request the newest also runs the suite on the newest Spark the engine's range admits.
     strategy:
       fail-fast: false
       matrix:
