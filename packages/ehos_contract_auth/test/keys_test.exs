@@ -236,7 +236,7 @@ defmodule EhosContract.Auth.KeysTest do
       Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
 
       # No comment, and one a host wrote that is not a version: neither is trusted.
-      for oldest <- ["'6'", "NULL", "'the decisions of each call'"] do
+      for oldest <- ["'6'", "NULL", "'the decisions of each call'", "'0'", "'-1'"] do
         Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS #{oldest}")
 
         assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()

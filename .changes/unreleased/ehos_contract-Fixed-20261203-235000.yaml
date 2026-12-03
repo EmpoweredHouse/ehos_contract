@@ -3,8 +3,8 @@ kind: Fixed
 body: |-
     `EhosContract.Actor.credential/4` holds the subject to the rule of `client_id`.
       It raises `ArgumentError` on a subject that is not UTF-8, has a NUL or is longer than 255
-      bytes. Before, a subject longer than about 2.7 KB made the insert of each row of the call
-      fail, and a subject of 256 bytes to about 2.7 KB was accepted. That subject is now refused.
+      bytes. Before, a subject with a NUL, not UTF-8 or longer than about 2.7 KB made the insert
+      of each row of the call fail, and a subject of 256 bytes to about 2.7 KB was accepted. That subject is now refused.
 time: 2026-12-03T23:50:00.000000+01:00
 custom:
     Breaking: "No"

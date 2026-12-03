@@ -299,7 +299,7 @@ defmodule EhosContract.Migrations do
   defp oldest!(repo, recorded) do
     with %{rows: [[comment]]} when is_binary(comment) <-
            repo.query!(@oldest_query, [], log: false),
-         {oldest, ""} <- Integer.parse(comment) do
+         {oldest, ""} when oldest >= @initial_version <- Integer.parse(comment) do
       oldest
     else
       _none -> recorded

@@ -101,7 +101,7 @@ defmodule EhosContract.BootTest do
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
 
     # No comment, and one a host wrote that is not a version: neither is trusted.
-    for oldest <- ["NULL", "'the commands each call leaves'"] do
+    for oldest <- ["NULL", "'the commands each call leaves'", "'0'", "'-1'"] do
       Repo.query!("COMMENT ON TABLE ehos_contract_commands IS #{oldest}")
 
       assert {:error, {{%ArgumentError{message: message}, _}, _}} =

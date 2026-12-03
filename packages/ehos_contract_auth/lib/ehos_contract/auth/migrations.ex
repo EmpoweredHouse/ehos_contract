@@ -144,7 +144,7 @@ defmodule EhosContract.Auth.Migrations do
   defp newer!(repo, recorded, opts) do
     oldest =
       with %{rows: [[comment]]} when is_binary(comment) <- read!(repo, @oldest_query, opts),
-           {oldest, ""} <- Integer.parse(comment) do
+           {oldest, ""} when oldest >= @initial_version <- Integer.parse(comment) do
         oldest
       else
         _none_or_not_a_version -> recorded
