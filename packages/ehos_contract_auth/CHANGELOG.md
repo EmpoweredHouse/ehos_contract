@@ -37,6 +37,26 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.21.1] - 2026-12-03
+
+### Changed
+
+- Requires `ehos_contract` 0.21.1 instead of 0.21.0. (EmpoweredHouse/ehos_contract#740)
+
+### Fixed
+
+- When `mix ehos_contract.bundle` refuses a bundle, it removes only the files and directories
+  that the run made. Before, it removed `bundle.json`, the manifest, `ehos.assistant.json` and
+  all of `graph/` by name, also a file or a `graph/` that another process wrote into the output
+  directory during the run. Before it removes a file in `graph/`, it checks that `graph/` is
+  still a directory and not a link. It also removes a file whose write failed half way. (EmpoweredHouse/ehos_contract#743)
+- `mix ehos_contract.bundle` writes the manifest only as a new file, as it writes the other
+  files of the bundle. If another process wrote a manifest into the output directory during
+  the run, the task refuses the bundle and keeps that file. The task makes the output
+  directory itself, and a refusal removes the directories that the run made above it. If
+  another process made the output directory during the run, the task refuses the bundle and
+  does not remove that directory. (EmpoweredHouse/ehos_contract#753)
+
 ## [0.21.0] - 2026-12-02
 
 ### Changed
