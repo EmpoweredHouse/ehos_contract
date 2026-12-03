@@ -199,8 +199,9 @@ install Elixir 1.18.4 with OTP 27 for this repository, or run the gate as CI's `
 2. Run `MIX_ENV=test mix format` in `sandbox/` and in each package (in `:dev`, the packages ask for their
    private dependencies).
 3. Run the gate.
-4. `git restore` each file that `git status --porcelain` shows modified, and check that `git diff --quiet` then
-   exits with 0. If the gate failed, do this before you fix anything, commit the fix, and start again at step 2.
+4. From the repository root, since the paths `git status --porcelain` prints are relative to it, `git restore`
+   each file it shows modified, and check that `git diff --quiet` then exits with 0. If the gate failed, do this
+   before you fix anything, commit the fix, and start again at step 2.
 
 This cannot check your own files against 1.18.4: `check (oldest)` does, and its diff is the one to apply.
 
