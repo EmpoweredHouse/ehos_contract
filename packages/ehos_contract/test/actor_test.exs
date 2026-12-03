@@ -72,7 +72,8 @@ defmodule EhosContract.ActorTest do
           [act: chain(5)],
           [client_id: String.duplicate("a", 256)],
           [act: %{"sub" => String.duplicate("a", 256)}],
-          [act: %{"sub" => "assistant-3", "client_id" => String.duplicate("a", 256)}]
+          [act: %{"sub" => "assistant-3", "client_id" => String.duplicate("a", 256)}],
+          [clientid: "assistant"]
         ] do
       assert_raise ArgumentError, fn -> Actor.credential("u-anna", [], %{}, opts) end
     end

@@ -105,6 +105,8 @@ defmodule EhosContract.Actor do
         ]) :: t()
   def credential(subject, capabilities, scopes \\ %{}, opts \\ []) when is_binary(subject) do
     capabilities = MapSet.new(capabilities)
+    # A misspelt option would leave the log without the client, and nothing would say so.
+    opts = Keyword.validate!(opts, [:client_id, :act])
 
     # The subject is who the actor is: its label in the log, and the space its
     # idempotency keys live in. An empty one would be one actor for every credential
