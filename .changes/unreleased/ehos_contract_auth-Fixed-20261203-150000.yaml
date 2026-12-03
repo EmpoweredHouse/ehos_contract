@@ -1,0 +1,15 @@
+project: ehos_contract_auth
+kind: Fixed
+body: |-
+    `mix ehos_contract.bundle` writes the manifest only as a new file, as it writes the other
+      files of the bundle. If another process wrote a manifest into the output directory during
+      the run, the task refuses the bundle and keeps that file. The task makes the output
+      directory itself, so it never removes a directory that another process made. It refuses an
+      output directory, or a directory above it, that any user can write to and that has no
+      sticky bit. If your output directory is such a directory, remove the permission
+      (`chmod o-w`), or choose another directory.
+time: 2026-12-03T15:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#753
+    MovesVerdict: "No"

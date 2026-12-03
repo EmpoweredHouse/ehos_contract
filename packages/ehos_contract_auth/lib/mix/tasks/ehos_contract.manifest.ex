@@ -49,35 +49,12 @@ defmodule Mix.Tasks.EhosContract.Manifest do
         output -> output
       end
 
-    source =
-      case opts[:ehos_yaml] do
-        nil ->
-          Path.join(project_dir(), "ehos.yaml")
-
-        "" ->
-          Mix.raise(
-            "say which ehos.yaml to read: --ehos-yaml <file>, or leave it out for the project's"
-          )
-
-        source ->
-          source
-      end
+    source = source!(opts[:ehos_yaml])
 
     if same_file?(output, source),
       do: Mix.raise("--output names the ehos.yaml it is made from: #{source}")
 
-    ehos_yaml = read_ehos_yaml!(source, opts[:ehos_yaml] == nil)
-
-    Mix.Task.run("compile")
-    Application.load(:ehos_contract)
-    EhosContract.Registry.load!()
-
-    document =
-      Manifest.build(
-        ehos_yaml,
-        EhosContract.Registry.domains(),
-        EhosContract.Registry.contracts()
-      )
+    document = document!(opts[:ehos_yaml])
 
     # Again, just before the write: a link made to ehos.yaml while the project compiled, or an
     # output that did not exist when it was first looked at, is judged now.
@@ -90,6 +67,37 @@ defmodule Mix.Tasks.EhosContract.Manifest do
   rescue
     error in ArgumentError -> Mix.raise(Exception.message(error))
   end
+
+  @doc false
+  # The manifest of the project, from the `ehos.yaml` that `--ehos-yaml` names, or the project's
+  # when it is `nil`, without writing it: `mix ehos_contract.bundle` writes it as it writes the
+  # other files of a bundle.
+  @spec document!(String.t() | nil) :: map()
+  def document!(ehos_yaml_option) do
+    ehos_yaml = ehos_yaml_option |> source!() |> read_ehos_yaml!(ehos_yaml_option == nil)
+
+    Mix.Task.run("compile")
+    Application.load(:ehos_contract)
+    EhosContract.Registry.load!()
+
+    Manifest.build(
+      ehos_yaml,
+      EhosContract.Registry.domains(),
+      EhosContract.Registry.contracts()
+    )
+  rescue
+    error in ArgumentError -> Mix.raise(Exception.message(error))
+  end
+
+  defp source!(nil), do: Path.join(project_dir(), "ehos.yaml")
+
+  defp source!(""),
+    do:
+      Mix.raise(
+        "say which ehos.yaml to read: --ehos-yaml <file>, or leave it out for the project's"
+      )
+
+  defp source!(source), do: source
 
   @known ~w(--output --ehos-yaml)
 

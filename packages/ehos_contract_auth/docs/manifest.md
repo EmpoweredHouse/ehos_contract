@@ -51,7 +51,11 @@ opens to an AI assistant is not in the bundle. `mix ehos_contract.graph --output
 `mix ehos_contract.assistant` write all the domains of the project.
 
 The task refuses a directory that is not empty, so an old graph document does not go with the
-bundle. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
+bundle. It also refuses an output directory, or a directory above it, that any user can write
+to and that has no sticky bit. Another user could put a link there in place of a file that the
+task writes or removes. To fix it, remove the permission (`chmod o-w`), or choose another
+directory. The task trusts the group of a directory: it does not refuse a directory that only
+the group can write to. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
 carries unchanged. The schema keeps each file to 1048576 bytes or fewer. The task also checks the
 two rules that EHOS keeps beside that schema:
 

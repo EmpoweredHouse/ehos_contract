@@ -257,6 +257,48 @@ defmodule EhosContract.Auth.BundleTaskTest do
     assert length(File.ls!(elsewhere)) == 2
   end
 
+  # Another user who can write to a directory without the sticky bit can rename what is in it, and
+  # put a link in its place.
+  describe "a directory any user can write to" do
+    test "above the output directory is refused, and the run leaves no directory", %{
+      tmp_dir: dir
+    } do
+      shared = Path.join(dir, "shared")
+      File.mkdir!(shared)
+      File.chmod!(shared, 0o777)
+      out = Path.join(shared, "bundle")
+
+      assert refused(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]) ==
+               "any user can write to #{shared}, which has no sticky bit, so another user could " <>
+                 "put a link in place of a file the bundle writes; remove that permission " <>
+                 "(chmod o-w), or write the bundle elsewhere"
+
+      refute File.exists?(out)
+    end
+
+    test "as the output directory is refused, and left as it was", %{tmp_dir: dir} do
+      out = Path.join(dir, "bundle")
+      File.mkdir!(out)
+      File.chmod!(out, 0o777)
+
+      assert refused(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)]) =~
+               "any user can write to #{out}, which has no sticky bit"
+
+      assert File.ls!(out) == []
+    end
+
+    # As /tmp is: the next step runs, and refuses a project with no contracts.
+    test "is taken when it has the sticky bit", %{tmp_dir: dir} do
+      shared = Path.join(dir, "shared")
+      File.mkdir!(shared)
+      # Erlang's change_mode drops the sticky bit.
+      {"", 0} = System.cmd("chmod", ["1777", shared])
+
+      assert refused(["--output-dir", Path.join(shared, "bundle"), "--ehos-yaml", ehos_yaml(dir)]) ==
+               "no EhosContract.Domain is registered"
+    end
+  end
+
   test "an assistant document another process wrote first stays", %{tmp_dir: dir} do
     clinic(:bundle_raced_assistant, "#{inspect(__MODULE__)}.RacedAssistantDomain", :listed)
     {message, out} = refused_meanwhile(dir, [{@assistant, "theirs"}])
