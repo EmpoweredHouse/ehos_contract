@@ -24,7 +24,7 @@ The claims that EHOS writes:
 | Claim | What it holds | Checked by `verify/2` |
 | --- | --- | --- |
 | `iss` | the issuer: the public address of EHOS | equal to the configured `issuer` |
-| `sub` | who the credential is for: an opaque identifier | a string that is not blank and has no NUL |
+| `sub` | who the credential is for: an opaque identifier | a string of 255 bytes or fewer that is not blank and has no NUL |
 | `aud` | `<application>/<environment>`, as one string | equal to the configured `audience` |
 | `iat` | when EHOS issued it | not checked |
 | `exp` | when it expires | later than now, and 15 minutes from now or sooner |
@@ -87,7 +87,7 @@ tells where the engine writes them.
 | 5 | `aud` is not exactly the configured audience, as one string | `:wrong_audience` |
 | 6 | `exp` is not later than now, or is missing | `:expired` |
 | 7 | `exp` is more than 15 minutes from now | `:bad_signature` |
-| 8 | `sub` is not a string, is blank or has a NUL | `:bad_signature` |
+| 8 | `sub` is not a string, is blank, has a NUL or is longer than 255 bytes | `:bad_signature` |
 | 8 | `cap` is not a list of strings, or `scp` has another form | `:bad_signature` |
 | 8 | `client_id` is not a string, is blank, has a NUL or is longer than 255 bytes | `:bad_signature` |
 | 8 | `act` is not an object with a `sub` at each level, has more than 4 levels, or has a `sub` or `client_id` that `client_id` would fail | `:bad_signature` |

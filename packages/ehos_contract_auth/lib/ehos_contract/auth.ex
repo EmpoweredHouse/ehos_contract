@@ -53,7 +53,8 @@ defmodule EhosContract.Auth do
       one EHOS issues, whoever signed it.
 
   Anything that is not a well-formed credential in this form — not a JWT, no
-  `kid`, a `crit` header, a `sub` that is not a string or is blank, a `cap` that is not
+  `kid`, a `crit` header, a `sub` that is not a string, is blank or is longer than 255
+  bytes, a `cap` that is not
   a list of strings, a `client_id` that is not a non-empty string, an `act` that is not
   an object with a `sub` — is
   `:bad_signature`: it is not something EHOS signed, whatever its bytes say.
@@ -488,12 +489,9 @@ defmodule EhosContract.Auth do
 
   # The claims' shapes are checked here, and the members' by `Actor.credential/4`,
   # whose ArgumentError is the one thing rescued: any other exception is a defect in
-  # this code, not a credential to refuse.
-  # A subject with a NUL is not EHOS's either: no text column holds it, and it names the actor
-  # in every row (#66).
+  # this code, not a credential to refuse. That includes a subject with a NUL or past
+  # 255 bytes: no row could name the actor (#66, #771).
   defp actor(%{"sub" => sub, "cap" => cap} = claims) when is_binary(sub) and is_list(cap) do
-    if String.contains?(sub, <<0>>), do: raise(ArgumentError, "a NUL in sub")
-
     {:ok,
      Actor.credential(sub, cap, Map.get(claims, "scp", %{}),
        client_id: claims["client_id"],

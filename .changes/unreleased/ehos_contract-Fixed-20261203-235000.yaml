@@ -1,0 +1,12 @@
+project: ehos_contract
+kind: Fixed
+body: |-
+    `EhosContract.Actor.credential/4` refuses a subject that no row of the log can name.
+      It raises `ArgumentError` on a subject that is not UTF-8, has a NUL or is longer than 255
+      bytes, as it does for `client_id`. Before, such a subject made the insert of each row of
+      the call fail.
+time: 2026-12-03T23:50:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#771
+    MovesVerdict: "No"

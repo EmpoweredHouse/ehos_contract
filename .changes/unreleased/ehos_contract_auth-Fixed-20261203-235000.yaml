@@ -1,0 +1,11 @@
+project: ehos_contract_auth
+kind: Fixed
+body: |-
+    `EhosContract.Auth.verify/2` refuses a credential whose `sub` is longer than 255 bytes.
+      It returns `{:error, :bad_signature}`. Before, the credential was accepted, and the insert
+      of its decision row failed, so each call with it failed.
+time: 2026-12-03T23:50:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#771
+    MovesVerdict: "No"
