@@ -31,7 +31,7 @@ The claims that EHOS writes:
 | `jti` | an identifier of this credential | not checked |
 | `cap` | the capabilities, sorted | a list of strings |
 | `scp` | for each scoped capability, the values that it grants, by field | a map of capability to `%{field => [value]}`, all strings, or no claim |
-| `client_id` | the client that EHOS issued the credential to | a string that is not blank and has no NUL, or no claim |
+| `client_id` | the client that EHOS issued the credential to | a string of 255 bytes or fewer that is not blank and has no NUL, or no claim |
 | `act` | the party that acts for the subject: its `sub`, and its `client_id` and `act` if it has them | an object with a `sub` at each level, at most 4 levels, or no claim |
 
 Example claims, with `iss`, `iat`, `exp` and `jti` left out:
@@ -89,8 +89,8 @@ tells where the engine writes them.
 | 7 | `exp` is more than 15 minutes from now | `:bad_signature` |
 | 8 | `sub` is not a string, is blank or has a NUL | `:bad_signature` |
 | 8 | `cap` is not a list of strings, or `scp` has another form | `:bad_signature` |
-| 8 | `client_id` is not a string, is blank or has a NUL | `:bad_signature` |
-| 8 | `act` has no `sub` at a level, or has more than 4 levels | `:bad_signature` |
+| 8 | `client_id` is not a string, is blank, has a NUL or is longer than 255 bytes | `:bad_signature` |
+| 8 | `act` is not an object with a `sub` at each level, has more than 4 levels, or has a `sub` or `client_id` that `client_id` would fail | `:bad_signature` |
 
 - **An unknown `kid` starts an early fetch of the keys**, at most one time in 30 seconds. Then
   `verify/2` looks for the key again. A credential that EHOS signed with a new key thus gets in

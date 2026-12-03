@@ -44,6 +44,9 @@ defmodule EhosContract.Actor do
   # credential write an unbounded map into every row.
   @max_act_depth 4
 
+  # The longest `client_id`, or `sub` or `client_id` of an `act`, in bytes (#768).
+  @max_name_bytes 255
+
   @typedoc """
   The values a credential grants a scoped capability, per dimension, as sorted
   strings: `%{"fulfilment.open_pick_lists_for_warehouse" => %{"warehouse_id" => ["7"]}}`.
@@ -223,13 +226,24 @@ defmodule EhosContract.Actor do
     do: raise(ArgumentError, "a credential's act is a map with a sub, as a string")
 
   # A NUL and bytes that are not UTF-8 are refused too: no text column and no `jsonb`
-  # value holds them, and the row every call writes would fail.
+  # value holds them, and the row every call writes would fail. The length is bounded
+  # as an idempotency key's is, since every row of the call copies the name.
   defp name!(name, what) do
     cond do
-      not String.valid?(name) -> raise ArgumentError, "#{what} is UTF-8"
-      String.trim(name) == "" -> raise ArgumentError, "#{what} is not blank"
-      String.contains?(name, <<0>>) -> raise ArgumentError, "#{what} holds no NUL"
-      true -> name
+      not String.valid?(name) ->
+        raise ArgumentError, "#{what} is UTF-8"
+
+      String.trim(name) == "" ->
+        raise ArgumentError, "#{what} is not blank"
+
+      String.contains?(name, <<0>>) ->
+        raise ArgumentError, "#{what} holds no NUL"
+
+      byte_size(name) > @max_name_bytes ->
+        raise ArgumentError, "#{what} is at most #{@max_name_bytes} bytes"
+
+      true ->
+        name
     end
   end
 

@@ -69,13 +69,18 @@ defmodule EhosContract.ActorTest do
           [act: %{"sub" => 3}],
           [act: %{"sub" => "assistant-3", "act" => "agent-9"}],
           [act: %{"sub" => "assistant-3", "client_id" => ""}],
-          [act: chain(5)]
+          [act: chain(5)],
+          [client_id: String.duplicate("a", 256)],
+          [act: %{"sub" => String.duplicate("a", 256)}],
+          [act: %{"sub" => "assistant-3", "client_id" => String.duplicate("a", 256)}]
         ] do
       assert_raise ArgumentError, fn -> Actor.credential("u-anna", [], %{}, opts) end
     end
 
-    # Control: four levels are kept.
+    # Control: four levels are kept, and a name of 255 bytes.
     assert Actor.credential("u-anna", [], %{}, act: chain(4)).act == chain(4)
+    longest = String.duplicate("a", 255)
+    assert Actor.credential("u-anna", [], %{}, client_id: longest).client_id == longest
   end
 
   # An act `levels` deep: a party acting for the subject, another acting for that one, ...
