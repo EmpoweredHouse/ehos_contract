@@ -1,0 +1,1 @@
+pre-pr-review: correctness and security, 2 rounds (8522035f, 7f987db6). Round 1: 4 findings fixed (7f987db6). Round 2: 4 findings fixed (HEAD): private deps in all packages, a red gate before step 4, own files not checked against 1.18.4, untracked files. Skills: ehos-dev:elixir, ehos-dev:elixir-anti-patterns-review (no Elixir in range). Gate not run: docs only.
