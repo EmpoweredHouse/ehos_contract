@@ -54,10 +54,15 @@ defmodule EhosContract.Migrations do
   command's row, through which client a credential's actor issued it and who acted
   for its subject (`EhosContract.Actor`); rows written before it have neither.
 
-  **A version that removes a column stops the release before it.** The engine refuses
-  to start on storage newer than its own version, since a node of the older release
-  would write the removed columns on every append. So a deploy that migrates to a new
-  version stops the nodes of the old release first.
+  **A version that removes a column stops the release before it.** A node of the
+  older release would write the removed columns on every append. So each version
+  records, beside itself, the oldest version of the engine that runs on it: a version
+  that only adds keeps the one of the version before it, and a version that removes
+  or renames records itself. The engine refuses to start on storage whose oldest
+  version is newer than its own, and a deploy that migrates to such a version stops
+  the nodes of the old release first. Version 8 only adds, so a release of version 8
+  or later starts on storage that a newer release only added to. A release before
+  version 8 does not read this, and refuses any newer storage.
 
   **The mechanism exists at version 1, when there is nothing to upgrade from.**
   That is the point of building it now: the first schema change is the moment it
@@ -123,8 +128,25 @@ defmodule EhosContract.Migrations do
 
   use Ecto.Migration
 
+  require Logger
+
   @initial_version 1
   @current_version 8
+
+  # The oldest version of the engine that runs on storage at each version, where it is
+  # not that version itself: a version that only adds nullable columns keeps the one
+  # of the version before it (#770). Recorded beside the version, since an older
+  # release cannot know what a newer version did.
+  @oldest_runs_on %{8 => 7}
+
+  # Since version 8, on `ehos_contract_commands`, in `current_schema()` as the version.
+  @oldest_query """
+  SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+  FROM pg_class
+  JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+  WHERE pg_class.relname = 'ehos_contract_commands'
+  AND pg_namespace.nspname = current_schema()
+  """
 
   # Under either name: versions 1 to 6 are recorded on `eh_os_contract_events`, the
   # table's name until version 7 renames it (#428), and the comment moves with it.
@@ -221,7 +243,9 @@ defmodule EhosContract.Migrations do
   # version 3 (plan DD, P2h, #221): a newer version may remove a column this release
   # writes, as V03 removes `process` and `instance_id`, and every append would fail.
   # Until V03 every version only added, and a node of the older release ran on newer
-  # storage. Called when the engine starts, with the host's repo, outside any
+  # storage. Since V08 a version records the oldest release that runs on it, and newer
+  # storage that records this release or an older one starts it, with a warning
+  # (#770). Called when the engine starts, with the host's repo, outside any
   # migration. Raises `ArgumentError` naming both versions and what to do, and a
   # database it cannot ask raises as itself, never as missing storage.
   @doc false
@@ -240,6 +264,25 @@ defmodule EhosContract.Migrations do
                 "EhosContract.Migrations.up(version: #{@current_version}) and run it"
 
       recorded when recorded > @current_version ->
+        newer!(repo, recorded)
+
+      @current_version ->
+        :ok
+    end
+  end
+
+  # Storage a newer release migrated: this release runs on it when that version
+  # records this one or an older as the oldest that runs on it (#770).
+  defp newer!(repo, recorded) do
+    case oldest!(repo, recorded) do
+      oldest when oldest <= @current_version ->
+        Logger.warning(
+          "the database's ehos_contract storage is at version #{recorded}, newer than " <>
+            "version #{@current_version}, which this release knows; it records that " <>
+            "version #{oldest} and later run on it, so this release starts"
+        )
+
+      _newer ->
         raise ArgumentError,
               "the database's ehos_contract storage is at version #{recorded}, newer than " <>
                 "version #{@current_version}, which this release of ehos_contract knows: " <>
@@ -247,9 +290,15 @@ defmodule EhosContract.Migrations do
                 "removed. Run the release that migrated it, or roll the storage back with " <>
                 "EhosContract.Migrations.down(version: #{@current_version + 1}) from that " <>
                 "release"
+    end
+  end
 
-      @current_version ->
-        :ok
+  # The oldest version that runs on the storage, as its version records it; storage of
+  # a version that recorded none, before version 8, is its own.
+  defp oldest!(repo, recorded) do
+    case repo.query!(@oldest_query, [], log: false) do
+      %{rows: [[oldest]]} when is_binary(oldest) -> String.to_integer(oldest)
+      _none -> recorded
     end
   end
 
@@ -324,6 +373,8 @@ defmodule EhosContract.Migrations do
 
   defp record_version(version) do
     execute("COMMENT ON TABLE ehos_contract_events IS '#{version}'")
+    oldest = Map.get(@oldest_runs_on, version, version)
+    execute("COMMENT ON TABLE ehos_contract_commands IS '#{oldest}'")
   end
 
   # A `DO` block renaming every constraint, index, trigger, function, table, sequence

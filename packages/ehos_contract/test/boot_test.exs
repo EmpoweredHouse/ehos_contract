@@ -72,6 +72,7 @@ defmodule EhosContract.BootTest do
   # failing on every append. A deploy stops the old nodes before it migrates.
   test "storage a newer release migrated stops the boot, saying it is newer" do
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '9'")
 
     assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
 
@@ -81,6 +82,27 @@ defmodule EhosContract.BootTest do
 
     assert EhosContract.TestRepo.all(EhosContract.Deployment) == [],
            "refused before anything is recorded"
+  end
+
+  # Issue #770: a newer version that only adds records an older release as the oldest
+  # that runs on it, and that release starts, saying so.
+  test "storage a newer release only added to lets the boot through, with a warning" do
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '8'")
+
+    log = ExUnit.CaptureLog.capture_log(fn -> assert start_supervised!(EhosContract) end)
+
+    assert log =~
+             "storage is at version 9, newer than version 8, which this release knows; it " <>
+               "records that version 8 and later run on it, so this release starts"
+  end
+
+  test "storage of a newer version that records no oldest release stops the boot" do
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS NULL")
+
+    assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
+    assert message =~ "storage is at version 9, newer than version 8"
   end
 
   # Before 0.3.0 the versions ran to 5 with another meaning; a database that kept one

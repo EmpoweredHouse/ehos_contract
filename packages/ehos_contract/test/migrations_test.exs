@@ -69,6 +69,11 @@ defmodule EhosContract.MigrationsTest do
     one("SELECT obj_description('public.#{p()}_events'::regclass, 'pg_class')")
   end
 
+  # The oldest version of the engine that runs on the storage, as it records it (#770).
+  defp oldest do
+    one("SELECT obj_description('public.#{p()}_commands'::regclass, 'pg_class')")
+  end
+
   # Names under the prefix V07 gives them, whichever the database has.
   defp renamed(names),
     do: Enum.map(names, &String.replace_prefix(&1, "eh_os_contract_", "ehos_contract_"))
@@ -108,6 +113,7 @@ defmodule EhosContract.MigrationsTest do
     assert EhosContract.Migrations.initial_version() == 1
     assert EhosContract.Migrations.current_version() == 8
     assert version() == "8"
+    assert oldest() == "7", "V08 only adds, so a release of version 7 runs on it"
 
     # Issue #768: a command's row names the client and who acted, both nullable.
     assert Repo.query!("""
@@ -347,6 +353,7 @@ defmodule EhosContract.MigrationsTest do
     migrate(:up, all: true)
 
     assert version() == "8"
+    assert oldest() == "7"
     assert inputs?()
     assert runs_columns() == %{events: [], commands: []}
     assert words_columns() == ["text_digest", "text_digests"]
