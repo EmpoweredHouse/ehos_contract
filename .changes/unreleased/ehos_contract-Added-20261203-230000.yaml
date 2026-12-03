@@ -3,6 +3,7 @@ kind: Added
 body: |-
     The log records which client made each call, and who acted for the subject.
       `EhosContract.Actor.credential/4` takes `client_id:` and `act:`, and the actor keeps them.
+      It raises `ArgumentError` on a name longer than 255 bytes and on an option it does not take.
       Dispatch, `record/3`, `call/3` and `erase/3` write them to the metadata of each event that
       the call appends, as the keys `"client_id"` and `"act"`. They also write them to the row of
       each command in `ehos_contract_commands`, in two new columns. An actor without a client

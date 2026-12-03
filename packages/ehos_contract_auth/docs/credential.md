@@ -32,7 +32,7 @@ The claims that EHOS writes:
 | `cap` | the capabilities, sorted | a list of strings |
 | `scp` | for each scoped capability, the values that it grants, by field | a map of capability to `%{field => [value]}`, all strings, or no claim |
 | `client_id` | the client that EHOS issued the credential to | a string of 255 bytes or fewer that is not blank and has no NUL, or no claim |
-| `act` | the party that acts for the subject: its `sub`, and its `client_id` and `act` if it has them | an object with a `sub` at each level, at most 4 levels, or no claim |
+| `act` | the party that acts for the subject: its `sub`, and its `client_id` and `act` if it has them | an object with a `sub` at each level, at most 4 levels, each `sub` and `client_id` held to the rule of `client_id`, or no claim |
 
 Example claims, with `iss`, `iat`, `exp` and `jti` left out:
 
