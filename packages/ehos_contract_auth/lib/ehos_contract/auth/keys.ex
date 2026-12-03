@@ -440,8 +440,26 @@ defmodule EhosContract.Auth.Keys do
       development: nil
     }
 
+    check_storage!(state.repo)
     :ets.insert(name, {@next, state.clock, nil})
     {:ok, state, {:continue, :start}}
+  end
+
+  # Storage at another version stops the start, as the engine's does: each call would
+  # fail on its decision row (#769). A database that cannot answer, or a repo not yet
+  # started, does not, as in `load/1`: the keys still come from EHOS, and the first
+  # call says what is wrong.
+  defp check_storage!(repo) do
+    {:ok, :ok} = bounded(repo, fn -> EhosContract.Auth.Migrations.check!(repo) end)
+  rescue
+    refusal in ArgumentError ->
+      reraise refusal, __STACKTRACE__
+
+    exception ->
+      Logger.error(
+        "ehos_contract_auth could not read the version of its storage: " <>
+          Exception.message(exception)
+      )
   end
 
   @impl GenServer

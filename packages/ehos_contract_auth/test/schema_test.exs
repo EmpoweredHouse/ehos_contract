@@ -171,6 +171,17 @@ defmodule EhosContract.Auth.SchemaTest do
     version
   end
 
+  # The oldest version that runs on the storage, as it records it (#769).
+  defp oldest(schema) do
+    [[oldest]] =
+      admin!([
+        {"SELECT obj_description(to_regclass($1), 'pg_class')",
+         [schema <> ".ehos_contract_auth_decisions"]}
+      ])
+
+    oldest
+  end
+
   # Every table, index and constraint of `schema` under a prefix, by name.
   defp named(schema, prefix) do
     admin!([
@@ -226,6 +237,7 @@ defmodule EhosContract.Auth.SchemaTest do
     migrate(:up)
     assert tables(schema) == @tables
     assert version(schema) == "5"
+    assert oldest(schema) == "4", "V05 only adds, so a release of version 4 runs on it"
 
     # A host's second call reads the schema's "5", and creates nothing twice.
     assert Ecto.Migrator.up(SchemaRepo, 2, Host, log: false) == :ok

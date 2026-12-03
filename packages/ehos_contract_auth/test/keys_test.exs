@@ -205,6 +205,62 @@ defmodule EhosContract.Auth.KeysTest do
     end
   end
 
+  # Issue #769: each call writes a decision row, so storage at another version would
+  # fail every call. DDL is transactional, so the sandbox rolls each comment back.
+  describe "the storage's version" do
+    test "an older version stops the start, saying what to run" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '4'")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+
+      assert message =~
+               "storage is at version 4, and this release needs version 5: add a migration " <>
+                 "calling EhosContract.Auth.Migrations.up(version: 5)"
+    end
+
+    test "no storage stops the start, saying to migrate" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS NULL")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+      assert message =~ "has no ehos_contract_auth storage in its current schema"
+    end
+
+    test "a newer version that records a newer oldest release stops the start" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '6'")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+      assert message =~ "storage is at version 6, newer than version 5"
+    end
+
+    test "a newer version that only added starts, with a warning" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '5'")
+
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []})) end)
+
+      assert log =~
+               "storage is at version 6, newer than version 5, which this release knows; it " <>
+                 "records that version 5 and later run on it, so this release starts"
+    end
+
+    test "control: storage at the release's version starts without a word of it" do
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []})) end)
+      refute log =~ "storage"
+    end
+  end
+
+  # The start is refused before any fetch, so the plug answers nothing.
+  defp start_refused do
+    start_supervised(
+      {Keys,
+       name: :keys_versioned,
+       url: "https://ehos.test/.well-known/jwks.json",
+       repo: Repo,
+       plug: &Req.Test.json(&1, %{"keys" => []})}
+    )
+  end
+
   # A real socket, not a plug: the step this guards against is Finch's, whose
   # receive timeout starts again with every read. A byte a second never trips the
   # three-second one, so only the deadline can end this fetch.
