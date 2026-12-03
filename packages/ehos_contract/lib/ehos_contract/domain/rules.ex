@@ -29,7 +29,8 @@ defmodule EhosContract.Domain.Rules do
   # for either, and one declared twice gave the JSON Schema the later definition with
   # the earlier one's `required`. Since #740, a value and an entity have at most
   # `max_fields/0` fields, and **D3** refuses an enum of more than `max_members/0`. Since
-  # #755, **D3** refuses a type that nests more than `max_list_depth/0` lists.
+  # #755, **D3** refuses a type that nests more than `max_list_depth/0` lists, and since
+  # #763 a value whose JSON Schema nests more than `max_value_depth/0` levels.
   #
   # **D4**, since the review of the domain's `name:`: an actor's name is snake_case, as a
   # contract's names are (N1). A person's is a role, `<domain>.<actor>`, in the manifest
@@ -352,6 +353,13 @@ defmodule EhosContract.Domain.Rules do
   # depth at the same number (#755): a validator that recurses through a `$ref` can run out
   # of stack on a small document nested deep.
   @max_list_depth 8
+
+  # How many levels the JSON Schema of one value nests, at most: each list, each value of
+  # fields and each field that may be null (optional, or personal and so erased from a
+  # query's row) is one. A contract's field adds at most 1 for null and `@max_list_depth`
+  # lists around a value, and a query's answer 2 more, so no field's schema in the
+  # assistant's document nests more than 31 levels, the depth its schema admits (#763).
+  @max_value_depth 20
   @numeric [:integer, :decimal]
 
   @doc false
@@ -368,8 +376,64 @@ defmodule EhosContract.Domain.Rules do
     by_name = Map.new(values, &{&1.name, &1})
     shape = Enum.flat_map(values, &value_shape(&1, names, contexts, aliases, by_name))
     options = Enum.flat_map(values, &field_options(&1, subjects, by_name))
-    shape ++ options ++ cycles(values, names)
+    shape ++ options ++ cycles(values, names) ++ too_deep(values, by_name)
   end
+
+  defp too_deep(values, by_name) do
+    {depths, _memo} =
+      Enum.map_reduce(values, %{}, fn value, memo ->
+        value_depth(value.name, by_name, memo, MapSet.new())
+      end)
+
+    for {value, depth} <- Enum.zip(values, depths), depth > @max_value_depth do
+      {"D3: value #{inspect(value.name)} nests #{depth} levels in a JSON Schema, and a value " <>
+         "nests at most #{@max_value_depth}; each list, each value of fields and each optional " <>
+         "or personal field is a level", value}
+    end
+  end
+
+  # The levels of a value's schema, each value counted once (`memo`). A value met again on
+  # its own path is a cycle, which `cycles/2` refuses, and counts nothing here.
+  defp value_depth(name, by_name, memo, seen) do
+    cond do
+      Map.has_key?(memo, name) ->
+        {Map.fetch!(memo, name), memo}
+
+      MapSet.member?(seen, name) ->
+        {0, memo}
+
+      true ->
+        {depth, memo} =
+          shape_depth(Map.fetch!(by_name, name), by_name, memo, MapSet.put(seen, name))
+
+        {depth, Map.put(memo, name, depth)}
+    end
+  end
+
+  defp shape_depth(%Value{type: nil, fields: fields}, by_name, memo, seen) do
+    {deepest, memo} =
+      Enum.reduce(fields, {0, memo}, fn field, {deepest, memo} ->
+        {depth, memo} = type_depth(field.type, by_name, memo, seen)
+        {max(deepest, depth + nullable_level(field)), memo}
+      end)
+
+    {1 + deepest, memo}
+  end
+
+  defp shape_depth(%Value{type: type}, by_name, memo, seen),
+    do: type_depth(type, by_name, memo, seen)
+
+  defp type_depth({:list, inner}, by_name, memo, seen) do
+    {depth, memo} = type_depth(inner, by_name, memo, seen)
+    {1 + depth, memo}
+  end
+
+  defp type_depth(name, by_name, memo, seen) when is_map_key(by_name, name),
+    do: value_depth(name, by_name, memo, seen)
+
+  defp type_depth(_type, _by_name, memo, _seen), do: {1, memo}
+
+  defp nullable_level(field), do: if(field.optional or field.personal != nil, do: 1, else: 0)
 
   # A value's fields may say whose personal data they hold (v2 §4.3, §14), and
   # those options are checked here with the rule letters v2 §6 gives them. F3: a
@@ -691,6 +755,10 @@ defmodule EhosContract.Domain.Rules do
   @doc false
   @spec max_list_depth() :: pos_integer()
   def max_list_depth, do: @max_list_depth
+
+  @doc false
+  @spec max_value_depth() :: pos_integer()
+  def max_value_depth, do: @max_value_depth
 
   @doc false
   # A type that nests more lists than `max_list_depth/0`, whether a contract's (F2) or a

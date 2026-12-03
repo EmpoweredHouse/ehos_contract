@@ -1,0 +1,22 @@
+project: ehos_contract
+kind: Fixed
+body: |-
+    The JSON Schema of `ehos.assistant/v1` (`priv/schema/assistant.v1.json`) refuses a field's
+      schema that holds more than 31 levels of schemas through `items`, `anyOf` and `properties`.
+      Before, a field's schema could refer to itself with no limit, and a validator that follows
+      each reference can run out of stack on a small document that nests deeply. The engine writes
+      a domain value into each field's schema in full, so a chain of values gave any depth. The
+      compiler now refuses a domain value whose schema nests more than 20 levels (D3): each list,
+      each value of fields, and each optional or personal field is one level. With at most 8 lists in
+      a contract's field and 2 levels for a query's answer, no schema that
+      `mix ehos_contract.assistant` writes nests more than 31 levels, so each document still
+      validates. A domain with a deeper value no longer compiles. A document that an earlier
+      version wrote can hold a field's schema deeper than 31 levels. Validate each such document
+      against this schema before the platform does. If one fails, change the value, write the
+      document again and deploy it before the platform validates with this schema. This is a
+      correction to v1, not a new version. If you keep a copy of the schema, copy it again.
+time: 2026-12-03T18:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#763
+    MovesVerdict: "No"

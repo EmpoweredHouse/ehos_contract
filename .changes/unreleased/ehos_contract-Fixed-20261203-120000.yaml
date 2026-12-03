@@ -7,9 +7,9 @@ body: |-
       of stack on a small document that nests deeply. The compiler now refuses a type that nests
       more than 8 lists, such as `{:list, {:list, ...}}`, in a contract (F2) and in a domain's
       value or entity (D3, D6), so a contract or a domain with such a type no longer compiles.
-      Thus every document that `mix ehos_contract.assistant` writes still validates. How deep a
-      field's own schema nests is still for the platform that reads a document to bound. The
-      schema's description now also names what else that platform bounds and the schema does not:
+      Thus every document that `mix ehos_contract.assistant` writes still validates. The
+      schema's description now also names what the platform that reads a document bounds and
+      the schema does not:
       the document's size in bytes, the length of a contract's `context_label`, and the number of
       contracts and processes. This is a correction to v1, not a new version. If you keep a copy
       of the schema, copy it again.

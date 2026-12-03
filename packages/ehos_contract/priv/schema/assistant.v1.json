@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/priv/schema/assistant.v1.json",
   "title": "ehos.assistant/v1",
-  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version, except a correction that refuses only what the library never writes, such as a name given twice in required or enum, an empty enum, more than the 1024 names in required or members in enum the compiler admits, or an x-ehos-contract-type that nests more than the 8 lists the compiler admits. Each pattern that describes a whole string is anchored with ^ and $, and the same string is also refused any character outside the pattern's set, so a line break that $ lets through in some validators (a final \\n in PCRE and Python; \\r, U+0085, U+2028 or U+2029 in Java) is refused in every one. The platform that reads a document bounds the document's size in bytes; the length of a label (a capability's, a process's, and a contract's context_label), a field's title and an enum's members; the number of fields, capabilities, contracts and processes; and how deep a field's schema nests.",
+  "description": "What an application opens to an AI assistant, as its contracts and domains decide it (EhosContract.Assistant), written by `mix ehos_contract.assistant`. A released version is frozen: any change is a new version, except a correction that refuses only what the library never writes, such as a name given twice in required or enum, an empty enum, more than the 1024 names in required or members in enum the compiler admits, an x-ehos-contract-type that nests more than the 8 lists the compiler admits, or a field's schema that holds more than the 31 levels of schemas the compiler admits. Each pattern that describes a whole string is anchored with ^ and $, and the same string is also refused any character outside the pattern's set, so a line break that $ lets through in some validators (a final \\n in PCRE and Python; \\r, U+0085, U+2028 or U+2029 in Java) is refused in every one. The platform that reads a document bounds the document's size in bytes; the length of a label (a capability's, a process's, and a contract's context_label), a field's title and an enum's members; and the number of fields, capabilities, contracts and processes.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -317,7 +317,774 @@
       }
     },
     "field_schema": {
-      "description": "The schema of one field, or of a list's item: only the keywords this library writes. Each has a type, or is an anyOf of such schemas; an object is closed; a list says its items; nothing refers outside the document.",
+      "description": "The schema of one field, or of a list's item. It holds at most 31 levels of schemas, itself counted, through properties, items and anyOf, as the compiler admits: each level is a definition of its own, since a reference to itself would bound no depth. Each level refers to the next three times, so a tool that copies each reference in place, rather than resolving it, builds a schema of about 3^31 nodes: resolve references, do not inline them.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_30"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_30"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_30"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_30": {
+      "description": "A field's schema that holds at most 30 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_29"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_29"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_29"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_29": {
+      "description": "A field's schema that holds at most 29 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_28"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_28"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_28"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_28": {
+      "description": "A field's schema that holds at most 28 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_27"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_27"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_27"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_27": {
+      "description": "A field's schema that holds at most 27 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_26"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_26"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_26"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_26": {
+      "description": "A field's schema that holds at most 26 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_25"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_25"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_25"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_25": {
+      "description": "A field's schema that holds at most 25 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_24"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_24"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_24"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_24": {
+      "description": "A field's schema that holds at most 24 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_23"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_23"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_23"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_23": {
+      "description": "A field's schema that holds at most 23 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_22"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_22"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_22"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_22": {
+      "description": "A field's schema that holds at most 22 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_21"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_21"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_21"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_21": {
+      "description": "A field's schema that holds at most 21 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_20"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_20"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_20"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_20": {
+      "description": "A field's schema that holds at most 20 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_19"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_19"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_19"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_19": {
+      "description": "A field's schema that holds at most 19 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_18"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_18"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_18"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_18": {
+      "description": "A field's schema that holds at most 18 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_17"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_17"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_17"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_17": {
+      "description": "A field's schema that holds at most 17 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_16"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_16"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_16"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_16": {
+      "description": "A field's schema that holds at most 16 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_15"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_15"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_15"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_15": {
+      "description": "A field's schema that holds at most 15 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_14"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_14"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_14"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_14": {
+      "description": "A field's schema that holds at most 14 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_13"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_13"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_13"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_13": {
+      "description": "A field's schema that holds at most 13 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_12"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_12"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_12"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_12": {
+      "description": "A field's schema that holds at most 12 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_11"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_11"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_11"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_11": {
+      "description": "A field's schema that holds at most 11 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_10"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_10"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_10"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_10": {
+      "description": "A field's schema that holds at most 10 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_9"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_9"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_9"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_9": {
+      "description": "A field's schema that holds at most 9 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_8"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_8"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_8"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_8": {
+      "description": "A field's schema that holds at most 8 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_7"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_7"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_7"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_7": {
+      "description": "A field's schema that holds at most 7 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_6"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_6"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_6"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_6": {
+      "description": "A field's schema that holds at most 6 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_5"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_5"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_5"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_5": {
+      "description": "A field's schema that holds at most 5 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_4"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_4"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_4"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_4": {
+      "description": "A field's schema that holds at most 4 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_3"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_3"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_3"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_3": {
+      "description": "A field's schema that holds at most 3 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_2"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_2"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_2"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_2": {
+      "description": "A field's schema that holds at most 2 levels of schemas, itself counted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "additionalProperties": {
+                "$ref": "#/$defs/field_schema_1"
+              }
+            },
+            "items": {
+              "$ref": "#/$defs/field_schema_1"
+            },
+            "anyOf": {
+              "items": {
+                "$ref": "#/$defs/field_schema_1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "field_schema_1": {
+      "description": "A field's schema that holds no other schema.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/field_node"
+        },
+        {
+          "properties": {
+            "properties": {
+              "maxProperties": 0
+            },
+            "items": false,
+            "anyOf": false
+          }
+        }
+      ]
+    },
+    "field_node": {
+      "description": "One level of a field's schema, the schemas it holds left to the level that refers to it: only the keywords this library writes. Each has a type, or is an anyOf of such schemas; an object is closed; a list says its items; nothing refers outside the document.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -333,9 +1100,6 @@
         },
         "properties": {
           "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/field_schema"
-          },
           "propertyNames": {
             "$ref": "#/$defs/name"
           }
@@ -352,14 +1116,11 @@
           "const": false
         },
         "items": {
-          "$ref": "#/$defs/field_schema"
+          "type": "object"
         },
         "anyOf": {
           "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/field_schema"
-          }
+          "minItems": 1
         },
         "enum": {
           "type": "array",
