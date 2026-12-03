@@ -545,6 +545,28 @@ defmodule EhosContract.AssistantDocumentTest do
     end
   end
 
+  # #763: a validator of a draft before 2019-09 ignores the keywords beside a `$ref`, and would
+  # keep no bound on a level that said its own beside one; `allOf` means the same in each draft.
+  # A description beside one only annotates.
+  test "no $ref in the schema has a keyword that validates beside it" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!()
+
+    beside = fn beside, node ->
+      own =
+        if is_map(node) and Map.has_key?(node, "$ref") and
+             Map.keys(node) -- ["$ref", "description"] != [],
+           do: [node],
+           else: []
+
+      children = if is_map(node), do: Map.values(node), else: List.wrap(node)
+
+      own ++
+        Enum.flat_map(children, &if(is_map(&1) or is_list(&1), do: beside.(beside, &1), else: []))
+    end
+
+    assert beside.(beside, schema) == []
+  end
+
   # #763: the deepest schema the engine writes is a query's answer: 2 levels for the answer
   # and its row, 1 for a field that may be null, 8 lists, and a value of 20 levels.
   test "the deepest field's schema the compiler admits is 31 levels, and the schema takes it" do
