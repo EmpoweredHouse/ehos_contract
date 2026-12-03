@@ -104,10 +104,17 @@ defmodule EhosContract.MigrationsTest do
     |> renamed()
   end
 
-  test "V01 creates the whole store, V02 adds what a decision read, V03 drops a contract's run, V04 adds the words' digest, V05 the status a subscription failed in, V06 the wake at commit, V07 the name" do
+  test "V01 creates the whole store, V02 adds what a decision read, V03 drops a contract's run, V04 adds the words' digest, V05 the status a subscription failed in, V06 the wake at commit, V07 the name, V08 the client" do
     assert EhosContract.Migrations.initial_version() == 1
-    assert EhosContract.Migrations.current_version() == 7
-    assert version() == "7"
+    assert EhosContract.Migrations.current_version() == 8
+    assert version() == "8"
+
+    # Issue #768: a command's row names the client and who acted, both nullable.
+    assert Repo.query!("""
+           SELECT column_name, data_type, is_nullable FROM information_schema.columns
+           WHERE table_name = '#{p()}_commands' AND column_name IN ('client_id', 'act')
+           ORDER BY column_name
+           """).rows == [["act", "jsonb", "YES"], ["client_id", "text", "YES"]]
 
     # Issue #550: a failing subscription keeps the status it failed in, for a skip.
     assert resume_status?()
@@ -187,7 +194,7 @@ defmodule EhosContract.MigrationsTest do
 
     migrate(:up, all: true)
 
-    assert version() == "7"
+    assert version() == "8"
     assert tables() == @tables
     assert functions() == @functions
   end
@@ -339,7 +346,7 @@ defmodule EhosContract.MigrationsTest do
 
     migrate(:up, all: true)
 
-    assert version() == "7"
+    assert version() == "8"
     assert inputs?()
     assert runs_columns() == %{events: [], commands: []}
     assert words_columns() == ["text_digest", "text_digests"]
@@ -389,7 +396,7 @@ defmodule EhosContract.MigrationsTest do
 
     migrate(:up, all: true)
 
-    assert version() == "7"
+    assert version() == "8"
     assert tables() == @tables
     assert functions() == @functions
 
@@ -433,7 +440,7 @@ defmodule EhosContract.MigrationsTest do
   @host_version 99_990_101_000_000
 
   test "a database recording a version this release does not know is refused, both ways" do
-    Repo.query!("COMMENT ON TABLE #{p()}_events IS '8'")
+    Repo.query!("COMMENT ON TABLE #{p()}_events IS '9'")
 
     Repo.query!(
       "INSERT INTO schema_migrations (version, inserted_at) VALUES ($1, now())",
@@ -446,7 +453,7 @@ defmodule EhosContract.MigrationsTest do
       Repo.query!("COMMENT ON TABLE #{p()}_events IS '#{current}'")
     end)
 
-    refused = ~r/records version 8, and this release of ehos_contract knows versions up to/
+    refused = ~r/records version 9, and this release of ehos_contract knows versions up to/
 
     assert_raise ArgumentError, refused, fn ->
       Ecto.Migrator.down(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
@@ -460,23 +467,23 @@ defmodule EhosContract.MigrationsTest do
 
     # Nothing ran: the tables are there, and the database still says what it said.
     assert tables() == @tables
-    assert version() == "8"
+    assert version() == "9"
   end
 
   test "a database migrated before 0.3.0 is refused by its column, whatever it records" do
     Repo.query!("ALTER TABLE #{p()}_events ADD COLUMN instance_id text")
     on_exit(fn -> Repo.query!("ALTER TABLE #{p()}_events DROP COLUMN instance_id") end)
 
-    assert_raise ArgumentError, ~r/records version 7, and it was migrated before 0\.3\.0/, fn ->
+    assert_raise ArgumentError, ~r/records version 8, and it was migrated before 0\.3\.0/, fn ->
       Ecto.Migrator.up(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
     end
 
-    assert version() == "7"
+    assert version() == "8"
   end
 
   test "a version this release does not have is refused as a target" do
-    assert_raise ArgumentError, ~r/and 8 is not one of them/, fn ->
-      EhosContract.Migrations.up(version: 8)
+    assert_raise ArgumentError, ~r/and 9 is not one of them/, fn ->
+      EhosContract.Migrations.up(version: 9)
     end
 
     assert_raise ArgumentError, ~r/and 0 is not one of them/, fn ->

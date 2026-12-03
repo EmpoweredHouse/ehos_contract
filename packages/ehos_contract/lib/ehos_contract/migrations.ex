@@ -50,7 +50,9 @@ defmodule EhosContract.Migrations do
   appended to the log commits, also a transaction of the host's own code. Version 7
   renames the storage from `eh_os_contract_*`, the library's name until 0.11, to
   `ehos_contract_*`, with the rows the engine wrote under the old name: the two event
-  types of its own, and Oban's jobs of its workers.
+  types of its own, and Oban's jobs of its workers. Version 8 records, on each
+  command's row, through which client a credential's actor issued it and who acted
+  for its subject (`EhosContract.Actor`); rows written before it have neither.
 
   **A version that removes a column stops the release before it.** The engine refuses
   to start on storage newer than its own version, since a node of the older release
@@ -122,7 +124,7 @@ defmodule EhosContract.Migrations do
   use Ecto.Migration
 
   @initial_version 1
-  @current_version 7
+  @current_version 8
 
   # Under either name: versions 1 to 6 are recorded on `eh_os_contract_events`, the
   # table's name until version 7 renames it (#428), and the comment moves with it.

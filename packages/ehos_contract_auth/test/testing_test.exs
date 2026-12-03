@@ -93,6 +93,24 @@ defmodule EhosContract.Auth.TestingSignInTest do
              Session.actor(%{Session.session_key() => token}, opts(context))
   end
 
+  test "a credential names the client and who acts when asked, and nothing of them otherwise",
+       %{keys: keys} do
+    act = %{"sub" => "assistant-3"}
+
+    token =
+      Testing.credential("u-anna", ["clinic.record_payment"], %{},
+        keys: keys,
+        client_id: "assistant",
+        act: act
+      )
+
+    assert {:ok, %Actor{client_id: "assistant", act: ^act}} =
+             EhosContract.Auth.verify(token, keys: keys)
+
+    plain = Testing.credential("u-anna", ["clinic.record_payment"], %{}, keys: keys)
+    assert {:ok, %Actor{client_id: nil, act: nil}} = EhosContract.Auth.verify(plain, keys: keys)
+  end
+
   test "signed out, the page sends a navigation to sign in and refuses anything else",
        context do
     token = Testing.sign_in("u-anna", [], opts(context))

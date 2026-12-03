@@ -1,0 +1,18 @@
+project: ehos_contract_auth
+kind: Added
+body: |-
+    `verify/2` reads the `client_id` and `act` claims of a credential into the actor: the client
+      that EHOS issued the credential to, and the party that acts for the subject. Of `act`, it
+      keeps `sub`, `client_id` and the nested `act` at each level, at most 4 levels. A credential
+      without `client_id` is accepted, and its actor names no client. A `client_id` that is not a
+      string, is blank or has a NUL, and an `act` of another form, get `:bad_signature`. Each row
+      of `ehos_contract_auth_decisions` records both, in two new columns, or `NULL`.
+      `EhosContract.Auth.Testing.credential/4` takes `client_id:` and `act:`. The storage moves to
+      version 5: add a migration that calls `EhosContract.Auth.Migrations.up(version: 5)`, and run
+      it before you deploy. Without it, each call with a credential fails when the package writes
+      its decision row. This version needs the engine that records the client.
+time: 2026-12-03T23:00:00.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#768
+    MovesVerdict: "No"

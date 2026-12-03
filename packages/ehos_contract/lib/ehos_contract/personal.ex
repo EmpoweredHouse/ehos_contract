@@ -251,7 +251,7 @@ defmodule EhosContract.Personal do
                   correlation_id: Ecto.UUID.generate(),
                   occurred_at: now,
                   payload: %{"subject_type" => type, "subject_id" => id},
-                  metadata: %{"issued_by" => Actor.label(actor)}
+                  metadata: Map.put(Actor.recorded(actor), "issued_by", Actor.label(actor))
                 }
               ],
               :none

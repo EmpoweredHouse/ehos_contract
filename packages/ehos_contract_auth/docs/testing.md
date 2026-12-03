@@ -62,6 +62,16 @@ For a scoped capability, give its values as the third argument, as the `scp` cla
 outside a test, each call to a scoped capability through EHOS gets `{:error, :unscoped_grant}`:
 [The application manifest](manifest.md#offers).
 
+To test what the application records about the client, give `client_id:` and `act:` in the fourth
+argument. Without them, the credential names no client.
+
+```elixir
+token = credential("u-anna", ["clinic.record_payment"], %{},
+  client_id: "assistant",
+  act: %{"sub" => "assistant-3"}
+)
+```
+
 **Result:** `token` is a credential that `verify/2` accepts:
 
 - The package signs it with an Ed25519 key that it makes one time for each test run.

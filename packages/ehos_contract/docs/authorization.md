@@ -254,6 +254,42 @@ unit. A picker of warehouse 7 can record an empty shelf in warehouse 12.
 - The engine asks the Authorizer before its own transaction. If a caller wraps `dispatch/3` in its own
   transaction and rolls it back, the decision row goes too. `EhosContract.Plug` never does this.
 
+## Which client made the call?
+
+A person can send a call through more than one client: the pages of the application, a command
+line, or an AI assistant. An assistant can also act for the person. The log keeps both facts, so
+that you can find each call that an assistant made.
+
+The credential can name the client that it was issued to, and the party that acts for its subject.
+`ehos_contract_auth` puts them in the actor as `client_id` and `act`. If you build the actor
+yourself, give them to `EhosContract.Actor.credential/4`:
+
+<!-- not compiled: a call in the host's code -->
+```elixir
+EhosContract.Actor.credential("u-81", ["billing.cancel_invoice"], %{},
+  client_id: "assistant",
+  act: %{"sub" => "assistant-3"}
+)
+```
+
+The engine writes them to these places:
+
+- The metadata of each event that the call appends: the keys `"client_id"` and `"act"`, beside
+  `"issued_by"`.
+- The row of the command in `ehos_contract_commands`: the columns `client_id` and `act`.
+- The decision row of `ehos_contract_auth`, for each command, query and recorded event.
+
+Some actors write none of them:
+
+- A `:system` actor, the seed and a reaction have no client. The metadata has no key, and the
+  columns have `NULL`.
+- A credential that names no client gives an actor with no client.
+- The rows that the engine wrote before version 8 of its storage have no client.
+
+The client does not change what the actor may do. The engine does not use it in the idempotency
+key, so a retry of a person through another client is the same command. A decision does not read
+the client: `EhosContract.Meta` does not contain it.
+
 ## How strong is this check?
 
 The check is the standard level. It is the same as an application that verifies the tokens of
