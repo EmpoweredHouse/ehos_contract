@@ -146,7 +146,9 @@ defmodule EhosContract.CheckOutputTest do
       assert %Finding{rule: "process-without-accountable"} =
                finding =
                Enum.find(
-                 EhosContract.Check.process_module_findings([EhosContract.CheckOutputTest.Piling]),
+                 EhosContract.Check.process_module_findings([
+                   EhosContract.CheckOutputTest.Piling
+                 ]),
                  &(&1.rule == "process-without-accountable")
                )
 

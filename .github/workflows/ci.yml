@@ -70,8 +70,10 @@ jobs:
 
     # The oldest Elixir and OTP the packages support and the newest released. The
     # floor is Elixir 1.18 (each `mix.exs`) and OTP 27, which `oidcc` in the credential
-    # verifier needs. Code is formatted as the oldest pair formats it: the newest
-    # formats a few lines differently. On a pull request the newest also runs the suite
+    # verifier needs. Code is formatted as the newest pair formats it, so the newest
+    # Elixir is pinned to its patch: a new one may format a few lines differently, and
+    # Renovate's pull request for it is where that change lands. On a pull request the
+    # newest also runs the suite
     # on the newest Spark the engine's range admits.
     strategy:
       fail-fast: false
@@ -83,7 +85,7 @@ jobs:
             elixir: "1.18.4"
           - name: newest
             otp: "29"
-            elixir: "1.20"
+            elixir: "1.20.5"
     name: check (${{ matrix.name }})
 
     steps:
@@ -254,12 +256,12 @@ jobs:
         working-directory: packages/ehos_contract_graph
         run: mix deps.get --only test
 
-      # The newest pair only. The repository follows the oldest pair's formatter, so the
-      # newest formats first. Nothing here is committed.
-      - name: Format as the newest Elixir does
-        if: ${{ matrix.name == 'newest' }}
-        # The environment the dependencies were fetched for: in `:dev` the engine, the
-        # dashboard and the graph renderer would also ask for their private `:dev` dependencies.
+      # The oldest pair only. The repository follows the newest pair's formatter, which
+      # writes a few lines differently, so the oldest formats first. Nothing here is committed.
+      - name: Format as the oldest Elixir does
+        if: ${{ matrix.name == 'oldest' }}
+        # The environment the dependencies were fetched for: in `:dev` each package would
+        # also ask for its private `:dev` dependencies.
         env:
           MIX_ENV: test
         run: |

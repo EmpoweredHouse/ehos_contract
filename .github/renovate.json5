@@ -49,15 +49,16 @@
       versioningTemplate: "regex:^(?<major>\\d+)$",
     },
     {
-      // The newest Elixir that CI checks, by its minor version: setup-beam takes its latest patch.
+      // The newest Elixir that CI checks, by its patch: the repository is formatted as it formats,
+      // and a new patch may format differently, so each one comes as a pull request of its own.
       customType: "regex",
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
-      matchStrings: ['- name: newest\\n\\s+otp: "\\d+"\\n\\s+elixir: "(?<currentValue>\\d+\\.\\d+)"'],
+      matchStrings: ['- name: newest\\n\\s+otp: "\\d+"\\n\\s+elixir: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
       depNameTemplate: "elixir",
       packageNameTemplate: "elixir-lang/elixir",
       datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>\\d+\\.\\d+)\\.\\d+$",
-      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$",
+      extractVersionTemplate: "^v(?<version>\\d+\\.\\d+\\.\\d+)$",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
     },
   ],
   // The Dependency Dashboard (config:recommended) is an issue Renovate keeps open, listing what it

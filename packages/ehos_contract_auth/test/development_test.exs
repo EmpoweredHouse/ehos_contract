@@ -317,8 +317,7 @@ defmodule EhosContract.Auth.DevelopmentTest do
 
   test "after a restart, which makes a new key, a development session is signed out and sent to /dev/sign-in" do
     assert {{false, nil}, {302, ["/dev/sign-in?return_to=%2Fvisits"]}, false,
-            {:error, :not_renewable}, {:error, :unknown_key}, 1,
-            1} =
+            {:error, :not_renewable}, {:error, :unknown_key}, 1, 1} =
              run("""
              {:ok, browser} = Development.sign_in("u-dev", ["clinic.manager"])
              {:ok, bearer} = Development.credential("u-dev", ["clinic.manager"])
@@ -423,8 +422,7 @@ defmodule EhosContract.Auth.DevelopmentTest do
 
   test "the terminal's endpoint answers a credential, behind the guard" do
     assert {{200, actor}, {422, %{"error" => "the domain has no actor clinic.nobody"}},
-            {422, %{"error" => "the actors or the scopes are malformed"}}, 403,
-            404} =
+            {422, %{"error" => "the actors or the scopes are malformed"}}, 403, 404} =
              run("""
              post = fn body, headers ->
                conn =
