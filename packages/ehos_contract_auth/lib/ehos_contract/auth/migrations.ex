@@ -108,33 +108,49 @@ defmodule EhosContract.Auth.Migrations do
   # newer version records this one or an older as the oldest that runs on it (#769).
   # Called when `EhosContract.Auth.Keys` starts, with the host's repo, outside any
   # migration. Raises `ArgumentError` naming both versions and what to do; an error of
-  # the database raises as itself.
+  # the database raises as itself. `opts` go to each query, as a `timeout:`.
   @doc false
-  @spec check!(module()) :: :ok
-  def check!(repo) do
-    case read!(repo, @version_query) do
-      nil ->
-        raise ArgumentError,
-              "the database has no ehos_contract_auth storage in its current schema: add a " <>
-                "migration calling EhosContract.Auth.Migrations.up() and run it"
+  @spec check!(module(), keyword()) :: :ok
+  def check!(repo, opts \\ []) do
+    case read!(repo, @version_query, opts) do
+      %{rows: [[version]]} when is_binary(version) ->
+        known!(String.to_integer(version), repo, opts)
 
-      recorded when recorded < @current_version ->
-        raise ArgumentError,
-              "the database's ehos_contract_auth storage is at version #{recorded}, and " <>
-                "this release needs version #{@current_version}: add a migration calling " <>
-                "EhosContract.Auth.Migrations.up(version: #{@current_version}) and run it"
-
-      recorded when recorded > @current_version ->
-        newer!(repo, recorded)
-
-      @current_version ->
-        :ok
+      _no_table_or_no_comment ->
+        known!(0, repo, opts)
     end
   end
 
-  # Storage of a version before 4 records no oldest release, so it is its own.
-  defp newer!(repo, recorded) do
-    case read!(repo, @oldest_query) || recorded do
+  defp known!(0, _repo, _opts) do
+    raise ArgumentError,
+          "the database has no ehos_contract_auth storage in its current schema: add a " <>
+            "migration calling EhosContract.Auth.Migrations.up() and run it"
+  end
+
+  defp known!(recorded, _repo, _opts) when recorded < @current_version do
+    raise ArgumentError,
+          "the database's ehos_contract_auth storage is at version #{recorded}, and " <>
+            "this release needs version #{@current_version}: add a migration calling " <>
+            "EhosContract.Auth.Migrations.up(version: #{@current_version}) and run it"
+  end
+
+  defp known!(recorded, repo, opts) when recorded > @current_version,
+    do: newer!(repo, recorded, opts)
+
+  defp known!(@current_version, _repo, _opts), do: :ok
+
+  # Storage of a version before 4 records no oldest release, so it is its own. So is a
+  # comment that is not a version, which a host may have put on the table.
+  defp newer!(repo, recorded, opts) do
+    oldest =
+      with %{rows: [[comment]]} when is_binary(comment) <- read!(repo, @oldest_query, opts),
+           {oldest, ""} <- Integer.parse(comment) do
+        oldest
+      else
+        _none_or_not_a_version -> recorded
+      end
+
+    case oldest do
       oldest when oldest <= @current_version ->
         Logger.warning(
           "the database's ehos_contract_auth storage is at version #{recorded}, newer than " <>
@@ -152,12 +168,7 @@ defmodule EhosContract.Auth.Migrations do
     end
   end
 
-  defp read!(repo, query) do
-    case repo.query!(query, [], log: false) do
-      %{rows: [[value]]} when is_binary(value) -> String.to_integer(value)
-      _no_table_or_no_comment -> nil
-    end
-  end
+  defp read!(repo, query, opts), do: repo.query!(query, [], [log: false] ++ opts)
 
   defp change(range, direction) do
     for index <- range do
@@ -179,9 +190,10 @@ defmodule EhosContract.Auth.Migrations do
     execute("COMMENT ON TABLE eh_os_contract_auth_keys IS '#{version}'")
   end
 
+  # The oldest release first, for the reason `EhosContract.Migrations` gives.
   defp record_version(version) do
-    execute("COMMENT ON TABLE ehos_contract_auth_keys IS '#{version}'")
     oldest = Map.get(@oldest_runs_on, version, version)
     execute("COMMENT ON TABLE ehos_contract_auth_decisions IS '#{oldest}'")
+    execute("COMMENT ON TABLE ehos_contract_auth_keys IS '#{version}'")
   end
 end

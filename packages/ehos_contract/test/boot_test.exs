@@ -99,10 +99,16 @@ defmodule EhosContract.BootTest do
 
   test "storage of a newer version that records no oldest release stops the boot" do
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
-    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS NULL")
 
-    assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
-    assert message =~ "storage is at version 9, newer than version 8"
+    # No comment, and one a host wrote that is not a version: neither is trusted.
+    for oldest <- ["NULL", "'the commands each call leaves'"] do
+      Repo.query!("COMMENT ON TABLE ehos_contract_commands IS #{oldest}")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} =
+               start_supervised(EhosContract)
+
+      assert message =~ "storage is at version 9, newer than version 8"
+    end
   end
 
   # Before 0.3.0 the versions ran to 5 with another meaning; a database that kept one

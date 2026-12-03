@@ -450,7 +450,8 @@ defmodule EhosContract.Auth.Keys do
   # started, does not, as in `load/1`: the keys still come from EHOS, and the first
   # call says what is wrong.
   defp check_storage!(repo) do
-    {:ok, :ok} = bounded(repo, fn -> EhosContract.Auth.Migrations.check!(repo) end)
+    {:ok, :ok} =
+      bounded(repo, fn -> EhosContract.Auth.Migrations.check!(repo, timeout: @call_bound) end)
   rescue
     refusal in ArgumentError ->
       reraise refusal, __STACKTRACE__

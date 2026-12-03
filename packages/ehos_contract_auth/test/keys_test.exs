@@ -37,6 +37,13 @@ defmodule EhosContract.Auth.KeysTest do
     defdelegate insert_all(source, rows, opts), to: TestRepo
   end
 
+  defmodule DownRepo do
+    @moduledoc false
+    # A database that refuses every connection.
+    def transaction(_fun, _opts \\ []),
+      do: raise(DBConnection.ConnectionError, "too many connections")
+  end
+
   test "a key removed from the JWKS is refused after the next refresh" do
     kept = key_pair()
     removed = key_pair()
@@ -225,12 +232,24 @@ defmodule EhosContract.Auth.KeysTest do
       assert message =~ "has no ehos_contract_auth storage in its current schema"
     end
 
-    test "a newer version that records a newer oldest release stops the start" do
+    test "a newer version that records a newer oldest release, or none, stops the start" do
       Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
-      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '6'")
 
-      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
-      assert message =~ "storage is at version 6, newer than version 5"
+      # No comment, and one a host wrote that is not a version: neither is trusted.
+      for oldest <- ["'6'", "NULL", "'the decisions of each call'"] do
+        Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS #{oldest}")
+
+        assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+        assert message =~ "storage is at version 6, newer than version 5"
+      end
+    end
+
+    # The keys still come from EHOS, as when the table cannot be read.
+    test "a database that cannot answer lets the start through, saying so" do
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: DownRepo) end)
+
+      assert log =~
+               "ehos_contract_auth could not read the version of its storage: too many connections"
     end
 
     test "a newer version that only added starts, with a warning" do

@@ -294,10 +294,14 @@ defmodule EhosContract.Migrations do
   end
 
   # The oldest version that runs on the storage, as its version records it; storage of
-  # a version that recorded none, before version 8, is its own.
+  # a version that recorded none, before version 8, is its own. So is a comment that
+  # is not a version, which a host may have put on the table: refused, never trusted.
   defp oldest!(repo, recorded) do
-    case repo.query!(@oldest_query, [], log: false) do
-      %{rows: [[oldest]]} when is_binary(oldest) -> String.to_integer(oldest)
+    with %{rows: [[comment]]} when is_binary(comment) <-
+           repo.query!(@oldest_query, [], log: false),
+         {oldest, ""} <- Integer.parse(comment) do
+      oldest
+    else
       _none -> recorded
     end
   end
@@ -371,10 +375,13 @@ defmodule EhosContract.Migrations do
     execute("COMMENT ON TABLE eh_os_contract_events IS '#{version}'")
   end
 
+  # The oldest release first: a migration run outside a transaction and stopped
+  # between the two leaves the version before, which an older release reads as its
+  # own and never reads the oldest of.
   defp record_version(version) do
-    execute("COMMENT ON TABLE ehos_contract_events IS '#{version}'")
     oldest = Map.get(@oldest_runs_on, version, version)
     execute("COMMENT ON TABLE ehos_contract_commands IS '#{oldest}'")
+    execute("COMMENT ON TABLE ehos_contract_events IS '#{version}'")
   end
 
   # A `DO` block renaming every constraint, index, trigger, function, table, sequence
