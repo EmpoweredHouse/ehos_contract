@@ -29,8 +29,12 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
   keeps beside it before it is written; a bundle EHOS would refuse is refused here, with every
   reason, and each path the run wrote is removed, a directory only when it is empty. A path the
-  run did not write stays, with what another process wrote there. The manifest is the exception:
-  the run writes it even when another process wrote a file there first.
+  run did not write stays, with what another process wrote there.
+
+  Write the bundle into a directory that no other user can write to, with no such directory above
+  it. Such a user could put a link in place of `graph/` or of the output directory during the run,
+  and the task would then write or remove files where the link points. The task does not check
+  this.
 
   `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
   each writing one part of a bundle; the last two write every domain of the project.
@@ -75,7 +79,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     end
 
     dir = opts[:output_dir]
-    created? = empty!(dir)
+    made = empty!(dir)
 
     # Each step that makes a path records it here, where a refusal raised out of a later step does
     # not lose it, so that a refusal removes what this run made and nothing else.
@@ -86,7 +90,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
       write(dir, opts)
     catch
       kind, reason ->
-        clear(dir, created?)
+        clear(dir, made)
         :erlang.raise(kind, reason, __STACKTRACE__)
     after
       Process.delete(@created)
@@ -94,12 +98,11 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   end
 
   defp write(dir, opts) do
-    ehos_yaml = if opts[:ehos_yaml], do: ["--ehos-yaml", opts[:ehos_yaml]], else: []
+    manifest = Mix.Tasks.EhosContract.Manifest.document!(opts[:ehos_yaml])
+    create!(dir, @manifest, [Jason.encode_to_iodata!(manifest, pretty: true), "\n"])
+    Mix.shell().info("written: #{Path.join(dir, @manifest)}")
 
-    Mix.Task.rerun("ehos_contract.manifest", ["--output", Path.join(dir, @manifest) | ehos_yaml])
-    made({:file, @manifest})
-
-    {domain, contracts, processes} = scope(dir)
+    {domain, contracts, processes} = scope(manifest["application"])
     graph = write_graph(dir, domain, contracts, processes)
     write_assistant(dir, contracts, processes)
 
@@ -118,12 +121,9 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   end
 
   # The domain the manifest was written for, by the application it names, which is that
-  # domain's `name:`, and the contracts and process modules that name it. The manifest task, run
+  # domain's `name:`, and the contracts and process modules that name it. Building the manifest,
   # just before, loaded the registry.
-  defp scope(dir) do
-    application =
-      Path.join(dir, @manifest) |> File.read!() |> Jason.decode!() |> Map.fetch!("application")
-
+  defp scope(application) do
     # The manifest's domain has contracts, and no other domain with contracts has its name: a
     # domain of that name without contracts is not the one it was written for.
     contracted = MapSet.new(Registry.contracts(), &Model.fetch(&1).domain)
@@ -211,21 +211,53 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   defp written!({:error, reason}, dir, name),
     do: Mix.raise("cannot write #{dir}/#{name}: #{:file.format_error(reason)}")
 
-  # Whether it is made here: an empty directory that was there is left, emptied, on a refusal.
+  # The directories made here, the deepest first: an empty directory that was there is left,
+  # emptied, on a refusal.
   defp empty!(dir) do
     case File.ls(dir) do
       {:ok, []} ->
-        false
+        []
 
       {:ok, _files} ->
         Mix.raise("#{dir} holds files already; --output-dir writes into an empty one")
 
       {:error, :enoent} ->
-        true
+        make!(dir)
 
       {:error, reason} ->
         Mix.raise("cannot read #{dir}: #{:file.format_error(reason)}")
     end
+  end
+
+  # Made here, with each missing directory above it, not by the first file written into it: a
+  # directory another process made since it was looked at is refused, and never removed as this
+  # run's, and a refusal removes the directories above it that the run made. The parents come from
+  # `Path.split/1`, for which `out/` has none, as `Path.dirname/1` would not.
+  defp make!(dir) do
+    dir
+    |> Path.split()
+    |> Enum.drop(-1)
+    |> Enum.scan(&Path.join(&2, &1))
+    |> Enum.drop_while(&File.exists?/1)
+    |> Enum.concat([dir])
+    |> Enum.reduce([], &mkdir!(&1, &2, dir))
+  end
+
+  # What this run made, the deepest first. A directory above the output directory that another
+  # process made first is not this run's to remove; the output directory made so is refused. A
+  # refusal here removes what this run made before it.
+  defp mkdir!(path, made, dir) do
+    case File.mkdir(path) do
+      :ok -> [path | made]
+      {:error, :eexist} when path != dir -> made
+      {:error, :eexist} -> unmake!(made, "#{dir} was made by something else during the run")
+      {:error, reason} -> unmake!(made, "cannot make #{path}: #{:file.format_error(reason)}")
+    end
+  end
+
+  defp unmake!(made, message) do
+    Enum.each(made, &File.rmdir/1)
+    Mix.raise(message)
   end
 
   # A path relative to the output directory.
@@ -233,15 +265,15 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   # The paths this run wrote, the last first, and the directory when this run made it; a directory
   # only when it is empty, so what another process put into one stays. A path another process
-  # wrote first is refused and never recorded, so it stays too, except the manifest, whose task
-  # writes over a file that is there. A recorded path goes even if another process wrote over it.
-  # A remove follows a link in the path, so a path is removed only while each directory between
-  # it and the output directory is still one, not a link another process put in place of `graph/`
-  # during the run. Erlang has no unlinkat, so a link put there between the check and the remove
-  # is still followed. The output directory itself may be a link, as the person named it.
-  defp clear(dir, created?) do
+  # wrote first is refused and never recorded, so it stays too. A recorded path goes even if
+  # another process wrote over it. A remove follows a link in the path, so a path is removed only
+  # while each directory between it and the output directory is still one, not a link put in
+  # place of `graph/` during the run. Erlang has no unlinkat, so a link put there between the
+  # check and the remove is still followed, which the moduledoc leaves to the person who chooses
+  # the directory. The output directory itself may be a link, as the person named it.
+  defp clear(dir, made) do
     for {kind, name} <- Process.get(@created), folders?(dir, name), do: remove(kind, dir, name)
-    if created?, do: File.rmdir(dir)
+    Enum.each(made, &File.rmdir/1)
   end
 
   defp folders?(dir, name) do

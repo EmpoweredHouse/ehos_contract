@@ -44,7 +44,6 @@ defmodule EhosContractHost.BundleTaskTest do
 
     # Each file is what the command that writes that part alone writes.
     alone = Path.join(dir, "alone.json")
-    Mix.Task.reenable("ehos_contract.manifest")
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 

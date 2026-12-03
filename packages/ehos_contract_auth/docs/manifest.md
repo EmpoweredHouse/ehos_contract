@@ -63,6 +63,11 @@ this version of the package, make sure that the EHOS of your installation reads 
 
 If EHOS would refuse the bundle, the task gives each reason and removes the files that it wrote.
 
+Write the bundle into a directory that no other user can write to, and with no such directory
+above it. During the run, such a user can put a link in place of `graph/` or of the output
+directory. The task then writes or removes files where the link points. The task does not check
+the permissions of the directories.
+
 ## Which version does the task write?
 
 The `schema` of `ehos.yaml` gives the version of the manifest:
