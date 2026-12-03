@@ -68,9 +68,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   # Invented for these tests: a clinic, its domain the module `domain`, whose one contract opens
-  # six commands to an assistant as `exposure`. It is compiled here, where the compiler's check
-  # of the whole project never sees it, and loaded as an OTP application so that the engine's
-  # scan finds it as it finds a host's.
+  # six commands to an assistant as `exposure`, and first runs the function `:on_exposure` names,
+  # if any: the assistant step asks it after the graph documents are written. It is compiled
+  # here, where the compiler's check of the whole project never sees it, and loaded as an OTP
+  # application so that the engine's scan finds it as it finds a host's.
   defp clinic(app, domain, exposure) do
     source = """
     defmodule #{domain} do
@@ -95,7 +96,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
       end
 
       @impl EhosContract.Assistant
-      def exposure(_capability), do: #{inspect(exposure)}
+      def exposure(_capability) do
+        if meanwhile = Process.get(:on_exposure), do: meanwhile.()
+        #{inspect(exposure)}
+      end
 
       @impl EhosContract.Assistant
       def guidance(_capability), do: nil
@@ -172,6 +176,94 @@ defmodule EhosContract.Auth.BundleTaskTest do
 
     output = leaves_nothing(dir, "/path: value length must be at most 255 but is 258")
     assert output =~ "written: #{dir}/bundle/ehos.manifest.json"
+  end
+
+  # Another process, played by the shell: when the manifest step says it has written, it writes
+  # the files `:meanwhile` names, before the bundle's next step runs.
+  defmodule Meanwhile do
+    @behaviour Mix.Shell
+
+    @impl Mix.Shell
+    def info(message) do
+      if String.ends_with?(IO.chardata_to_string(message), "/ehos.manifest.json") do
+        for {path, data} <- Process.get(:meanwhile) do
+          File.mkdir_p!(Path.dirname(path))
+          File.write!(path, data)
+        end
+      end
+
+      Mix.Shell.Process.info(message)
+    end
+
+    @impl Mix.Shell
+    defdelegate error(message), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate print_app(), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate prompt(message), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate yes?(message), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate yes?(message, options), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate cmd(command), to: Mix.Shell.Process
+    @impl Mix.Shell
+    defdelegate cmd(command, options), to: Mix.Shell.Process
+  end
+
+  # A run refused after another process wrote `files` into the output directory during it: what
+  # is left there.
+  defp refused_meanwhile(dir, files) do
+    out = Path.join(dir, "bundle")
+    Process.put(:meanwhile, for({name, data} <- files, do: {Path.join(out, name), data}))
+    shell = Mix.shell()
+    Mix.shell(Meanwhile)
+
+    try do
+      {message, _output} = refused_after(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)])
+      {message, out}
+    after
+      Mix.shell(shell)
+    end
+  end
+
+  test "a graph/ another process made during the run stays, with its file", %{tmp_dir: dir} do
+    clinic(:bundle_raced_graph, "#{inspect(__MODULE__)}.RacedGraphDomain", :listed)
+    {message, out} = refused_meanwhile(dir, [{"graph/theirs.json", "{}"}])
+
+    assert message == "cannot make #{out}/graph: file already exists"
+    assert File.ls!(out) == ["graph"]
+    assert File.ls!(Path.join(out, "graph")) == ["theirs.json"]
+  end
+
+  test "a link another process put in place of graph/ is not followed", %{tmp_dir: dir} do
+    clinic(:bundle_linked_graph, "#{inspect(__MODULE__)}.LinkedGraphDomain", :featured)
+    out = Path.join(dir, "bundle")
+    graph = Path.join(out, "graph")
+    elsewhere = Path.join(dir, "elsewhere")
+
+    Process.put(:on_exposure, fn ->
+      if match?({:ok, %File.Stat{type: :directory}}, File.lstat(graph)) do
+        File.cp_r!(graph, elsewhere)
+        File.rm_rf!(graph)
+        File.ln_s!(elsewhere, graph)
+      end
+    end)
+
+    {message, _output} = refused_after(["--output-dir", out, "--ehos-yaml", ehos_yaml(dir)])
+
+    assert message =~ "E4: 6 capabilities are featured"
+    assert File.ls!(out) == ["graph"]
+    assert length(File.ls!(elsewhere)) == 2
+  end
+
+  test "an assistant document another process wrote first stays", %{tmp_dir: dir} do
+    clinic(:bundle_raced_assistant, "#{inspect(__MODULE__)}.RacedAssistantDomain", :listed)
+    {message, out} = refused_meanwhile(dir, [{@assistant, "theirs"}])
+
+    assert message =~ "#{out}/#{@assistant} is there already"
+    assert File.ls!(out) == [@assistant]
+    assert File.read!(Path.join(out, @assistant)) == "theirs"
   end
 
   test "a directory that holds anything is refused, and left as it was", %{tmp_dir: dir} do
