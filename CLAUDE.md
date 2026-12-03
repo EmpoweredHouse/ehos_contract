@@ -194,11 +194,15 @@ files differently, so with one the gate fails on files no one changed (with 1.20
 among them a long `scenario` line in `sandbox/lib/fulfilment/`). Never commit a newer Elixir's formatting. Either
 install Elixir 1.18.4 with OTP 27 for this repository, or run the gate as CI's `check (newest)` job does:
 
-1. Commit your change. The last step discards every uncommitted change, so only the formatter's may be left.
-2. Run `MIX_ENV=test mix format` in `sandbox/` and in each package (in `:dev`, three packages ask for their
+1. Commit your change, unformatted by the newer Elixir. The last step discards every uncommitted change, so only
+   the formatter's may be left.
+2. Run `MIX_ENV=test mix format` in `sandbox/` and in each package (in `:dev`, the packages ask for their
    private dependencies).
 3. Run the gate.
-4. `git restore` each file that `git status --porcelain` shows modified, and check that it then prints nothing.
+4. `git restore` each file that `git status --porcelain` shows modified, and check that `git diff --quiet` then
+   exits with 0. If the gate failed, do this before you fix anything, commit the fix, and start again at step 2.
+
+This cannot check your own files against 1.18.4: `check (oldest)` does, and its diff is the one to apply.
 
 **`mix run` with `MIX_ENV=test` writes outside the Ecto sandbox** (the test transaction, not the `sandbox/`
 directory). The Ecto sandbox covers tests, not Mix tasks, so one `MIX_ENV=test mix run -e '...'` leaves rows in
