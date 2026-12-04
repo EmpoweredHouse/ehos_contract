@@ -160,9 +160,10 @@ defmodule EhosContract.Migrations do
   # table's name until version 7 renames it (#428), and the comment moves with it.
   # In `current_schema()`, where `CREATE TABLE` puts the tables, and not the first
   # match on the path: with `search_path: "ledger, public"` and the tables already
-  # in `public`, that match would be theirs.
+  # in `public`, that match would be theirs. With the table's name, which a refusal of
+  # its comment gives.
   @version_query """
-  SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+  SELECT pg_class.relname, pg_catalog.obj_description(pg_class.oid, 'pg_class')
   FROM pg_class
   JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
   WHERE pg_class.relname IN ('ehos_contract_events', 'eh_os_contract_events')
@@ -183,6 +184,10 @@ defmodule EhosContract.Migrations do
                          "cannot be upgraded, since 0.3.0 starts again from version 1: drop " <>
                          "the database and create it again, or keep it on 0.2"
 
+  # How long the boot waits on each of its queries before it fails, instead of Ecto's
+  # 15 seconds: a database that does not answer stops the boot, saying so (#774).
+  @check_options [log: false, timeout: 5_000]
+
   @doc "The oldest version this module can create."
   @spec initial_version() :: pos_integer()
   def initial_version, do: @initial_version
@@ -198,8 +203,9 @@ defmodule EhosContract.Migrations do
   or beyond it within the versions this release knows, is left alone, so re-running
   a consumer's migration is safe.
 
-  Raises on a target this release does not have, and on a database that records a
-  version it does not know, one migrated by a newer release. Left alone, such a
+  Raises on a target this release does not have, on a database that records a
+  version it does not know, one migrated by a newer release, and on a version comment
+  that is not a version. Left alone, such a
   database would pass as current, and a later version of this module would skip what
   it adds.
   """
@@ -241,6 +247,8 @@ defmodule EhosContract.Migrations do
 
   Reading it costs a query rather than a guess on purpose: "the table exists, so
   it must be current" is the assumption that makes the second version unshippable.
+  Raises `ArgumentError` when the table's comment, where the version is recorded, is
+  not a version: a host or a tool wrote its own there.
   """
   @spec migrated_version() :: non_neg_integer()
   def migrated_version, do: recorded(repo())
@@ -255,11 +263,12 @@ defmodule EhosContract.Migrations do
   # storage that records this release or an older one starts it, with a warning
   # (#770). Called when the engine starts, with the host's repo, outside any
   # migration. Raises `ArgumentError` naming both versions and what to do, and a
-  # database it cannot ask raises as itself, never as missing storage.
+  # database it cannot ask, or that does not answer within `@check_options`' timeout,
+  # raises as itself, never as missing storage.
   @doc false
   @spec check!(module()) :: :ok
   def check!(repo) do
-    case repo |> recorded!() |> pre_release!(repo) do
+    case repo |> recorded!() |> pre_release!(repo, @check_options) do
       0 ->
         raise ArgumentError,
               "the database has no ehos_contract storage in its current schema: add a " <>
@@ -310,7 +319,7 @@ defmodule EhosContract.Migrations do
     version = Integer.to_string(recorded)
 
     with %{rows: [[comment, ^version]]} when is_binary(comment) <-
-           repo.query!(@oldest_query, [], log: false),
+           repo.query!(@oldest_query, [], @check_options),
          {oldest, ""} when oldest >= @initial_version <- Integer.parse(comment) do
       oldest
     else
@@ -320,7 +329,7 @@ defmodule EhosContract.Migrations do
 
   defp recorded(repo) do
     case repo.query(@version_query, [], log: false) do
-      {:ok, %{rows: [[version]]}} when is_binary(version) -> String.to_integer(version)
+      {:ok, %{rows: [[table, comment]]}} when is_binary(comment) -> version!(table, comment)
       _ -> 0
     end
   end
@@ -328,9 +337,25 @@ defmodule EhosContract.Migrations do
   # As `recorded/1`, but an error of the database is raised: at boot, a refused
   # connection read as "no storage" would send the operator to run a migration that ran.
   defp recorded!(repo) do
-    case repo.query!(@version_query, [], log: false) do
-      %{rows: [[version]]} when is_binary(version) -> String.to_integer(version)
+    case repo.query!(@version_query, [], @check_options) do
+      %{rows: [[table, comment]]} when is_binary(comment) -> version!(table, comment)
       _no_table_or_no_comment -> 0
+    end
+  end
+
+  # The comment of the table the version is recorded on, which a host or a data-catalog
+  # tool may have overwritten with a description of its own (#774).
+  defp version!(table, comment) do
+    case Integer.parse(comment) do
+      {version, ""} when version >= @initial_version ->
+        version
+
+      _not_a_version ->
+        raise ArgumentError,
+              "the comment on table #{table} is #{inspect(comment)}, which is not a " <>
+                "version: ehos_contract records the version of its storage there. Put " <>
+                "back the version the storage is at, with COMMENT ON TABLE #{table} IS " <>
+                "'<version>'"
     end
   end
 
@@ -347,8 +372,10 @@ defmodule EhosContract.Migrations do
     end
   end
 
-  defp pre_release!(recorded, repo) when recorded >= 3 do
-    if match?(%{rows: [_ | _]}, repo.query!(@pre_release_query, [], log: false)) do
+  defp pre_release!(recorded, repo, opts \\ [log: false])
+
+  defp pre_release!(recorded, repo, opts) when recorded >= 3 do
+    if match?(%{rows: [_ | _]}, repo.query!(@pre_release_query, [], opts)) do
       raise ArgumentError,
             "ehos_contract_events records version #{recorded}, and " <> @pre_release_message
     end
@@ -356,7 +383,7 @@ defmodule EhosContract.Migrations do
     recorded
   end
 
-  defp pre_release!(recorded, _repo), do: recorded
+  defp pre_release!(recorded, _repo, _opts), do: recorded
 
   defp target!(version) when version in @initial_version..@current_version//1, do: version
 

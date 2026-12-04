@@ -147,6 +147,20 @@ defmodule EhosContract.BootTest do
     assert message =~ "records version 8, and it was migrated before 0.3.0"
   end
 
+  # Issue #774: a host or a data-catalog tool may describe the table in its comment.
+  test "a version comment that is not a version stops the boot, naming the table" do
+    for comment <- ["the events of every contract", "8 events", "0"] do
+      Repo.query!("COMMENT ON TABLE ehos_contract_events IS '#{comment}'")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} =
+               start_supervised(EhosContract)
+
+      assert message =~
+               "the comment on table ehos_contract_events is #{inspect(comment)}, which is " <>
+                 "not a version: ehos_contract records the version of its storage there"
+    end
+  end
+
   test "control: storage at the release's version lets the boot through" do
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '8'")
     assert start_supervised!(EhosContract)
@@ -162,6 +176,21 @@ defmodule EhosContract.BootTest do
     assert_raise DBConnection.ConnectionError, "too many connections", fn ->
       EhosContract.Migrations.check!(UnreachableRepo)
     end
+  end
+
+  defmodule SilentRepo do
+    @moduledoc false
+    def query!(_sql, _params, opts) do
+      send(self(), {:query_options, opts})
+      %{rows: []}
+    end
+  end
+
+  # Issue #774: not Ecto's 15 seconds a query, which a host's boot would wait out.
+  test "the boot bounds each query it asks the database" do
+    assert_raise ArgumentError, fn -> EhosContract.Migrations.check!(SilentRepo) end
+    assert_received {:query_options, opts}
+    assert opts[:timeout] == 5_000
   end
 
   defmodule Unforgetting do

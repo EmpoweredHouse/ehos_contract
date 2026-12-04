@@ -43,8 +43,9 @@ defmodule EhosContract.Auth.Migrations do
 
   # In `current_schema()`, where `CREATE TABLE` puts the tables, and not the first
   # match on the path, as `EhosContract.Migrations.migrated_version/0` reads its own.
+  # With the table's name, which a refusal of its comment gives.
   @version_query """
-  SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+  SELECT pg_class.relname, pg_catalog.obj_description(pg_class.oid, 'pg_class')
   FROM pg_class
   JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
   WHERE pg_class.relname IN ('ehos_contract_auth_keys', 'eh_os_contract_auth_keys')
@@ -78,6 +79,9 @@ defmodule EhosContract.Auth.Migrations do
   @doc """
   Runs every version between what the database has and `:version`, which defaults
   to `current_version/0`. A database already there is left alone.
+
+  Raises `ArgumentError` on a database that records a version this release does not
+  know, one a newer release migrated, and on a version comment that is not a version.
   """
   @spec up(keyword()) :: :ok
   def up(opts \\ []) when is_list(opts) do
@@ -85,7 +89,7 @@ defmodule EhosContract.Auth.Migrations do
     # What the host queued before this call has to have run before the version is
     # read: a `CREATE SCHEMA` or `SET search_path` changes which schema it is read in.
     flush()
-    recorded = migrated_version()
+    recorded = known!(migrated_version())
 
     if recorded < target, do: change(max(recorded + 1, @initial_version)..target, :up), else: :ok
   end
@@ -93,22 +97,57 @@ defmodule EhosContract.Auth.Migrations do
   @doc """
   Rolls back from what the database has down to and including `:version`, which
   defaults to `initial_version/0`: the package's storage dropped entirely.
+
+  Raises `ArgumentError`, as `up/1` does, on a version this release does not know.
   """
   @spec down(keyword()) :: :ok
   def down(opts \\ []) when is_list(opts) do
     target = Keyword.get(opts, :version, @initial_version)
     flush()
-    recorded = migrated_version()
+    recorded = known!(migrated_version())
 
     if recorded >= target, do: change(recorded..target//-1, :down), else: :ok
   end
 
-  @doc "The version the database is at, or `0` when the package's storage is absent."
+  @doc """
+  The version the database is at, or `0` when the package's storage is absent.
+
+  Raises `ArgumentError` when the table's comment, where the version is recorded, is
+  not a version: a host or a tool wrote its own there.
+  """
   @spec migrated_version() :: non_neg_integer()
   def migrated_version do
     case repo().query(@version_query, [], log: false) do
-      {:ok, %{rows: [[version]]}} when is_binary(version) -> String.to_integer(version)
+      {:ok, %{rows: [[table, comment]]}} when is_binary(comment) -> version!(table, comment)
       _ -> 0
+    end
+  end
+
+  # A newer release's version may remove what this release creates, or rename it: left
+  # alone, such a database would pass as current, and down would drop what it does not
+  # know (#773). As `EhosContract.Migrations` refuses its own.
+  defp known!(recorded) when recorded > @current_version do
+    raise ArgumentError,
+          "ehos_contract_auth_keys records version #{recorded}, and this release of " <>
+            "ehos_contract_auth knows versions up to #{@current_version}: a newer release " <>
+            "migrated it, so use that release, or roll the storage back with it."
+  end
+
+  defp known!(recorded), do: recorded
+
+  # The comment of the table the version is recorded on, which a host or a data-catalog
+  # tool may have overwritten with a description of its own (#774).
+  defp version!(table, comment) do
+    case Integer.parse(comment) do
+      {version, ""} when version >= @initial_version ->
+        version
+
+      _not_a_version ->
+        raise ArgumentError,
+              "the comment on table #{table} is #{inspect(comment)}, which is not a " <>
+                "version: ehos_contract_auth records the version of its storage there. " <>
+                "Put back the version the storage is at, with COMMENT ON TABLE #{table} " <>
+                "IS '<version>'"
     end
   end
 
@@ -121,8 +160,8 @@ defmodule EhosContract.Auth.Migrations do
   @spec check!(module(), keyword()) :: :ok
   def check!(repo, opts \\ []) do
     case read!(repo, @version_query, opts) do
-      %{rows: [[version]]} when is_binary(version) ->
-        known!(String.to_integer(version), repo, opts)
+      %{rows: [[table, comment]]} when is_binary(comment) ->
+        known!(version!(table, comment), repo, opts)
 
       _no_table_or_no_comment ->
         known!(0, repo, opts)

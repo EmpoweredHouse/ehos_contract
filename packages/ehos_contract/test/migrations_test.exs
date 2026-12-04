@@ -477,6 +477,36 @@ defmodule EhosContract.MigrationsTest do
     assert version() == "9"
   end
 
+  # Issue #774: what a host or a tool wrote there is not taken for a version, either way.
+  test "a version comment that is not a version is refused, both ways, naming the table" do
+    Repo.query!("COMMENT ON TABLE #{p()}_events IS 'the events of every contract'")
+
+    Repo.query!(
+      "INSERT INTO schema_migrations (version, inserted_at) VALUES ($1, now())",
+      [@host_version]
+    )
+
+    on_exit(fn ->
+      Repo.query!("DELETE FROM schema_migrations WHERE version = $1", [@host_version])
+      current = EhosContract.Migrations.current_version()
+      Repo.query!("COMMENT ON TABLE #{p()}_events IS '#{current}'")
+    end)
+
+    refused = ~r/the comment on table #{p()}_events is "the events of every contract", which/
+
+    assert_raise ArgumentError, refused, fn ->
+      Ecto.Migrator.down(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
+    end
+
+    Repo.query!("DELETE FROM schema_migrations WHERE version = $1", [@host_version])
+
+    assert_raise ArgumentError, refused, fn ->
+      Ecto.Migrator.up(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
+    end
+
+    assert tables() == @tables
+  end
+
   test "a database migrated before 0.3.0 is refused by its column, whatever it records" do
     Repo.query!("ALTER TABLE #{p()}_events ADD COLUMN instance_id text")
     on_exit(fn -> Repo.query!("ALTER TABLE #{p()}_events DROP COLUMN instance_id") end)

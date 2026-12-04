@@ -1,0 +1,13 @@
+project: ehos_contract
+kind: Fixed
+body: |-
+    A comment on `ehos_contract_events` that is not a version stops the boot and refuses
+      `EhosContract.Migrations.up/1` and `down/1` with an `ArgumentError` that names the table.
+      The engine records the version of its storage in that comment. Before, the error said only
+      that the text is not an integer. The boot also waits at most 5 seconds for each query of
+      its storage check, not 15.
+time: 2026-12-04T08:05:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#774
+    MovesVerdict: "No"

@@ -252,6 +252,35 @@ defmodule EhosContract.Auth.SchemaTest do
     assert tables("public") == public
   end
 
+  # Issue #773: a newer release's version may remove or rename what this one knows,
+  # and issue #774: a host or a tool may write its own comment where the version is.
+  test "storage this release cannot read the version of is refused, up and down",
+       %{schema: schema, owner: owner} = context do
+    connect(context, owner, schema)
+    migrate(:up)
+
+    for {comment, refused} <- [
+          {"6",
+           ~r/records version 6, and this release of ehos_contract_auth knows versions up to 5/},
+          {"the keys EHOS signs with",
+           ~r/the comment on table ehos_contract_auth_keys is "the keys EHOS signs with", which/}
+        ] do
+      admin!(["COMMENT ON TABLE #{schema}.ehos_contract_auth_keys IS '#{comment}'"])
+
+      assert_raise ArgumentError, refused, fn ->
+        Ecto.Migrator.up(SchemaRepo, 2, Host, log: false)
+      end
+
+      assert_raise ArgumentError, refused, fn ->
+        Ecto.Migrator.down(SchemaRepo, 1, Host, log: false)
+      end
+
+      # Nothing ran: the tables are there, and the database still says what it said.
+      assert tables(schema) == @tables
+      assert version(schema) == comment
+    end
+  end
+
   # `public` holds the package's tables at "5" here, and the owner may read them.
   test "with public on the path too, the version is the schema's, and public is left alone",
        %{schema: schema, owner: owner} = context do
