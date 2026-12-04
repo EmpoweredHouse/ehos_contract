@@ -22,14 +22,30 @@ defmodule EhosContract.Actor do
   One more kind, a reaction's, is made by the engine when a policy dispatches, and is
   held to what the reaction's `issues:` names. Nothing outside the engine builds one.
 
-  An actor never carries personal data beyond the credential's subject, an opaque
-  identifier: it is written to the log with every event.
+  A credential's actor also says through which client the call came, and who acts
+  for the subject when someone else does: the credential's `client_id` and `act`.
+  Neither changes what the actor may do. Both are written with every event the call
+  appends and on the row each command leaves, so the log can say that an assistant,
+  and not the person, issued a command. An actor without them, the application's own
+  or a credential that names no client, writes neither.
+
+  An actor never carries personal data beyond the credential's subject and the
+  subjects in its `act`, opaque identifiers: they are written to the log with every
+  event.
   """
 
   # Who acts, and what decides what they may (v2 §11, D14; the note of 26 September
   # 2026 on where the call comes from).
 
-  defstruct [:kind, :subject, :name, capabilities: MapSet.new(), scopes: %{}]
+  defstruct [:kind, :subject, :name, :client_id, :act, capabilities: MapSet.new(), scopes: %{}]
+
+  # How deep an `act` chain may go: one party acting for the subject, another for that
+  # one, and so on (#768). EHOS issues one level; four leave room without letting a
+  # credential write an unbounded map into every row.
+  @max_act_depth 4
+
+  # The longest `client_id`, or `sub` or `client_id` of an `act`, in bytes (#768).
+  @max_name_bytes 255
 
   @typedoc """
   The values a credential grants a scoped capability, per dimension, as sorted
@@ -37,11 +53,20 @@ defmodule EhosContract.Actor do
   """
   @type scopes :: %{String.t() => %{String.t() => [String.t()]}}
 
-  @typedoc "An actor. Build one with `credential/3`, `system/1` or `seed/1`."
+  @typedoc """
+  Who acts for the subject, as a credential's `act` claim says (RFC 8693, section 4.1): the
+  party's `"sub"`, its `"client_id"` when it has one, and its own `"act"` when another
+  party acts for it in turn.
+  """
+  @type act :: %{required(String.t()) => String.t() | act()}
+
+  @typedoc "An actor. Build one with `credential/4`, `system/1` or `seed/1`."
   @type t :: %__MODULE__{
           kind: :credential | :system | :seed | :reaction,
           subject: String.t() | nil,
           name: atom() | {atom(), atom()} | nil,
+          client_id: String.t() | nil,
+          act: act() | nil,
           capabilities: MapSet.t(String.t()),
           scopes: scopes()
         }
@@ -57,13 +82,32 @@ defmodule EhosContract.Actor do
   is a hole the host opened, and the one place that builds these from a request
   is the package that verifies the credential.
 
+  `opts` take what the credential says about the call besides its subject:
+
+    * `client_id:` the client the credential was issued to, a non-empty string.
+    * `act:` who acts for the subject, as the `act` claim carries it:
+      `%{"sub" => "assistant-3", "client_id" => "assistant"}`. Of each level only
+      `"sub"`, `"client_id"` and the nested `"act"` are kept, at most 4 levels deep.
+
+      EhosContract.Actor.credential("u-81", ["billing.cancel_invoice"], %{},
+        client_id: "assistant", act: %{"sub" => "assistant-3"})
+
+  Neither decides what the actor may do, and neither changes its label: a retry
+  through another client is the same subject's command.
+
   A blank subject raises: the subject is the actor's label and the space its
   idempotency keys live in, so a blank one would make every such credential one
-  actor.
+  actor. A `client_id` that is not a non-empty string, an `act` without a non-empty
+  `"sub"` at some level or deeper than 4, a NUL in either, a name longer than 255
+  bytes, and an option it does not take raise too.
   """
-  @spec credential(String.t(), [String.t()] | MapSet.t(String.t()), scopes()) :: t()
-  def credential(subject, capabilities, scopes \\ %{}) when is_binary(subject) do
+  @spec credential(String.t(), [String.t()] | MapSet.t(String.t()), scopes(), [
+          {:client_id, String.t() | nil} | {:act, act() | nil}
+        ]) :: t()
+  def credential(subject, capabilities, scopes \\ %{}, opts \\ []) when is_binary(subject) do
     capabilities = MapSet.new(capabilities)
+    # A misspelt option would leave the log without the client, and nothing would say so.
+    opts = Keyword.validate!(opts, [:client_id, :act])
 
     # The subject is who the actor is: its label in the log, and the space its
     # idempotency keys live in. An empty one would be one actor for every credential
@@ -76,7 +120,14 @@ defmodule EhosContract.Actor do
               "%{dimension => [value]}, all strings, as the credential carries them"
     end
 
-    %__MODULE__{kind: :credential, subject: subject, capabilities: capabilities, scopes: scopes}
+    %__MODULE__{
+      kind: :credential,
+      subject: subject,
+      capabilities: capabilities,
+      scopes: scopes,
+      client_id: client_id!(Keyword.get(opts, :client_id)),
+      act: act!(Keyword.get(opts, :act), 1)
+    }
   end
 
   @doc """
@@ -127,6 +178,17 @@ defmodule EhosContract.Actor do
 
   def label(%__MODULE__{kind: :reaction, name: {kind, name}}), do: "#{kind}:#{name}"
 
+  # What the log keeps of the call besides the label (#768): the client and who acts
+  # for the subject, as string keys, only those the actor has. Called by
+  # dispatcher.ex and personal.ex for an event's metadata.
+  @doc false
+  @spec recorded(t()) :: %{optional(String.t()) => String.t() | act()}
+  def recorded(%__MODULE__{} = actor) do
+    %{}
+    |> put_present("client_id", actor.client_id)
+    |> put_present("act", actor.act)
+  end
+
   defp scopes?(scopes) when is_map(scopes) do
     Enum.all?(scopes, fn
       {capability, dimensions} when is_binary(capability) and is_map(dimensions) ->
@@ -140,4 +202,54 @@ defmodule EhosContract.Actor do
   end
 
   defp scopes?(_), do: false
+
+  defp client_id!(nil), do: nil
+
+  defp client_id!(client_id) when is_binary(client_id) do
+    name!(client_id, "a credential's client_id")
+  end
+
+  defp client_id!(_other),
+    do: raise(ArgumentError, "a credential's client_id is a string")
+
+  defp act!(nil, _depth), do: nil
+
+  defp act!(_act, depth) when depth > @max_act_depth,
+    do: raise(ArgumentError, "a credential's act is at most #{@max_act_depth} levels deep")
+
+  # Only what names a party is kept: whatever else a level carries is not written to
+  # every row of the log.
+  defp act!(%{"sub" => sub} = act, depth) when is_binary(sub) do
+    %{"sub" => name!(sub, "an act's sub")}
+    |> put_present("client_id", client_id!(Map.get(act, "client_id")))
+    |> put_present("act", act!(Map.get(act, "act"), depth + 1))
+  end
+
+  defp act!(_other, _depth),
+    do: raise(ArgumentError, "a credential's act is a map with a sub, as a string")
+
+  # A NUL and bytes that are not UTF-8 are refused too: no text column and no `jsonb`
+  # value holds them, and the row every call writes would fail. The length is bounded
+  # as an idempotency key's is, since every row of the call copies the name.
+  defp name!(name, what) do
+    cond do
+      not String.valid?(name) ->
+        raise ArgumentError, "#{what} is UTF-8"
+
+      String.trim(name) == "" ->
+        raise ArgumentError, "#{what} is not blank"
+
+      String.contains?(name, <<0>>) ->
+        raise ArgumentError, "#{what} holds no NUL"
+
+      byte_size(name) > @max_name_bytes ->
+        raise ArgumentError, "#{what} is at most #{@max_name_bytes} bytes"
+
+      true ->
+        name
+    end
+  end
+
+  defp put_present(map, _key, nil), do: map
+  defp put_present(map, key, value), do: Map.put(map, key, value)
 end

@@ -106,12 +106,27 @@ defmodule EhosContract.Auth.Testing do
   @doc """
   A credential for `subject`, granting `capabilities` and, for scoped ones, the
   values in `scopes` — `%{capability => %{dimension => [value]}}`, as `scp` carries
-  them. `opts` may name the key process (`keys:`).
+  them.
+
+  `opts` may name the key process (`keys:`), and what EHOS says of the call besides
+  the subject: the client the credential was issued to (`client_id:`), and who acts
+  for the subject (`act:`, as the `act` claim carries it). A test reads them back from
+  what the application records:
+
+      token = credential("u-anna", ["clinic.cancel_visit"], %{},
+        client_id: "assistant", act: %{"sub" => "assistant-3"})
+
+  Without them, the credential names no client.
   """
   @spec credential(String.t(), [String.t()], EhosContract.Actor.scopes(), keyword()) ::
           String.t()
   def credential(subject, capabilities, scopes \\ %{}, opts \\ []) do
-    {token, _expires_at} = signed(subject, capabilities, scopes, opts)
+    claims =
+      %{}
+      |> maybe_put("client_id", opts[:client_id])
+      |> maybe_put("act", opts[:act])
+
+    {token, _expires_at} = signed(subject, capabilities, scopes, opts, claims)
     token
   end
 
@@ -239,7 +254,7 @@ defmodule EhosContract.Auth.Testing do
     :ok
   end
 
-  defp signed(subject, capabilities, scopes, opts) do
+  defp signed(subject, capabilities, scopes, opts, claims \\ %{}) do
     {private, public} = key()
     name = Keyword.get(opts, :keys, Keys)
 
@@ -250,8 +265,20 @@ defmodule EhosContract.Auth.Testing do
     end
 
     kid = Keys.pin(public, name)
-    Signing.credential(private, kid, subject, capabilities, scopes, EhosContract.Clock.now())
+
+    Signing.credential(
+      private,
+      kid,
+      subject,
+      capabilities,
+      scopes,
+      EhosContract.Clock.now(),
+      claims
+    )
   end
+
+  defp maybe_put(map, _key, nil), do: map
+  defp maybe_put(map, key, value), do: Map.put(map, key, value)
 
   defp engine_rows(repo) do
     for table <- ~w(ehos_contract_events ehos_contract_commands), into: %{} do

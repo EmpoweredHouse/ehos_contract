@@ -54,20 +54,23 @@ defmodule EhosContract.Auth do
 
   Anything that is not a well-formed credential in this form — not a JWT, no
   `kid`, a `crit` header, a `sub` that is not a string or is blank, a `cap` that is not
-  a list of strings — is
+  a list of strings, a `client_id` that is not a non-empty string, an `act` that is not
+  an object with a `sub` — is
   `:bad_signature`: it is not something EHOS signed, whatever its bytes say.
 
   An accepted credential becomes an `EhosContract.Actor` of kind `:credential`,
   with `subject`, `capabilities` and `scopes` exactly as it carries them in `sub`,
-  `cap` and `scp`. Over HTTP, `EhosContract.Auth.Plug` does this for
+  `cap` and `scp`, and `client_id` and `act` as it carries them in the claims of the
+  same names: the client it was issued to, and who acts for the subject. A credential
+  without `client_id` is accepted, and its actor names no client. Over HTTP, `EhosContract.Auth.Plug` does this for
   a bearer token in front of `EhosContract.Plug`.
 
   **This module is also the `EhosContract.Authorizer`** the engine asks what that
   actor may do. `authorize/2` decides with `EhosContract.Authorizer.check/2` alone —
   no rule of its own, so it narrows nothing — and writes one row to
   `ehos_contract_auth_decisions` for every decision, a refusal as carefully as an
-  acceptance: who, which capability, which contract and
-  version, the scope value asked for, the outcome and the reason.
+  acceptance: who, through which client and acting for whom, which capability, which
+  contract and version, the scope value asked for, the outcome and the reason.
 
   A scope value a text column cannot hold (invalid UTF-8, a NUL), one past 256 bytes,
   or one that starts `sha256:` is recorded as `sha256:` and its hex digest; the decision
@@ -416,6 +419,8 @@ defmodule EhosContract.Auth do
 
     row = %{
       subject: actor.subject,
+      client_id: actor.client_id,
+      act: actor.act,
       kind: Atom.to_string(request.kind),
       capability: request.capability,
       contract: request.contract_id,
@@ -481,14 +486,19 @@ defmodule EhosContract.Auth do
   defp within_lifetime?(exp),
     do: exp - DateTime.to_unix(EhosContract.Clock.now()) <= @max_lifetime
 
-  # The claims' shapes are checked here, and the members' by `Actor.credential/3`,
+  # The claims' shapes are checked here, and the members' by `Actor.credential/4`,
   # whose ArgumentError is the one thing rescued: any other exception is a defect in
   # this code, not a credential to refuse.
   # A subject with a NUL is not EHOS's either: no text column holds it, and it names the actor
   # in every row (#66).
   defp actor(%{"sub" => sub, "cap" => cap} = claims) when is_binary(sub) and is_list(cap) do
     if String.contains?(sub, <<0>>), do: raise(ArgumentError, "a NUL in sub")
-    {:ok, Actor.credential(sub, cap, Map.get(claims, "scp", %{}))}
+
+    {:ok,
+     Actor.credential(sub, cap, Map.get(claims, "scp", %{}),
+       client_id: claims["client_id"],
+       act: claims["act"]
+     )}
   rescue
     ArgumentError -> {:error, :bad_signature}
   end

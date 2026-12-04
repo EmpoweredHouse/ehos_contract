@@ -225,9 +225,9 @@ defmodule EhosContract.Auth.SchemaTest do
 
     migrate(:up)
     assert tables(schema) == @tables
-    assert version(schema) == "4"
+    assert version(schema) == "5"
 
-    # A host's second call reads the schema's "4", and creates nothing twice.
+    # A host's second call reads the schema's "5", and creates nothing twice.
     assert Ecto.Migrator.up(SchemaRepo, 2, Host, log: false) == :ok
     admin!(["DELETE FROM #{schema}.schema_migrations WHERE version = 2"])
 
@@ -236,11 +236,11 @@ defmodule EhosContract.Auth.SchemaTest do
 
     migrate(:up)
     assert tables(schema) == @tables
-    assert version(schema) == "4"
+    assert version(schema) == "5"
     assert tables("public") == public
   end
 
-  # `public` holds the package's tables at "4" here, and the owner may read them.
+  # `public` holds the package's tables at "5" here, and the owner may read them.
   test "with public on the path too, the version is the schema's, and public is left alone",
        %{schema: schema, owner: owner} = context do
     public = tables("public")
@@ -248,16 +248,16 @@ defmodule EhosContract.Auth.SchemaTest do
 
     migrate(:up)
     assert tables(schema) == @tables
-    assert version(schema) == "4"
+    assert version(schema) == "5"
 
     migrate(:down)
     assert tables(schema) == ["schema_migrations"]
     assert tables("public") == public
-    assert version("public") == "4"
+    assert version("public") == "5"
   end
 
   # As the database's superuser, since the owner may not create a schema. `public` is
-  # on the path and holds the tables at "4". Ecto records the migration in
+  # on the path and holds the tables at "5". Ecto records the migration in
   # `public.schema_migrations`, since it reads its table before the schema exists, so
   # the version is one of the test's own and its row goes after it.
   test "a schema the host's own migration creates gets the tables" do
@@ -278,7 +278,7 @@ defmodule EhosContract.Auth.SchemaTest do
     Ecto.Migrator.run(SchemaRepo, [{version, HostCreatingSchema}], :up, all: true, log: false)
 
     assert tables(new) == @tables -- ["schema_migrations"]
-    assert version(new) == "4"
+    assert version(new) == "5"
   end
 
   test "the role the application runs as keeps the keys and records the decisions",

@@ -1322,6 +1322,9 @@ defmodule EhosContract.Dispatcher do
           "command" => job.type,
           "issued_by" => Actor.label(ctx.actor)
         }
+        # Through which client, and who acted for the subject (#768): only when the
+        # credential said so. An event appended before has neither key.
+        |> Map.merge(Actor.recorded(ctx.actor))
         |> put_present("idempotency_key", ctx.idempotency_key)
         # The policies that led here, so a runner reacting to this event later
         # continues the chain instead of starting it over.
@@ -1399,6 +1402,8 @@ defmodule EhosContract.Dispatcher do
             contract: model.id,
             type: job.type,
             issued_by: Actor.label(ctx.actor),
+            client_id: ctx.actor.client_id,
+            act: ctx.actor.act,
             idempotency_key: if(outcome == "accepted", do: ctx.idempotency_key),
             causation_event_id: ctx.causation_id,
             correlation_id: ctx.correlation_id,

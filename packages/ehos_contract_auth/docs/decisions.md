@@ -33,6 +33,8 @@ this row is the only record of it.
 | `id` | the primary key |
 | `decided_at` | the time of the database when it wrote the row |
 | `subject` | the `sub` of the credential |
+| `client_id` | the `client_id` of the credential, or `NULL` if it names no client |
+| `act` | the party that acts for the subject, from the `act` of the credential, or `NULL` |
 | `kind` | `command`, `query` or `record` |
 | `capability` | the capability that the call needs |
 | `contract`, `contract_version` | the `id:` of the contract, and its version |

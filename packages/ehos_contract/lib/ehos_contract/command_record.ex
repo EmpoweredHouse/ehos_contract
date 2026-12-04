@@ -21,6 +21,10 @@ defmodule EhosContract.CommandRecord do
     field(:contract, :string)
     field(:type, :string)
     field(:issued_by, :string)
+    # Through which client a credential's actor issued it, and who acted for its
+    # subject (#768); NULL for any other actor, and on rows written before V08.
+    field(:client_id, :string)
+    field(:act, :map)
     field(:idempotency_key, :string)
     field(:causation_event_id, :binary_id)
     field(:correlation_id, :binary_id)

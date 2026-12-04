@@ -189,12 +189,54 @@ defmodule EhosContract.Auth.VerifyTest do
     end
 
     # RFC 9068 §2.2: a credential issued through sign-in names the client it was
-    # issued to. The verifier ignores the claim; recording it is left to EHOS, later.
-    test "a credential that names its client_id is accepted as it is", %{pair: pair, keys: keys} do
+    # issued to, and the actor keeps it, for the log to record (#768).
+    test "a credential that names its client_id gives an actor with that client",
+         %{pair: pair, keys: keys} do
       token = credential(pair, %{"client_id" => "clinic-pages/test"})
 
       assert {:ok, %Actor{subject: "u-anna"} = actor} = Auth.verify(token, keys: keys)
       assert actor.capabilities == MapSet.new(["clinic.record_payment"])
+      assert {actor.client_id, actor.act} == {"clinic-pages/test", nil}
+    end
+  end
+
+  describe "the client and who acts (#768)" do
+    test "a credential naming a client and who acts for its subject gives an actor with both",
+         %{pair: pair, keys: keys} do
+      act = %{"sub" => "assistant-3", "client_id" => "assistant"}
+      token = credential(pair, %{"client_id" => "assistant", "act" => act})
+
+      assert {:ok, %Actor{subject: "u-anna"} = actor} = Auth.verify(token, keys: keys)
+      assert {actor.client_id, actor.act} == {"assistant", act}
+      assert Actor.label(actor) == "actor:u-anna"
+    end
+
+    test "a credential without client_id is accepted, and its actor names no client",
+         %{pair: pair, keys: keys} do
+      assert {:ok, %Actor{client_id: nil, act: nil}} = Auth.verify(credential(pair), keys: keys)
+    end
+
+    test "a client_id or an act of another shape is refused", %{pair: pair, keys: keys} do
+      for claims <- [
+            %{"client_id" => ""},
+            %{"client_id" => 7},
+            %{"client_id" => "assistant\u0000"},
+            %{"act" => "assistant-3"},
+            %{"act" => %{"client_id" => "assistant"}},
+            %{"act" => %{"sub" => ""}},
+            %{
+              "act" => %{
+                "sub" => "a",
+                "act" => %{
+                  "sub" => "b",
+                  "act" => %{"sub" => "c", "act" => %{"sub" => "d", "act" => %{"sub" => "e"}}}
+                }
+              }
+            }
+          ] do
+        assert Auth.verify(credential(pair, claims), keys: keys) == {:error, :bad_signature},
+               inspect(claims)
+      end
     end
   end
 

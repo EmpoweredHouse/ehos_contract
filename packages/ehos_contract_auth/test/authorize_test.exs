@@ -53,6 +53,30 @@ defmodule EhosContract.Auth.AuthorizeTest do
            ]
   end
 
+  test "a decision's row names the client and who acted for the subject (#768)" do
+    act = %{"sub" => "assistant-3"}
+
+    through_assistant =
+      Actor.credential("u-anna", ["clinic.record_payment"], %{}, client_id: "assistant", act: act)
+
+    assert Auth.authorize(through_assistant, request("clinic.record_payment")) == :ok
+
+    assert Auth.authorize(through_assistant, request("clinic.hand_over_visit")) ==
+             {:error, :missing_capability}
+
+    # Control: a credential that names no client leaves both NULL.
+    assert Auth.authorize(Actor.credential("u-anna", []), request("clinic.record_payment")) ==
+             {:error, :missing_capability}
+
+    assert Repo.query!(
+             "SELECT outcome, client_id, act FROM ehos_contract_auth_decisions ORDER BY id"
+           ).rows == [
+             ["allowed", "assistant", act],
+             ["refused", "assistant", act],
+             ["refused", nil, nil]
+           ]
+  end
+
   test "a refused command has its row, with the reason" do
     actor = Actor.credential("u-anna", ["clinic.hand_over_visit"])
 
