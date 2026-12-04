@@ -1,0 +1,14 @@
+project: ehos_contract_auth
+kind: Fixed
+body: |-
+    `EhosContract.Auth.Migrations.up/1` and `down/1` refuse a `:version` outside
+      `initial_version/0` to `current_version/0`. They raise `ArgumentError` and name the versions
+      that the release has. Before, `up(version: 6)` and `down(version: 0)` failed with an
+      `UndefinedFunctionError` that named no version, and `up(version: 0)` and `down(version: 6)`
+      did nothing. A migration that makes such a call now fails: change it to call a version from 1
+      to 5, or remove the call.
+time: 2026-12-04T12:00:00.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#776
+    MovesVerdict: "No"
