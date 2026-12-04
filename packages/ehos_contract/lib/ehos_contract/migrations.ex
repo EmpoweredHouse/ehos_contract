@@ -140,12 +140,20 @@ defmodule EhosContract.Migrations do
   @oldest_runs_on %{8 => 7}
 
   # Since version 8, on `ehos_contract_commands`, in `current_schema()` as the version.
+  # Read with the version again, in one statement and so one snapshot: a rollback that
+  # commits between two reads would pair the newer version with an older floor.
   @oldest_query """
-  SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
-  FROM pg_class
-  JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
-  WHERE pg_class.relname = 'ehos_contract_commands'
-  AND pg_namespace.nspname = current_schema()
+  SELECT
+    (SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+     FROM pg_class
+     JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+     WHERE pg_class.relname = 'ehos_contract_commands'
+     AND pg_namespace.nspname = current_schema()),
+    (SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+     FROM pg_class
+     JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+     WHERE pg_class.relname = 'ehos_contract_events'
+     AND pg_namespace.nspname = current_schema())
   """
 
   # Under either name: versions 1 to 6 are recorded on `eh_os_contract_events`, the
@@ -296,8 +304,12 @@ defmodule EhosContract.Migrations do
   # The oldest version that runs on the storage, as its version records it; storage of
   # a version that recorded none, before version 8, is its own. So is a comment that
   # is not a version, which a host may have put on the table: refused, never trusted.
+  # So is a floor read beside another version than `recorded`: storage migrated while
+  # the engine starts.
   defp oldest!(repo, recorded) do
-    with %{rows: [[comment]]} when is_binary(comment) <-
+    version = Integer.to_string(recorded)
+
+    with %{rows: [[comment, ^version]]} when is_binary(comment) <-
            repo.query!(@oldest_query, [], log: false),
          {oldest, ""} when oldest >= @initial_version <- Integer.parse(comment) do
       oldest

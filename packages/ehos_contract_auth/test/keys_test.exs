@@ -37,6 +37,22 @@ defmodule EhosContract.Auth.KeysTest do
     defdelegate insert_all(source, rows, opts), to: TestRepo
   end
 
+  defmodule RollingBackRepo do
+    @moduledoc false
+    # The test repo, on which a rollback to version 4 commits just before the oldest
+    # release is read, after the version was.
+    alias EhosContract.Auth.TestRepo
+
+    def query!(sql, params, opts) do
+      if sql =~ "'ehos_contract_auth_decisions'" do
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '4'")
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '4'")
+      end
+
+      TestRepo.query!(sql, params, opts)
+    end
+  end
+
   defmodule DownRepo do
     @moduledoc false
     # A database that refuses every connection.
@@ -241,6 +257,17 @@ defmodule EhosContract.Auth.KeysTest do
 
         assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
         assert message =~ "storage is at version 6, newer than version 5"
+      end
+    end
+
+    # A floor read beside another version than the first read gave is not paired with
+    # it: version 6 with version 4's floor would start a release that neither state starts.
+    test "storage rolled back while the release starts stops the start" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '6'")
+
+      assert_raise ArgumentError, ~r/storage is at version 6, newer than version 5/, fn ->
+        Auth.Migrations.check!(RollingBackRepo)
       end
     end
 

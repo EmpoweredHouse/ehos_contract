@@ -51,12 +51,20 @@ defmodule EhosContract.Auth.Migrations do
   AND pg_namespace.nspname = current_schema()
   """
 
+  # Read with the version again, in one statement and so one snapshot: a rollback that
+  # commits between two reads would pair the newer version with an older floor.
   @oldest_query """
-  SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
-  FROM pg_class
-  JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
-  WHERE pg_class.relname = 'ehos_contract_auth_decisions'
-  AND pg_namespace.nspname = current_schema()
+  SELECT
+    (SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+     FROM pg_class
+     JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+     WHERE pg_class.relname = 'ehos_contract_auth_decisions'
+     AND pg_namespace.nspname = current_schema()),
+    (SELECT pg_catalog.obj_description(pg_class.oid, 'pg_class')
+     FROM pg_class
+     JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
+     WHERE pg_class.relname = 'ehos_contract_auth_keys'
+     AND pg_namespace.nspname = current_schema())
   """
 
   @doc "The oldest version this module can create."
@@ -142,8 +150,13 @@ defmodule EhosContract.Auth.Migrations do
   # Storage of a version before 4 records no oldest release, so it is its own. So is a
   # comment that is not a version, which a host may have put on the table.
   defp newer!(repo, recorded, opts) do
+    version = Integer.to_string(recorded)
+
+    # A floor read beside another version than `recorded` is storage migrated while the
+    # release starts: not trusted, as a missing floor is not.
     oldest =
-      with %{rows: [[comment]]} when is_binary(comment) <- read!(repo, @oldest_query, opts),
+      with %{rows: [[comment, ^version]]} when is_binary(comment) <-
+             read!(repo, @oldest_query, opts),
            {oldest, ""} when oldest >= @initial_version <- Integer.parse(comment) do
         oldest
       else

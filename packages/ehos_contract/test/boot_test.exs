@@ -111,6 +111,33 @@ defmodule EhosContract.BootTest do
     end
   end
 
+  defmodule RollingBackRepo do
+    @moduledoc false
+    # The test repo, on which a rollback to version 7 commits just before the oldest
+    # release is read, after the version was.
+    alias EhosContract.TestRepo
+
+    def query!(sql, params, opts) do
+      if sql =~ "'ehos_contract_commands'" do
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_events IS '7'")
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_commands IS '7'")
+      end
+
+      TestRepo.query!(sql, params, opts)
+    end
+  end
+
+  # A floor read beside another version than the first read gave is not paired with it:
+  # version 9 with version 7's floor would start a release that neither state starts.
+  test "storage rolled back while the engine starts stops the boot" do
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '9'")
+
+    assert_raise ArgumentError, ~r/storage is at version 9, newer than version 8/, fn ->
+      EhosContract.Migrations.check!(RollingBackRepo)
+    end
+  end
+
   # Before 0.3.0 the versions ran to 5 with another meaning; a database that kept one
   # still has the column V03 removes, so it is not taken for this release's version 3.
   test "storage migrated before 0.3.0 stops the boot, saying it cannot be upgraded" do
