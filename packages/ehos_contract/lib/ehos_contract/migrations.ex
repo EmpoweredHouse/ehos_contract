@@ -228,8 +228,8 @@ defmodule EhosContract.Migrations do
   @doc """
   Rolls back from what the database has down to and including `:version`.
 
-  Defaults to `initial_version/0`, which drops the engine's storage entirely. Raises,
-  as `up/1` does, on a version this release does not know. A schema with no version
+  Defaults to `initial_version/0`, which drops the engine's storage entirely. Raises
+  where `up/1` does. A schema with no version
   recorded is left alone: the unqualified drops would otherwise find the tables of
   the next schema on the `search_path`.
   """

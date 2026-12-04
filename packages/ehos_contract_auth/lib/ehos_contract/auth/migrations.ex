@@ -98,7 +98,7 @@ defmodule EhosContract.Auth.Migrations do
   Rolls back from what the database has down to and including `:version`, which
   defaults to `initial_version/0`: the package's storage dropped entirely.
 
-  Raises `ArgumentError`, as `up/1` does, on a version this release does not know.
+  Raises `ArgumentError` where `up/1` does.
   """
   @spec down(keyword()) :: :ok
   def down(opts \\ []) when is_list(opts) do
@@ -124,8 +124,8 @@ defmodule EhosContract.Auth.Migrations do
   end
 
   # A newer release's version may remove what this release creates, or rename it: left
-  # alone, such a database would pass as current, and down would drop what it does not
-  # know (#773). As `EhosContract.Migrations` refuses its own.
+  # alone, such a database would pass as current to up, and down would fail on a version
+  # module this release does not have (#773). As `EhosContract.Migrations` refuses its own.
   defp known!(recorded) when recorded > @current_version do
     raise ArgumentError,
           "ehos_contract_auth_keys records version #{recorded}, and this release of " <>

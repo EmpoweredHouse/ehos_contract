@@ -178,19 +178,29 @@ defmodule EhosContract.BootTest do
     end
   end
 
-  defmodule SilentRepo do
+  # Storage at version 9 that records no oldest release: the boot asks all three of
+  # its queries, the version, the column of storage before 0.3.0 and the oldest release.
+  defmodule NewerRepo do
     @moduledoc false
-    def query!(_sql, _params, opts) do
+    def query!(sql, _params, opts) do
       send(self(), {:query_options, opts})
-      %{rows: []}
+
+      cond do
+        sql =~ "ehos_contract_commands" -> %{rows: [[nil]]}
+        sql =~ "instance_id" -> %{rows: []}
+        true -> %{rows: [["ehos_contract_events", "9"]]}
+      end
     end
   end
 
-  # Issue #774: not Ecto's 15 seconds a query, which a host's boot would wait out.
+  # Issue #774: not the repo's timeout, 15 seconds by default, which a boot would wait out.
   test "the boot bounds each query it asks the database" do
-    assert_raise ArgumentError, fn -> EhosContract.Migrations.check!(SilentRepo) end
-    assert_received {:query_options, opts}
-    assert opts[:timeout] == 5_000
+    assert_raise ArgumentError, ~r/storage is at version 9, newer than version 8/, fn ->
+      EhosContract.Migrations.check!(NewerRepo)
+    end
+
+    for _query <- 1..3, do: assert_received({:query_options, [log: false, timeout: 5_000]})
+    refute_received {:query_options, _opts}
   end
 
   defmodule Unforgetting do
