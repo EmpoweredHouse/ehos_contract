@@ -271,12 +271,23 @@ defmodule EhosContract.Auth.KeysTest do
       end
     end
 
-    # The keys still come from EHOS, as when the table cannot be read.
+    # The keys still come from EHOS, as when the table cannot be read. The version is
+    # read on the engine's repo, where the decisions are written, and not on `:repo`.
     test "a database that cannot answer lets the start through, saying so" do
-      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: DownRepo) end)
+      previous = Application.fetch_env!(:ehos_contract, :repo)
+      Application.put_env(:ehos_contract, :repo, DownRepo)
+      on_exit(fn -> Application.put_env(:ehos_contract, :repo, previous) end)
+
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: Repo) end)
 
       assert log =~
                "ehos_contract_auth could not read the version of its storage: too many connections"
+    end
+
+    test "control: a :repo that cannot answer does not decide the start" do
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: DownRepo) end)
+
+      refute log =~ "could not read the version of its storage"
     end
 
     test "a newer version that only added starts, with a warning" do
