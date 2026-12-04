@@ -7,6 +7,6 @@ body: |-
       of 256 bytes to about 2.7 KB worked, and is now refused.
 time: 2026-12-03T23:50:00.000000+01:00
 custom:
-    Breaking: "No"
+    Breaking: "Yes"
     Issue: EmpoweredHouse/ehos_contract#771
     MovesVerdict: "No"
