@@ -186,7 +186,7 @@ defmodule EhosContract.BootTest do
       send(self(), {:query_options, opts})
 
       cond do
-        sql =~ "ehos_contract_commands" -> %{rows: [[nil]]}
+        sql =~ "ehos_contract_commands" -> %{rows: [[nil, "9"]]}
         sql =~ "instance_id" -> %{rows: []}
         true -> %{rows: [["ehos_contract_events", "9"]]}
       end
