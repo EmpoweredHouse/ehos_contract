@@ -271,6 +271,19 @@ defmodule EhosContract.Auth.KeysTest do
       end
     end
 
+    # Issue #774: a host or a data-catalog tool may describe the table in its comment.
+    test "a version comment that is not a version stops the start, naming the table" do
+      for comment <- ["the keys EHOS signs with", "5 keys", "0"] do
+        Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '#{comment}'")
+
+        assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+
+        assert message =~
+                 "the comment on table ehos_contract_auth_keys is #{inspect(comment)}, which " <>
+                   "is not a version: ehos_contract_auth records the version of its storage there"
+      end
+    end
+
     # The keys still come from EHOS, as when the table cannot be read. The version is
     # read on the engine's repo, where the decisions are written, and not on `:repo`.
     test "a database that cannot answer lets the start through, saying so" do

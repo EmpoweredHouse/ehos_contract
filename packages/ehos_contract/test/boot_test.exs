@@ -147,6 +147,20 @@ defmodule EhosContract.BootTest do
     assert message =~ "records version 8, and it was migrated before 0.3.0"
   end
 
+  # Issue #774: a host or a data-catalog tool may describe the table in its comment.
+  test "a version comment that is not a version stops the boot, naming the table" do
+    for comment <- ["the events of every contract", "8 events", "0"] do
+      Repo.query!("COMMENT ON TABLE ehos_contract_events IS '#{comment}'")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} =
+               start_supervised(EhosContract)
+
+      assert message =~
+               "the comment on table ehos_contract_events is #{inspect(comment)}, which is " <>
+                 "not a version: ehos_contract records the version of its storage there"
+    end
+  end
+
   test "control: storage at the release's version lets the boot through" do
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '8'")
     assert start_supervised!(EhosContract)
@@ -162,6 +176,31 @@ defmodule EhosContract.BootTest do
     assert_raise DBConnection.ConnectionError, "too many connections", fn ->
       EhosContract.Migrations.check!(UnreachableRepo)
     end
+  end
+
+  # Storage at version 9 that records no oldest release: the boot asks all three of
+  # its queries, the version, the column of storage before 0.3.0 and the oldest release.
+  defmodule NewerRepo do
+    @moduledoc false
+    def query!(sql, _params, opts) do
+      send(self(), {:query_options, opts})
+
+      cond do
+        sql =~ "ehos_contract_commands" -> %{rows: [[nil, "9"]]}
+        sql =~ "instance_id" -> %{rows: []}
+        true -> %{rows: [["ehos_contract_events", "9"]]}
+      end
+    end
+  end
+
+  # Issue #774: not the repo's timeout, 15 seconds by default, which a boot would wait out.
+  test "the boot bounds each query it asks the database" do
+    assert_raise ArgumentError, ~r/storage is at version 9, newer than version 8/, fn ->
+      EhosContract.Migrations.check!(NewerRepo)
+    end
+
+    for _query <- 1..3, do: assert_received({:query_options, [log: false, timeout: 5_000]})
+    refute_received {:query_options, _opts}
   end
 
   defmodule Unforgetting do
