@@ -184,8 +184,8 @@ defmodule EhosContract.Migrations do
                          "cannot be upgraded, since 0.3.0 starts again from version 1: drop " <>
                          "the database and create it again, or keep it on 0.2"
 
-  # How long the boot waits on each of its queries before it fails, instead of Ecto's
-  # 15 seconds: a database that does not answer stops the boot, saying so (#774).
+  # How long the boot waits on each of its queries before it fails, instead of the
+  # repo's `timeout:`, by default 15 seconds: a database that does not answer stops the boot, saying so (#774).
   @check_options [log: false, timeout: 5_000]
 
   @doc "The oldest version this module can create."
