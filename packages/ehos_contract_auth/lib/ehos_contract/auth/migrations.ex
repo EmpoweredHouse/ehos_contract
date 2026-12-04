@@ -80,12 +80,13 @@ defmodule EhosContract.Auth.Migrations do
   Runs every version between what the database has and `:version`, which defaults
   to `current_version/0`. A database already there is left alone.
 
-  Raises `ArgumentError` on a database that records a version this release does not
-  know, one a newer release migrated, and on a version comment that is not a version.
+  Raises `ArgumentError` on a target this release does not have, on a database that
+  records a version this release does not know, one a newer release migrated, and on
+  a version comment that is not a version.
   """
   @spec up(keyword()) :: :ok
   def up(opts \\ []) when is_list(opts) do
-    target = Keyword.get(opts, :version, @current_version)
+    target = target!(Keyword.get(opts, :version, @current_version))
     # What the host queued before this call has to have run before the version is
     # read: a `CREATE SCHEMA` or `SET search_path` changes which schema it is read in.
     flush()
@@ -102,7 +103,7 @@ defmodule EhosContract.Auth.Migrations do
   """
   @spec down(keyword()) :: :ok
   def down(opts \\ []) when is_list(opts) do
-    target = Keyword.get(opts, :version, @initial_version)
+    target = target!(Keyword.get(opts, :version, @initial_version))
     flush()
     recorded = known!(migrated_version())
 
@@ -134,6 +135,18 @@ defmodule EhosContract.Auth.Migrations do
   end
 
   defp known!(recorded), do: recorded
+
+  # A migration calling a version this release does not have is of a newer release, or
+  # a mistake: without the check, `change/2` fails on a module that does not exist and
+  # names no version (#776). As `EhosContract.Migrations` refuses its own.
+  defp target!(version) when version in @initial_version..@current_version//1, do: version
+
+  defp target!(version) do
+    raise ArgumentError,
+          "ehos_contract_auth has migration versions #{@initial_version} to " <>
+            "#{@current_version}, and #{inspect(version)} is not one of them: a migration " <>
+            "calling it is of a newer release."
+  end
 
   # The comment of the table the version is recorded on, which a host or a data-catalog
   # tool may have overwritten with a description of its own (#774).

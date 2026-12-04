@@ -43,6 +43,24 @@ defmodule EhosContract.Auth.SchemaTest.HostToV04 do
   def down, do: EhosContract.Auth.Migrations.down(version: 4)
 end
 
+defmodule EhosContract.Auth.SchemaTest.HostToV06 do
+  @moduledoc "A host's upgrade to a version a newer release has, run on this one."
+
+  use Ecto.Migration
+
+  def up, do: EhosContract.Auth.Migrations.up(version: 6)
+  def down, do: EhosContract.Auth.Migrations.down(version: 6)
+end
+
+defmodule EhosContract.Auth.SchemaTest.HostDownToV00 do
+  @moduledoc "A host's migration that rolls back below the first version."
+
+  use Ecto.Migration
+
+  def up, do: EhosContract.Auth.Migrations.down(version: 0)
+  def down, do: :ok
+end
+
 defmodule EhosContract.Auth.SchemaTest do
   @moduledoc """
   Issue #51: **the package's tables in a schema other than `public`**, as EHOS gives
@@ -64,7 +82,15 @@ defmodule EhosContract.Auth.SchemaTest do
 
   alias EhosContract.{Actor, Auth, Authorizer}
   alias EhosContract.Auth.{Keys, SchemaRepo, TestRepo}
-  alias EhosContract.Auth.SchemaTest.{Host, HostAtV03, HostCreatingSchema, HostToV04}
+
+  alias EhosContract.Auth.SchemaTest.{
+    Host,
+    HostAtV03,
+    HostCreatingSchema,
+    HostDownToV00,
+    HostToV04,
+    HostToV06
+  }
 
   @tables [
     "ehos_contract_auth_decisions",
@@ -279,6 +305,27 @@ defmodule EhosContract.Auth.SchemaTest do
       assert tables(schema) == @tables
       assert version(schema) == comment
     end
+  end
+
+  # Issue #776: a migration of a newer release, or a mistake, run on this release.
+  test "a version this release does not have is refused as a target, up and down",
+       %{schema: schema, owner: owner} = context do
+    connect(context, owner, schema)
+    migrate(:up)
+
+    for {host, version} <- [{HostToV06, 6}, {HostDownToV00, 0}] do
+      refused =
+        "ehos_contract_auth has migration versions 1 to 5, and #{version} is not one of " <>
+          "them: a migration calling it is of a newer release."
+
+      assert_raise ArgumentError, refused, fn ->
+        Ecto.Migrator.run(SchemaRepo, [{1, Host}, {2, host}], :up, all: true, log: false)
+      end
+    end
+
+    # Nothing ran: the tables are there, at the version they were.
+    assert tables(schema) == @tables
+    assert version(schema) == "5"
   end
 
   # `public` holds the package's tables at "5" here, and the owner may read them.
