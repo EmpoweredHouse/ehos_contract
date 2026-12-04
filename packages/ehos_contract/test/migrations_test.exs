@@ -519,13 +519,14 @@ defmodule EhosContract.MigrationsTest do
   end
 
   test "a version this release does not have is refused as a target" do
-    assert_raise ArgumentError, ~r/and 9 is not one of them/, fn ->
-      EhosContract.Migrations.up(version: 9)
-    end
+    assert_raise ArgumentError,
+                 ~r/and 9 is not one of them: a migration calling it is of a newer release/,
+                 fn -> EhosContract.Migrations.up(version: 9) end
 
-    assert_raise ArgumentError, ~r/and 0 is not one of them/, fn ->
-      EhosContract.Migrations.down(version: 0)
-    end
+    # Issue #776: below the first version is a mistake, not a newer release.
+    assert_raise ArgumentError,
+                 ~r/and 0 is not one of them: correct the version the migration calls/,
+                 fn -> EhosContract.Migrations.down(version: 0) end
   end
 
   test "the tables refuse what their checks refuse, whoever writes it" do

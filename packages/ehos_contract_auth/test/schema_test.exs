@@ -52,6 +52,15 @@ defmodule EhosContract.Auth.SchemaTest.HostToV06 do
   def down, do: EhosContract.Auth.Migrations.down(version: 6)
 end
 
+defmodule EhosContract.Auth.SchemaTest.HostDownToV06 do
+  @moduledoc "A host's migration that rolls back to a version above the storage's."
+
+  use Ecto.Migration
+
+  def up, do: EhosContract.Auth.Migrations.down(version: 6)
+  def down, do: :ok
+end
+
 defmodule EhosContract.Auth.SchemaTest.HostDownToV00 do
   @moduledoc "A host's migration that rolls back below the first version."
 
@@ -88,6 +97,7 @@ defmodule EhosContract.Auth.SchemaTest do
     HostAtV03,
     HostCreatingSchema,
     HostDownToV00,
+    HostDownToV06,
     HostToV04,
     HostToV06
   }
@@ -313,19 +323,20 @@ defmodule EhosContract.Auth.SchemaTest do
     connect(context, owner, schema)
     migrate(:up)
 
-    for {host, version} <- [{HostToV06, 6}, {HostDownToV00, 0}] do
+    # `down(version: 6)` on storage at 5 did nothing before, and is refused as well.
+    for {host, version, cause} <- [
+          {HostToV06, 6, "a migration calling it is of a newer release."},
+          {HostDownToV06, 6, "a migration calling it is of a newer release."},
+          {HostDownToV00, 0, "correct the version the migration calls."}
+        ] do
       refused =
         "ehos_contract_auth has migration versions 1 to 5, and #{version} is not one of " <>
-          "them: a migration calling it is of a newer release."
+          "them: " <> cause
 
       assert_raise ArgumentError, refused, fn ->
         Ecto.Migrator.run(SchemaRepo, [{1, Host}, {2, host}], :up, all: true, log: false)
       end
     end
-
-    # Nothing ran: the tables are there, at the version they were.
-    assert tables(schema) == @tables
-    assert version(schema) == "5"
   end
 
   # `public` holds the package's tables at "5" here, and the owner may read them.

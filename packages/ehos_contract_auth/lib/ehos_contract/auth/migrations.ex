@@ -141,11 +141,19 @@ defmodule EhosContract.Auth.Migrations do
   # names no version (#776). As `EhosContract.Migrations` refuses its own.
   defp target!(version) when version in @initial_version..@current_version//1, do: version
 
+  defp target!(version) when is_integer(version) and version > @current_version do
+    raise ArgumentError,
+          unknown_target(version) <> ": a migration calling it is of a newer release."
+  end
+
   defp target!(version) do
     raise ArgumentError,
-          "ehos_contract_auth has migration versions #{@initial_version} to " <>
-            "#{@current_version}, and #{inspect(version)} is not one of them: a migration " <>
-            "calling it is of a newer release."
+          unknown_target(version) <> ": correct the version the migration calls."
+  end
+
+  defp unknown_target(version) do
+    "ehos_contract_auth has migration versions #{@initial_version} to #{@current_version}, " <>
+      "and #{inspect(version)} is not one of them"
   end
 
   # The comment of the table the version is recorded on, which a host or a data-catalog
