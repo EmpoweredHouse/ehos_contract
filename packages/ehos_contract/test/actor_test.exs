@@ -84,6 +84,16 @@ defmodule EhosContract.ActorTest do
     assert Actor.credential("u-anna", [], %{}, client_id: longest).client_id == longest
   end
 
+  test "a subject that no row could name raises" do
+    for subject <- ["", " ", "u-anna" <> <<0>>, <<0xFF>>, String.duplicate("u", 256)] do
+      assert_raise ArgumentError, fn -> Actor.credential(subject, []) end
+    end
+
+    # Control: a subject of 255 bytes is kept.
+    longest = String.duplicate("u", 255)
+    assert Actor.credential(longest, []).subject == longest
+  end
+
   # An act `levels` deep: a party acting for the subject, another acting for that one, ...
   defp chain(1), do: %{"sub" => "p-1"}
   defp chain(levels), do: %{"sub" => "p-#{levels}", "act" => chain(levels - 1)}

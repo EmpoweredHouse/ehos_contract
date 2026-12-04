@@ -37,6 +37,29 @@ defmodule EhosContract.Auth.KeysTest do
     defdelegate insert_all(source, rows, opts), to: TestRepo
   end
 
+  defmodule RollingBackRepo do
+    @moduledoc false
+    # The test repo, on which a rollback to version 4 commits just before the oldest
+    # release is read, after the version was.
+    alias EhosContract.Auth.TestRepo
+
+    def query!(sql, params, opts) do
+      if sql =~ "'ehos_contract_auth_decisions'" do
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '4'")
+        TestRepo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '4'")
+      end
+
+      TestRepo.query!(sql, params, opts)
+    end
+  end
+
+  defmodule DownRepo do
+    @moduledoc false
+    # A database that refuses every connection.
+    def transaction(_fun, _opts \\ []),
+      do: raise(DBConnection.ConnectionError, "too many connections")
+  end
+
   test "a key removed from the JWKS is refused after the next refresh" do
     kept = key_pair()
     removed = key_pair()
@@ -203,6 +226,96 @@ defmodule EhosContract.Auth.KeysTest do
         )
       end
     end
+  end
+
+  # Issue #769: each call writes a decision row, so storage at another version would
+  # fail every call. DDL is transactional, so the sandbox rolls each comment back.
+  describe "the storage's version" do
+    test "an older version stops the start, saying what to run" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '4'")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+
+      assert message =~
+               "storage is at version 4, and this release needs version 5: add a migration " <>
+                 "calling EhosContract.Auth.Migrations.up(version: 5)"
+    end
+
+    test "no storage stops the start, saying to migrate" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS NULL")
+
+      assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+      assert message =~ "has no ehos_contract_auth storage in its current schema"
+    end
+
+    test "a newer version that records a newer oldest release, or none, stops the start" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+
+      # No comment, and one a host wrote that is not a version: neither is trusted.
+      for oldest <- ["'6'", "NULL", "'the decisions of each call'", "'0'", "'-1'"] do
+        Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS #{oldest}")
+
+        assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_refused()
+        assert message =~ "storage is at version 6, newer than version 5"
+      end
+    end
+
+    # A floor read beside another version than the first read gave is not paired with
+    # it: version 6 with version 4's floor would start a release that neither state starts.
+    test "storage rolled back while the release starts stops the start" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '6'")
+
+      assert_raise ArgumentError, ~r/storage is at version 6, newer than version 5/, fn ->
+        Auth.Migrations.check!(RollingBackRepo)
+      end
+    end
+
+    # The keys still come from EHOS, as when the table cannot be read. The version is
+    # read on the engine's repo, where the decisions are written, and not on `:repo`.
+    test "a database that cannot answer lets the start through, saying so" do
+      previous = Application.fetch_env!(:ehos_contract, :repo)
+      Application.put_env(:ehos_contract, :repo, DownRepo)
+      on_exit(fn -> Application.put_env(:ehos_contract, :repo, previous) end)
+
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: Repo) end)
+
+      assert log =~
+               "ehos_contract_auth could not read the version of its storage: too many connections"
+    end
+
+    test "control: a :repo that cannot answer does not decide the start" do
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []}), repo: DownRepo) end)
+
+      refute log =~ "could not read the version of its storage"
+    end
+
+    test "a newer version that only added starts, with a warning" do
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_keys IS '6'")
+      Repo.query!("COMMENT ON TABLE ehos_contract_auth_decisions IS '5'")
+
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []})) end)
+
+      assert log =~
+               "storage is at version 6, newer than version 5, which this release knows; it " <>
+                 "records that version 5 and later run on it, so this release starts"
+    end
+
+    test "control: storage at the release's version starts without a word of it" do
+      {_keys, log} = with_log(fn -> start_keys(ehos({:keys, []})) end)
+      refute log =~ "storage"
+    end
+  end
+
+  # The start is refused before any fetch, so the plug answers nothing.
+  defp start_refused do
+    start_supervised(
+      {Keys,
+       name: :keys_versioned,
+       url: "https://ehos.test/.well-known/jwks.json",
+       repo: Repo,
+       plug: &Req.Test.json(&1, %{"keys" => []})}
+    )
   end
 
   # A real socket, not a plug: the step this guards against is Finch's, whose

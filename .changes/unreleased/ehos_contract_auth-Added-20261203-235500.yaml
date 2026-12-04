@@ -1,0 +1,17 @@
+project: ehos_contract_auth
+kind: Added
+body: |-
+    `EhosContract.Auth` does not start on storage at another version than the release needs.
+      The key process reads the version on the engine's repo, where the decisions are written,
+      when it starts. If the storage is missing or older, it raises `ArgumentError` with the
+      migration to add. Before, the application started, and each call with a credential failed
+      when it wrote its decision row. Each version now also records
+      the oldest release that runs on it, as the comment of `ehos_contract_auth_decisions`, and
+      version 5 records version 4. On newer storage, the release starts when that record names it
+      or an older version, and logs a warning. If the database does not answer, the release starts
+      and logs an error, as it does when it cannot read its keys.
+time: 2026-12-03T23:55:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#769
+    MovesVerdict: "No"

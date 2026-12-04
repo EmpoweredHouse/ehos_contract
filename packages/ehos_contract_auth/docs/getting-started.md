@@ -124,7 +124,10 @@ The application does not start, and the message tells what to fix, in these case
   a name that EHOS gives an application;
 - the application part of `audience` is not exactly the `name:` of a domain with contracts;
 - another domain with contracts in the application declares a `publish`;
-- the domain of a contract is not loaded, so the package cannot compare its name.
+- the domain of a contract is not loaded, so the package cannot compare its name;
+- the storage of the package is at another version than the release needs. Run the migration of
+  step 3 before you deploy. Storage of a newer version starts the application, with a warning, when
+  that version records this release as one that runs on it.
 
 If EHOS does not answer, the application starts anyway, with the keys in its table. The table can
 have no key, as at the first start, or the application cannot read it. Then the application

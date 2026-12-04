@@ -106,7 +106,9 @@ defmodule EhosContract.Auth.Keys do
   Starts the process and its table, named `:name` (`#{inspect(__MODULE__)}` by
   default), fetching from `:url`.
 
-  `:repo` defaults to the engine's (`config :ehos_contract, :repo`). The intervals,
+  `:repo`, which keeps the keys, defaults to the engine's (`config :ehos_contract,
+  :repo`). The process refuses to start when the storage of the engine's repo, where
+  the decisions are written, is at another version than this release needs. The intervals,
   `:refresh_every` and `:refetch_at_most_every`, are in milliseconds, each counted
   from the end of the fetch before, and are at least five seconds, the most a fetch
   may take. `:refetch_at_most_every` is measured by `:clock`, which defaults to the
@@ -440,8 +442,29 @@ defmodule EhosContract.Auth.Keys do
       development: nil
     }
 
+    check_storage!(EhosContract.Config.fetch!(:repo))
     :ets.insert(name, {@next, state.clock, nil})
     {:ok, state, {:continue, :start}}
+  end
+
+  # Storage at another version stops the start, as the engine's does: each call would
+  # fail on its decision row (#769). On the engine's repo, where `EhosContract.Auth`
+  # writes the decision rows, and not on `:repo`, which holds only the keys. A
+  # database that cannot answer, or a repo not yet
+  # started, does not, as in `load/1`: the keys still come from EHOS, and the first
+  # call says what is wrong.
+  defp check_storage!(repo) do
+    {:ok, :ok} =
+      bounded(repo, fn -> EhosContract.Auth.Migrations.check!(repo, timeout: @call_bound) end)
+  rescue
+    refusal in ArgumentError ->
+      reraise refusal, __STACKTRACE__
+
+    exception ->
+      Logger.error(
+        "ehos_contract_auth could not read the version of its storage: " <>
+          Exception.message(exception)
+      )
   end
 
   @impl GenServer

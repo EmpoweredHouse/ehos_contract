@@ -160,7 +160,9 @@ defmodule EhosContract do
      storage is missing or older than the version this release needs
      (`EhosContract.Migrations`): a host that upgrades the package without running its
      new migration is told so at boot, not by the first command. Storage a newer
-     release migrated is let through, so a node can restart during a rolling deploy.
+     release migrated is let through, with a warning, when it records this release
+     as one that runs on it, so a node can restart during a rolling deploy; other
+     newer storage is refused too.
      It unwraps one stored data key of each master key, and refuses when one of them
      does not unwrap (`EhosContract.Vault`). Then
      `EhosContract.Deployment.record!/0` writes what that binary declared and since
