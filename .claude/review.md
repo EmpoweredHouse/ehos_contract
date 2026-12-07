@@ -142,7 +142,7 @@ them, not against memory:
   verdict, "Moves a verdict". A change with no fragment says why in the description,
   `No changelog: <why>`; the Changelog check fails the pull request otherwise. Only a release
   changes a `CHANGELOG.md`, `.changes/<package>/` or a version, and `main` keeps the last released
-  one (`ehos-dev:changelog`).
+  one (`ehos-dev:changelog`, `ehos-dev:release`).
 - `.claude/skills/write-docs/SKILL.md`, when the change touches a public module or function: does
   its `@doc` still describe it, and does it read for a host rather than the team.
 
