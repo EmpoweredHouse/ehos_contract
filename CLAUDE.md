@@ -282,12 +282,12 @@ Polish text in strings has its own pitfalls, each of which has already cost a br
   says why on a line `No changelog: <why>`; `.github/workflows/changelog.yml` fails a pull request that has
   neither, unless the release App opened it from a `release/` branch of this repository: that pull request
   skips the fragment check for every package. The check also fails a pull request that edits a `CHANGELOG.md`,
-  a package's notes in `.changes/<package>/` or a version, except the release App's, for the packages it
-  releases. `CONTRIBUTING.md` names an exception for a pull request that changes the changelogs' shared
-  header. What a host sees is a package's public API, its Mix tasks, what it writes, what it verifies and what
-  the dashboard reports. `main` keeps each package's last released version, with no `-dev`. A release is one
-  pull request that ehos-tools' release workflow opens (`.github/workflows/release-pull-request.yml`); the
-  maintainers start and merge it with the `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and
+  a package's notes in `.changes/<package>/` or a package's version, except the release App's, for the
+  packages it releases. `CONTRIBUTING.md` names an exception for a pull request that changes the changelogs'
+  shared header. What a host sees is a package's public API, its Mix tasks, what it writes, what it verifies
+  and what the dashboard reports. `main` keeps each package's last released version, with no `-dev`. A release
+  is one pull request that ehos-tools' release workflow opens (`.github/workflows/release-pull-request.yml`);
+  the maintainers start and merge it with the `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and
   releases").
 - **Do not rely on word splitting in shell scripts.** The shell is zsh, which does **not** split unquoted
   expansions: `for x in $LIST` runs once with the whole list as one argument. Once that handed `git cherry-pick`
