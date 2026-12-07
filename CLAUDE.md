@@ -280,13 +280,15 @@ Polish text in strings has its own pitfalls, each of which has already cost a br
   into `.changes/unreleased/`, as the `ehos-dev:changelog` skill says), answering "Breaking" when a host has
   to act on it and "Moves a verdict" when it can move a verdict of the engine's. Otherwise the description
   says why on a line `No changelog: <why>`; `.github/workflows/changelog.yml` fails a pull request that has
-  neither, or that edits a `CHANGELOG.md`, a package's notes in `.changes/<package>/` or a version, unless the
-  release App opened it from a `release/` branch of this repository, for the packages it releases.
-  `CONTRIBUTING.md` names an exception for a pull request that changes the changelogs' shared header. What a
-  host sees is a package's public API, its Mix tasks, what it writes, what it verifies and what the dashboard
-  reports. `main` keeps each package's last released version, with no `-dev`. A release is one pull request
-  that ehos-tools' release workflow opens (`.github/workflows/release-pull-request.yml`); the maintainers
-  start and merge it with the `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and releases").
+  neither, unless the release App opened it from a `release/` branch of this repository: that pull request
+  skips the fragment check for every package. The check also fails a pull request that edits a `CHANGELOG.md`,
+  a package's notes in `.changes/<package>/` or a version, except the release App's, for the packages it
+  releases. `CONTRIBUTING.md` names an exception for a pull request that changes the changelogs' shared
+  header. What a host sees is a package's public API, its Mix tasks, what it writes, what it verifies and what
+  the dashboard reports. `main` keeps each package's last released version, with no `-dev`. A release is one
+  pull request that ehos-tools' release workflow opens (`.github/workflows/release-pull-request.yml`); the
+  maintainers start and merge it with the `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and
+  releases").
 - **Do not rely on word splitting in shell scripts.** The shell is zsh, which does **not** split unquoted
   expansions: `for x in $LIST` runs once with the whole list as one argument. Once that handed `git cherry-pick`
   seven SHAs as one argument, and the `git commit --amend` after it rewrote the wrong commit. Loop over SHAs
