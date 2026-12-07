@@ -277,14 +277,14 @@ Polish text in strings has its own pitfalls, each of which has already cost a br
   `dd/<issue>-<words>`, and a code comment citing a stage cites its issue: `plan DD, ID1 (#165)`
   (`CONTRIBUTING.md`).
 - **A change a host can see adds a changie fragment for its package in its own pull request** (`changie new`,
-  into `.changes/unreleased/`), answering "Breaking" when a host has to act on it and "Moves a verdict" when it
-  can move a verdict of the engine's. Otherwise the description says why on a line `No changelog: <why>`;
-  `.github/workflows/changelog.yml` fails a pull request with neither, and one that edits a `CHANGELOG.md`, a
-  package's notes in `.changes/<package>/` or a version. What a host sees is a package's public API, its Mix
-  tasks, what it writes, what it verifies and what the dashboard reports. `main` keeps each package's last
-  released version, with no `-dev`. A release is one pull request that ehos-tools' release workflow opens
-  (`.github/workflows/release-pull-request.yml`); the maintainers start and merge it with the
-  `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and releases").
+  into `.changes/unreleased/`; the `ehos-dev:changelog` skill), answering "Breaking" when a host has to act on
+  it and "Moves a verdict" when it can move a verdict of the engine's. Otherwise the description says why on a
+  line `No changelog: <why>`; `.github/workflows/changelog.yml` fails a pull request with neither, and one
+  that edits a `CHANGELOG.md`, a package's notes in `.changes/<package>/` or a version. What a host sees is a
+  package's public API, its Mix tasks, what it writes, what it verifies and what the dashboard reports. `main`
+  keeps each package's last released version, with no `-dev`. A release is one pull request that ehos-tools'
+  release workflow opens (`.github/workflows/release-pull-request.yml`); the maintainers start and merge it
+  with the `ehos-dev:release` skill (`CONTRIBUTING.md`, "Changelogs and releases").
 - **Do not rely on word splitting in shell scripts.** The shell is zsh, which does **not** split unquoted
   expansions: `for x in $LIST` runs once with the whole list as one argument. Once that handed `git cherry-pick`
   seven SHAs as one argument, and the `git commit --amend` after it rewrote the wrong commit. Loop over SHAs

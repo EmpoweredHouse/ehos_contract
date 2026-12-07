@@ -332,7 +332,8 @@ repository's part of a retro is as follows:
 
 Each package keeps a `CHANGELOG.md` for whoever uses the package: a host application's developer. A person
 does not edit it. A pull request adds a changie fragment, and a release writes the fragments into the
-changelog, in [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+changelog, in [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). The maintainers follow the
+`ehos-dev:changelog` skill for a fragment ("Working with Claude Code").
 
 - **Every change a user of a package can see adds a fragment for that package, in its own pull request.** What a
   host sees is the package's public API, its Mix tasks, what it writes (the manifest, the pages, the graph
@@ -432,8 +433,8 @@ The maintainers add four things on their own machines, in `.claude/settings.loca
   EHOS repository and application shares: `plan` starts a stage, and `retro` closes a programme ("From an
   idea to `main`");
 - the `ehos-dev` plugin, from the same marketplace, which carries the procedures shared with EHOS's other
-  repositories, among them `pre-pr-review`, `pull-request`, `stage-issue`, `release`, `elixir`, and `voice` and
-  `diagrams` for text a person reads and its diagrams;
+  repositories, among them `pre-pr-review`, `pull-request`, `stage-issue`, `changelog`, `release`, `elixir`,
+  and `voice` and `diagrams` for text a person reads and its diagrams;
 - the `diagram-design` plugin, from the same marketplace at one commit, which `diagrams` lays a diagram out with;
 - a hook that refuses `gh pr create` while `HEAD` has no review note (`.claude/review.md`).
 
