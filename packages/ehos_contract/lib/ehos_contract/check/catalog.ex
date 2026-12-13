@@ -442,6 +442,21 @@ defmodule EhosContract.Check.Catalog do
       """
     },
     %{
+      id: "seed-records-unfit",
+      level: :error,
+      esdm: nil,
+      summary: "The seed's `records:` names something that is not an inbound fact.",
+      text: """
+      The seed records an event that only `:system` actors record when its `records:` names it,
+      in place of the system the event comes from. Each name must be an event with `recorded_by:`
+      in the domain's contracts. No person of the domain may record it, because the seed may
+      already record such an event. The event's `depends_on:` names an external system with
+      `direction: :inbound`, which only sends to the application. An event of a system the
+      application sends to may be the outcome of an effect, such as a mail sent, which the seed
+      must not make up. And `not_seeded:` does not name it. Correct the name, or remove it.
+      """
+    },
+    %{
       id: "orphan-external-system",
       level: :warn,
       esdm: "esdm/modeling/orphan-external-system",

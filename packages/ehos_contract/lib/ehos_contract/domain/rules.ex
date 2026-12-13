@@ -1064,22 +1064,31 @@ defmodule EhosContract.Domain.Rules do
         ],
         else: []
 
-    name ++ backed_by ++ context ++ not_seeded_violations(actor, where)
+    name ++
+      backed_by ++
+      context ++
+      seed_list_violations(actor, :not_seeded, where) ++
+      seed_list_violations(actor, :records, where)
   end
 
-  # #683: only the seed has things it may not issue, and it names each once.
-  defp not_seeded_violations(%Actor{not_seeded: []}, _where), do: []
+  # #683, #793: only the seed has things it may not issue and inbound facts it may record,
+  # and each list names an event or a command once.
+  defp seed_list_violations(actor, key, where) do
+    case {actor.kind, Map.fetch!(actor, key)} do
+      {_kind, []} ->
+        []
 
-  defp not_seeded_violations(%Actor{kind: kind} = actor, where) when kind != :seed,
-    do: [
-      {"#{where} is not the seed and cannot have not_seeded; only the :seed actor is held " <>
-         "to it", actor}
-    ]
+      {:seed, list} ->
+        for {name, count} <- Enum.frequencies(Keyword.keys(list)),
+            count > 1,
+            do: {"#{where}'s #{key} names #{inspect(name)} twice", actor}
 
-  defp not_seeded_violations(actor, where) do
-    for {name, count} <- Enum.frequencies(Keyword.keys(actor.not_seeded)),
-        count > 1,
-        do: {"#{where}'s not_seeded names #{inspect(name)} twice", actor}
+      {_kind, _list} ->
+        [
+          {"#{where} is not the seed and cannot have #{key}; only the :seed actor is held " <>
+             "to it", actor}
+        ]
+    end
   end
 
   # --- D5: a relation's roles fit its type, and its ends exist --------------------

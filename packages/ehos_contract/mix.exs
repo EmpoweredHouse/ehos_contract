@@ -362,6 +362,9 @@ defmodule EhosContract.MixProject do
       # Never a host's: the host brings its own. `phoenix_html` is in `:dev` too, because
       # `ehos_design` above brings Phoenix LiveView there, which needs it.
       {:phoenix_ecto, "~> 4.6", only: :test},
+      # Replaces the environment of the operating system that `EhosContract.SeedRun` reads,
+      # so the suite tests the seed run's mark without changing its own process environment.
+      {:hammox, "~> 0.7", only: :test},
       {:phoenix_html, "~> 4.1", only: [:dev, :test]}
     ]
   end

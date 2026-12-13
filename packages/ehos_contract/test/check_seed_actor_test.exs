@@ -1,8 +1,9 @@
 defmodule EhosContract.CheckSeedActorTest do
   @moduledoc """
   The domain's seed actor in `mix ehos_contract.check` (#683): named in no `by:` and no
-  `recorded_by:`, one per domain, and a `not_seeded` that names only commands and
-  recorded events of the domain. Each rule has a control beside it that it leaves alone.
+  `recorded_by:`, one per domain, a `not_seeded` that names only commands and recorded
+  events of the domain, and a `records:` that names only events of an inbound system that
+  no person may record (#793). Each rule has a control beside it that it leaves alone.
 
   The fixture is invented and compiled here, handed to the rules directly, so none of it
   joins the registry and fails this package's own `mix ehos_contract.check`.
@@ -16,6 +17,8 @@ defmodule EhosContract.CheckSeedActorTest do
   @orders EhosContract.CheckSeedActorTest.Orders
   @clean_domain EhosContract.CheckSeedActorTest.CleanShop
   @clean EhosContract.CheckSeedActorTest.CleanOrders
+  @records_domain EhosContract.CheckSeedActorTest.RecordsShop
+  @records EhosContract.CheckSeedActorTest.RecordsOrders
 
   setup_all do
     # Line numbers below are the file's: `defmodule` is line 1.
@@ -86,6 +89,58 @@ defmodule EhosContract.CheckSeedActorTest do
       "clean_shop.ex"
     )
 
+    compile(
+      """
+      defmodule #{inspect(@records_domain)} do
+        use EhosContract.Domain, name: :records_shop, language: :en
+
+        subdomain :core, "Core", type: :core
+        context :orders, "Orders", subdomain: :core
+
+        external :feed, "Supplier feed", direction: :inbound
+        external :mailer, "Mailer", direction: :outbound
+        external :bank, "Bank", direction: :bidirectional
+
+        actor :clerk, :human, "Clerk"
+        actor :fetch, :system, "Fetch"
+        actor :sender, :system, "Sender"
+        actor :sync, :system, "Bank sync"
+
+        actor :sample_data, :seed, "Sample data",
+          not_seeded: [held: "Held by hand"],
+          records: [
+            delivered: "A preview reaches no supplier feed",
+            place: "A command",
+            delivred: "A typo",
+            noted: "A person's",
+            counted: "No system",
+            mail_sent: "Outbound",
+            paid: "Both ways",
+            held: "Also not seeded"
+          ]
+      end
+
+      defmodule #{inspect(@records)} do
+        use EhosContract.Contract, domain: #{inspect(@records_domain)}, context: :orders, id: "records_shop.orders"
+
+        aggregate :order, "Order" do
+          identity :order_id
+
+          command :place, "Place", by: :clerk, emits: :placed
+
+          event :placed, "Placed"
+          event :delivered, "Delivered", recorded_by: :fetch, depends_on: :feed
+          event :noted, "Noted", recorded_by: :clerk
+          event :counted, "Counted", recorded_by: :fetch
+          event :mail_sent, "Mail sent", recorded_by: :sender, depends_on: :mailer
+          event :paid, "Paid", recorded_by: :sync, depends_on: :bank
+          event :held, "Held", recorded_by: :fetch, depends_on: :feed
+        end
+      end
+      """,
+      "records_shop.ex"
+    )
+
     :ok
   end
 
@@ -132,12 +187,48 @@ defmodule EhosContract.CheckSeedActorTest do
     assert findings([@clean], "not-seeded-unknown") == []
   end
 
+  test "a records: name that is no event of an inbound system that no person may record" do
+    found = findings([@records], "seed-records-unfit")
+    assert Enum.all?(found, fn {_message, at} -> at == {"records_shop.ex", 16} end)
+
+    lists = "actor :sample_data of #{inspect(@records_domain)} lists"
+
+    assert Enum.sort(Enum.map(found, &elem(&1, 0))) ==
+             Enum.sort([
+               "#{lists} :place in records, but it is a command; the seed issues the commands " <>
+                 "a person may, and records only events",
+               "#{lists} :delivred in records, but no contract of the domain declares a " <>
+                 "recorded event by that name",
+               "#{lists} :noted in records, but a person may record it, so the seed may " <>
+                 "already record it",
+               "#{lists} :counted in records, but it names no external system in " <>
+                 "`depends_on:`; the seed stands in only for an inbound system",
+               "#{lists} :mail_sent in records, but it depends on :mailer, which is not " <>
+                 "`direction: :inbound`; an event of a system the application sends to may be " <>
+                 "the outcome of an effect",
+               "#{lists} :paid in records, but it depends on :bank, which is not " <>
+                 "`direction: :inbound`; an event of a system the application sends to may be " <>
+                 "the outcome of an effect",
+               "#{lists} :held in records, but not_seeded names it too"
+             ])
+
+    # Control: :delivered, an event of the inbound feed that only :fetch records, and a seed
+    # with no records: at all.
+    refute Enum.any?(found, fn {message, _at} -> message =~ ":delivered" end)
+    assert findings([@clean], "seed-records-unfit") == []
+  end
+
   test "the seed is never an orphan, though nothing names it" do
     assert findings([@clean], "orphan-actor") == []
   end
 
   test "each is an error" do
-    for rule <- ["seed-actor-in-by", "second-seed-actor", "not-seeded-unknown"],
+    for rule <- [
+          "seed-actor-in-by",
+          "second-seed-actor",
+          "not-seeded-unknown",
+          "seed-records-unfit"
+        ],
         do: assert(EhosContract.Check.Catalog.fetch!(rule).level == :error)
   end
 end

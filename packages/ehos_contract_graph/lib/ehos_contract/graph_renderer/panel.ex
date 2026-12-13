@@ -294,8 +294,15 @@ defmodule EhosContract.GraphRenderer.Panel do
         Its fields, and the unit that records it, are in the contract's own document.
       </p>
     </.part>
-    <.part :if={@people != [] or (@node["capability"] && @received == [])} title="Recorded by">
+    <.part
+      :if={@people != [] || (@node["capability"] && @received == []) || @node["seed_records_because"]}
+      title="Recorded by"
+    >
       <.refs relations={@people} side="from" ctx={@ctx} />
+      <p :if={@node["seed_records_because"]}>
+        The seed may record it in place of its system when it loads sample data:
+        {@node["seed_records_because"]}
+      </p>
       <p :if={@node["capability"] && @received == []} class="ehg-code">
         EHOS grants it as <code>{@node["capability"]}</code>.
       </p>
@@ -643,6 +650,20 @@ defmodule EhosContract.GraphRenderer.Panel do
         A reaction to an event the seed wrote still issues what it declares, a command listed
         here included: the list holds what the seed issues, not what follows it.
       </p>
+      <p>It acts only in the seed run that EHOS starts in an environment made for previews.</p>
+    </.part>
+    <.part
+      :if={@node["actor_kind"] == "seed" and @node["seed_records"] not in [nil, []]}
+      title="What it may record in place of a system"
+    >
+      <ul class="ehg-list">
+        <li :for={n <- @node["seed_records"]}>
+          <code :if={@ctx.code?} class="ehg-code">{n["name"]}</code><span
+            :if={@ctx.code?}
+            class="ehg-code ehg-quiet"
+          > · </span><span class={@ctx.code? && "ehg-quiet"}>{n["reason"]}</span>
+        </li>
+      </ul>
     </.part>
     <.part :if={@node["responsibilities"] not in [nil, []]} title="Responsible for">
       <ul class="ehg-list">

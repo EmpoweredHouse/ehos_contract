@@ -468,6 +468,7 @@ defmodule EhosContract.Check.Completeness do
       seed_actors_named(model, contracts),
       second_seed_actors(model, declared),
       unknown_not_seeded(model, declared, contracts),
+      unfit_seed_records(model, declared, contracts),
       unchecked_values(model, declared, contracts),
       unlabelled_values(model, declared)
     ])
@@ -633,6 +634,58 @@ defmodule EhosContract.Check.Completeness do
           "by that name",
         at(declared.actors, actor.name)
       )
+    end
+  end
+
+  # #793: the seed records an event in place of an inbound system only where its
+  # `records:` names it, and only such an event: a fact that a system sends to the
+  # application. A person's event it may record already; a command is no fact; an event of
+  # an outbound or two-way system may be the outcome of an effect, a mail sent with no send.
+  defp unfit_seed_records(model, declared, contracts) do
+    events = for %{model: m} <- contracts, event <- m.events, into: %{}, do: {event.name, event}
+    commands = MapSet.new(for %{model: m} <- contracts, command <- m.commands, do: command.name)
+    people = MapSet.new(for %{kind: :human, name: name} <- model.actors, do: name)
+    direction = Map.new(model.externals, &{&1.name, &1.direction})
+
+    for %{kind: :seed} = actor <- model.actors,
+        {name, _why} <- Map.get(actor, :records, []),
+        why = unfit_record(name, events, commands, people, direction, actor),
+        why != nil do
+      Finding.new(
+        "seed-records-unfit",
+        "actor #{inspect(actor.name)} of #{inspect(model.module)} lists #{inspect(name)} in " <>
+          "records, but #{why}",
+        at(declared.actors, actor.name)
+      )
+    end
+  end
+
+  defp unfit_record(name, events, commands, people, direction, actor) do
+    event = Map.get(events, name)
+
+    cond do
+      MapSet.member?(commands, name) ->
+        "it is a command; the seed issues the commands a person may, and records only events"
+
+      not match?(%{recorded_by: [_ | _]}, event) ->
+        "no contract of the domain declares a recorded event by that name"
+
+      Enum.any?(event.recorded_by, &MapSet.member?(people, &1)) ->
+        "a person may record it, so the seed may already record it"
+
+      Keyword.has_key?(actor.not_seeded, name) ->
+        "not_seeded names it too"
+
+      event.depends_on == nil ->
+        "it names no external system in `depends_on:`; the seed stands in only for an " <>
+          "inbound system"
+
+      direction[event.depends_on] != :inbound ->
+        "it depends on #{inspect(event.depends_on)}, which is not `direction: :inbound`; an " <>
+          "event of a system the application sends to may be the outcome of an effect"
+
+      true ->
+        nil
     end
   end
 

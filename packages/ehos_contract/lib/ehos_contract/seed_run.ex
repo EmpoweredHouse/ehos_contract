@@ -1,0 +1,66 @@
+defmodule EhosContract.SeedRun do
+  @moduledoc """
+  Whether this process may act as the domain's `:seed` actor (`EhosContract.Actor.seed/1`).
+
+  The seed loads sample data into an environment made for previews. It may do what a person
+  of the domain may, so the engine accepts it in one process only: the seed run that EHOS
+  starts. Everywhere else, `EhosContract.dispatch/3` and `EhosContract.record/3` refuse it
+  with `{:error, :outside_seed_run}`, before they read the log and with no row.
+
+    * **Where EHOS runs the process**, `EHOS_ISSUER` is set. The seed is accepted only if
+      `EHOS_SEED_RUN` is exactly `"true"`. If `EHOS_SEED_RUN` is not set, or is `"false"` or
+      any other value, the seed is refused. The configuration does not change this.
+    * **Where EHOS does not run the process**, `EHOS_ISSUER` is not set: a developer's
+      machine, a test suite. The seed is accepted only if the configuration allows it:
+
+          # config/dev.exs and config/test.exs, never config/prod.exs or config/runtime.exs
+          config :ehos_contract, allow_seed: true
+
+      `EHOS_ENVIRONMENT` does not count: a developer sets it to run the seed on their own
+      machine.
+
+  The engine reads both variables from the environment of the operating system on each
+  call, never from the application's configuration, so no setting can hide them.
+
+  **The limit.** Code of the application can set a variable of its own process. The mark
+  keeps the seed out of production and out of the serving processes of an ephemeral
+  environment when code acts as the seed by mistake. It does not stop code that sets the
+  mark on purpose.
+  """
+
+  alias EhosContract.Config
+
+  # The library's own suite replaces the environment with a mock, so that it does not
+  # change the process environment of its tests. A dependency compiles in `:prod` unless
+  # its host says otherwise, so no host's build can reach the mock.
+  @environment if Mix.env() == :test,
+                 do: EhosContract.SeedRun.EnvironmentMock,
+                 else: EhosContract.SeedRun.EnvironmentImpl
+
+  @doc """
+  Whether the seed may act in this process: in a process EHOS runs, only when the seed run's
+  mark is set; elsewhere, only when `allow_seed: true` is configured.
+  """
+  @spec permitted?() :: boolean()
+  def permitted? do
+    case @environment.get("EHOS_ISSUER") do
+      nil -> Config.get(:allow_seed) == true
+      _issuer -> @environment.get("EHOS_SEED_RUN") == "true"
+    end
+  end
+end
+
+defmodule EhosContract.SeedRun.Environment do
+  @moduledoc false
+
+  @doc "The value of the variable `name` in the environment of the operating system, or nil."
+  @callback get(name :: String.t()) :: String.t() | nil
+end
+
+defmodule EhosContract.SeedRun.EnvironmentImpl do
+  @moduledoc false
+  @behaviour EhosContract.SeedRun.Environment
+
+  @impl true
+  def get(name), do: System.get_env(name)
+end

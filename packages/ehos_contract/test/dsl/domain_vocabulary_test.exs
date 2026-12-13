@@ -24,7 +24,7 @@ defmodule EhosContract.DomainVocabularyTest do
              [:context, :term, :translation, :avoid] => [:text, :reason],
              [:context, :term, :avoid] => [:text, :reason],
              # Plan EP1: `source` on every declaration, the first rung of the ladder.
-             # #683: what the seed may not issue.
+             # #683: what the seed may not issue; #793: what it may record in place of a system.
              [:actor] => [
                :name,
                :kind,
@@ -34,6 +34,7 @@ defmodule EhosContract.DomainVocabularyTest do
                :scope,
                :may_grant,
                :not_seeded,
+               :records,
                :source
              ],
              # Plan EP5b: what an actor answers for, named prose.

@@ -231,7 +231,8 @@ defmodule EhosContract.Graph.Facts do
           type: declared[:type],
           schema_version: declared[:schema_version],
           capability: capability,
-          description: Model.description(declared)
+          description: Model.description(declared),
+          seed_records_because: own? && ctx.seed && Keyword.get(seed_records(ctx.seed), e.name)
         )
       )
     end
@@ -1562,12 +1563,16 @@ defmodule EhosContract.Graph.Facts do
       role: Map.get(a, :kind) == :human && ctx.name && "#{ctx.name}.#{a.name}",
       scope: Map.get(a, :scope),
       responsibilities: described(Map.get(a, :responsibilities)),
-      not_seeded: not_seeded(Map.get(a, :not_seeded, []))
+      not_seeded: listed(Map.get(a, :not_seeded, [])),
+      seed_records: listed(seed_records(a))
     )
   end
 
-  defp not_seeded([]), do: nil
-  defp not_seeded(listed), do: for({name, reason} <- listed, do: %{name: name, reason: reason})
+  # The seed's lists, each a name with why (#683, #793).
+  defp listed([]), do: nil
+  defp listed(names), do: for({name, reason} <- names, do: %{name: name, reason: reason})
+
+  defp seed_records(seed), do: Map.get(seed, :records, [])
 
   defp external(x, ctx) do
     node(:external, ctx.d, x,

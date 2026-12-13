@@ -3,8 +3,9 @@ defmodule SeedRig.Shop do
   # THIS CONTRACT IS INVENTED. IT IS NOT CLIENT MATERIAL.
 
   A clerk places an order in their shop; a manager hands it to a keeper, and refunds it;
-  only the keeper releases it. The nightly job archives orders and counts stock; a manager
-  notes what a client said. Sample data may place, hand over and note, and nothing else.
+  only the keeper releases it. The nightly job archives orders and counts stock; the feed
+  fetch records the goods the supplier's feed says arrived; a manager notes what a client said.
+  Sample data may place, hand over and note, and record goods received, and nothing else.
   """
 
   use EhosContract.Contract, domain: SeedRig.Domain, context: :shop, id: "seed_rig.shop"
@@ -49,6 +50,10 @@ defmodule SeedRig.Shop do
     event :archived, "Order archived"
     event :note_taken, "Client's note taken", recorded_by: :manager
     event :stock_counted, "Stock counted", recorded_by: :nightly_job
+
+    event :goods_received, "Goods received from the supplier",
+      recorded_by: :feed_fetch,
+      depends_on: :supplier_feed
   end
 
   read_model :orders, "Orders",
@@ -59,7 +64,8 @@ defmodule SeedRig.Shop do
       :refunded,
       :archived,
       :note_taken,
-      :stock_counted
+      :stock_counted,
+      :goods_received
     ] do
     field :order_id, :id
   end
@@ -113,6 +119,12 @@ defmodule SeedRig.Shop do
     actor :nightly_job
     record :stock_counted
     expect :stock_counted
+  end
+
+  scenario "the feed fetch records goods received" do
+    actor :feed_fetch
+    record :goods_received
+    expect :goods_received
   end
 
   # The read model keeps nothing: it is here so that the events have a reader.
@@ -169,6 +181,8 @@ defmodule SeedRig.Orders do
   def note_taken(_event), do: :ok
   @impl true
   def stock_counted(_event), do: :ok
+  @impl true
+  def goods_received(_event), do: :ok
 end
 
 defmodule SeedRig.OrdersOfShop do
