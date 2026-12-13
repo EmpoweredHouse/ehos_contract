@@ -210,4 +210,8 @@ Kinds of problems a review here found that neither file names yet:
   id left in it may belong to another program later; and a file made 0600 after its create was
   readable for that moment, so a secret goes into a directory that is 0700 first. Found in #646.
 
+- A list in the contract that widens a permit is held at run time by the same rules the check
+  applies: a host may skip `mix ehos_contract.check`, and then dispatch alone decides. A name in
+  two lists of opposite meaning goes to the one that refuses. Found in #793.
+
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.

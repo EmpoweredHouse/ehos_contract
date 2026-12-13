@@ -3,9 +3,11 @@ defmodule EhosContract.SeedRun do
   Whether this process may act as the domain's `:seed` actor (`EhosContract.Actor.seed/1`).
 
   The seed loads sample data into an environment made for previews. It may do what a person
-  of the domain may, so the engine accepts it in one process only: the seed run that EHOS
-  starts. Everywhere else, `EhosContract.dispatch/3` and `EhosContract.record/3` refuse it
-  with `{:error, :outside_seed_run}`, before they read the log and with no row.
+  of the domain may. So where EHOS runs the process, the engine accepts the seed only in the
+  seed run that EHOS starts. Where EHOS does not run it, the engine accepts the seed only if
+  the configuration allows it. Elsewhere, `EhosContract.dispatch/3` and
+  `EhosContract.record/3` refuse it with `{:error, :outside_seed_run}`, before they read the
+  log and with no row.
 
     * **Where EHOS runs the process**, `EHOS_ISSUER` is set. The seed is accepted only if
       `EHOS_SEED_RUN` is exactly `"true"`. If `EHOS_SEED_RUN` is not set, or is `"false"` or
@@ -13,7 +15,8 @@ defmodule EhosContract.SeedRun do
     * **Where EHOS does not run the process**, `EHOS_ISSUER` is not set: a developer's
       machine, a test suite. The seed is accepted only if the configuration allows it:
 
-          # config/dev.exs and config/test.exs, never config/prod.exs or config/runtime.exs
+          # config/dev.exs and config/test.exs only: never config/config.exs, which every
+          # environment imports, and never config/prod.exs or config/runtime.exs
           config :ehos_contract, allow_seed: true
 
       `EHOS_ENVIRONMENT` does not count: a developer sets it to run the seed on their own
@@ -32,7 +35,10 @@ defmodule EhosContract.SeedRun do
 
   # The library's own suite replaces the environment with a mock, so that it does not
   # change the process environment of its tests. A dependency compiles in `:prod` unless
-  # its host says otherwise, so no host's build can reach the mock.
+  # its host says otherwise, so a host's build reads the real environment. A host that
+  # compiles it in `:test` has no mock module, and a seed's call raises there. Not an
+  # option of `dispatch/3` or a key of the configuration, the seam a library usually
+  # takes: either would let the application's code or configuration hide the mark.
   @environment if Mix.env() == :test,
                  do: EhosContract.SeedRun.EnvironmentMock,
                  else: EhosContract.SeedRun.EnvironmentImpl

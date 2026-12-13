@@ -619,7 +619,8 @@ defmodule EhosContract.GraphRenderer.PanelTest do
       assert text =~ "catalogue_received · A preview reaches no union catalogue"
 
       assert text =~
-               "It acts only in the seed run that EHOS starts in an environment made for previews."
+               "Where EHOS runs the application, it acts only in the seed run of an environment " <>
+                 "made for previews."
 
       owner = open(document, seed["id"], :context_map, nil, :owner)
       assert owner =~ "A preview reaches no union catalogue"

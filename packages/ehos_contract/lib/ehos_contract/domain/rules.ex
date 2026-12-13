@@ -1084,12 +1084,12 @@ defmodule EhosContract.Domain.Rules do
             do: {"#{where}'s #{key} names #{inspect(name)} twice", actor}
 
       {_kind, _list} ->
-        [
-          {"#{where} is not the seed and cannot have #{key}; only the :seed actor is held " <>
-             "to it", actor}
-        ]
+        [{"#{where} is not the seed and cannot have #{key}; #{only_the_seed(key)}", actor}]
     end
   end
+
+  defp only_the_seed(:not_seeded), do: "only the :seed actor is held to it"
+  defp only_the_seed(:records), do: "only the :seed actor records in place of a system"
 
   # --- D5: a relation's roles fit its type, and its ends exist --------------------
 

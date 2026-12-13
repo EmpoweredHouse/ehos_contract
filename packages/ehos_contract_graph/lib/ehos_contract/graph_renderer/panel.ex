@@ -650,7 +650,10 @@ defmodule EhosContract.GraphRenderer.Panel do
         A reaction to an event the seed wrote still issues what it declares, a command listed
         here included: the list holds what the seed issues, not what follows it.
       </p>
-      <p>It acts only in the seed run that EHOS starts in an environment made for previews.</p>
+      <p>
+        Where EHOS runs the application, it acts only in the seed run of an environment made for
+        previews.
+      </p>
     </.part>
     <.part
       :if={@node["actor_kind"] == "seed" and @node["seed_records"] not in [nil, []]}

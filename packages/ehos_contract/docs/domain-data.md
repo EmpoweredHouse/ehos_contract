@@ -90,7 +90,8 @@ The check also refuses a name in `records:` that does not fit (`seed-records-unf
 
 ### Where may the seed act?
 
-The seed may act only in the process that loads the sample data. Dispatch refuses the seed in each
+Where EHOS runs the application, the seed may act only in the process that loads the sample data.
+Outside EHOS, it may act only where the configuration allows it. Dispatch refuses the seed in each
 other process with `{:error, :outside_seed_run}`, and writes nothing. This keeps code that acts as
 the seed by mistake out of production.
 
@@ -99,8 +100,8 @@ the seed by mistake out of production.
   an ephemeral environment. The configuration does not change this.
 - **If EHOS does not run the process**, `EHOS_ISSUER` is not set: for example, on the machine of a
   developer or in the tests. Dispatch accepts the seed only if the configuration allows it. Put
-  this line in `config/dev.exs` and `config/test.exs`, and never in the configuration of
-  production:
+  this line in `config/dev.exs` and `config/test.exs`. Never put it in `config/config.exs`, which
+  each environment imports, or in the configuration of production:
 
 <!-- not compiled: the host's configuration -->
 ```elixir
@@ -108,7 +109,8 @@ config :ehos_contract, allow_seed: true
 ```
 
 The engine reads the two variables from the environment of the operating system, not from the
-configuration. The code of the application can set a variable of its own process, so the mark
+configuration. In the seed run, dispatch also holds `records:` to the rules of the check: it
+refuses an event that `not_seeded:` names, and an event that does not rest on an inbound system. The code of the application can set a variable of its own process, so the mark
 stops a mistake, not code that sets it on purpose.
 
 ### How does a scope narrow a grant?

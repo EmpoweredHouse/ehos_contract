@@ -831,7 +831,7 @@ defmodule EhosContract.DomainRulesTest do
 
       assert message =~
                "D4: actor :clerk is not the seed and cannot have records; only the :seed " <>
-                 "actor is held to it"
+                 "actor records in place of a system"
 
       assert message =~ "D4: actor :sample_data's records names :delivered twice"
       refute message =~ ":fetched"
