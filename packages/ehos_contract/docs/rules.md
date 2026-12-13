@@ -386,6 +386,20 @@ A name that is no command and no event with `recorded_by:` in the domain's contr
 nothing back from the seed. It is most often a typo, or a declaration that was renamed: the
 command it meant to keep from the seed is then seeded. Correct the name, or remove it.
 
+## `seed-records-unfit`
+
+**error**
+
+The seed's `records:` names something that is not an inbound fact.
+
+The seed records an event that only `:system` actors record when its `records:` names it,
+in place of the system the event comes from. Each name must be an event with `recorded_by:`
+in the domain's contracts. No person of the domain may record it, because the seed may
+already record such an event. The event's `depends_on:` names an external system with
+`direction: :inbound`, which only sends to the application. An event of a system the
+application sends to may be the outcome of an effect, such as a mail sent, which the seed
+must not make up. And `not_seeded:` does not name it. Correct the name, or remove it.
+
 ## `orphan-external-system`
 
 **warning** · ESDM: `esdm/modeling/orphan-external-system`

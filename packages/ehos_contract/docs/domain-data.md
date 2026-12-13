@@ -1,6 +1,6 @@
 # What are actors, values, entities and external systems?
 
-<!-- covers: entities domain.actor, domain.value, domain.entity, domain.external; rules orphan-actor, orphan-external-system, operation-never-called, external-direction-contradicted, value-without-implementation, scoped-actor-with-unscoped-command, scoped-actor-with-unscoped-query, seed-actor-in-by, second-seed-actor, not-seeded-unknown -->
+<!-- covers: entities domain.actor, domain.value, domain.entity, domain.external; rules orphan-actor, orphan-external-system, operation-never-called, external-direction-contradicted, value-without-implementation, scoped-actor-with-unscoped-command, scoped-actor-with-unscoped-query, seed-actor-in-by, second-seed-actor, not-seeded-unknown, seed-records-unfit -->
 
 This page tells what a domain declares besides its contexts. It covers who acts, the types of the
 data, the things that the application points to, and the systems that it uses. It is for a developer who
@@ -51,15 +51,21 @@ An application can load sample data into an environment for previews. Its code d
 <!-- in: Concepts.DomainData.Domain -->
 ```elixir
 actor :sample_data, :seed, "Sample data",
-  not_seeded: [refund_order: "A refund moves the money of a client"]
+  not_seeded: [refund_order: "A refund moves the money of a client"],
+  records: [invoice_received: "A preview cannot reach the e-invoicing system"]
 ```
 
 - **No `by:` and no `recorded_by:` names the seed.** It can issue each command and record each
   event that a `:human` actor of the domain can, in each scope. The graph shows no arrow from it.
 - **`not_seeded:`** names the commands and the recorded events that the seed must not issue, each
   with its reason. The graph shows the list on the panel of the seed.
+- **`records:`** names the events that the seed may record in place of an inbound external system,
+  each with its reason. An environment for previews cannot reach that system, so the seed writes
+  the facts that the system sends. The graph shows the reason on the panel of the seed and on the
+  panel of each event.
 - **The seed never asks a query.** It cannot issue a command or record an event that no person may
-  use, or a command with `actor_is`: the seed is no person. Such a command is not seeded, and the list does
+  use, except an event that `records:` names. It cannot issue a command with `actor_is`: the seed
+  is no person. Such a command is not seeded, and the list does
   not have to name it.
 - **The code acts as the seed with `EhosContract.Actor.seed(:sample_data)`.** Dispatch does not ask
   the `EhosContract.Authorizer`. It refuses a declaration that the seed cannot use with
@@ -70,6 +76,40 @@ actor :sample_data, :seed, "Sample data",
 The check refuses the seed in a `by:` or a `recorded_by:` (`seed-actor-in-by`), a second seed
 (`second-seed-actor`), and a name in `not_seeded:` that is no command and no recorded event of the
 domain (`not-seeded-unknown`). It does not warn `orphan-actor` for the seed.
+
+The check also refuses a name in `records:` that does not fit (`seed-records-unfit`):
+
+- a name that is no event with `recorded_by:` in the contracts of the domain, or that is a command;
+- an event that a person may record, because the seed may already record it;
+- an event whose `depends_on:` names no external system with `direction: :inbound`. An event of a
+  system that the application sends to can be the outcome of an effect, for example a mail that
+  was sent. The seed must not make up such a fact;
+- an event that `not_seeded:` names too.
+
+<a id="where-may-the-seed-act"></a>
+
+### Where may the seed act?
+
+The seed may act only in the process that loads the sample data. Dispatch refuses the seed in each
+other process with `{:error, :outside_seed_run}`, and writes nothing. This keeps code that acts as
+the seed by mistake out of production.
+
+- **If EHOS runs the process**, the variable `EHOS_ISSUER` is set. Dispatch accepts the seed only
+  if the variable `EHOS_SEED_RUN` is exactly `true`. EHOS sets it to `true` only in the seed run of
+  an ephemeral environment. The configuration does not change this.
+- **If EHOS does not run the process**, `EHOS_ISSUER` is not set: for example, on the machine of a
+  developer or in the tests. Dispatch accepts the seed only if the configuration allows it. Put
+  this line in `config/dev.exs` and `config/test.exs`, and never in the configuration of
+  production:
+
+<!-- not compiled: the host's configuration -->
+```elixir
+config :ehos_contract, allow_seed: true
+```
+
+The engine reads the two variables from the environment of the operating system, not from the
+configuration. The code of the application can set a variable of its own process, so the mark
+stops a mistake, not code that sets it on purpose.
 
 ### How does a scope narrow a grant?
 
