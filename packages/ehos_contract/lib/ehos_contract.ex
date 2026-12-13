@@ -325,7 +325,8 @@ defmodule EhosContract do
   event's `recorded_by:` names it: an integration writing down what a system
   answered. The domain's `:seed` actor, only in the seed run (`EhosContract.SeedRun`;
   `:outside_seed_run` elsewhere), records an event a `:human` actor may record and
-  the domain's `not_seeded:` does not name, and an event the seed's `records:` names,
+  the domain's `not_seeded:` does not name, and an event the seed's `records:` names
+  that rests on an `:inbound` external system and that `not_seeded:` does not name,
   with no `Authorizer`. Otherwise it goes as a command
   does — the fields checked, the
   idempotency key honoured, the unit's stream version as the append's condition,

@@ -153,7 +153,8 @@ defmodule EhosContract.Actor do
   says, before anything else. In the seed run they check that the domain declares it
   `:seed`, and permit it a command, and an event, that a `:human` actor of the domain
   may use and the domain's `not_seeded:` does not name. `EhosContract.record/3` also
-  permits it an event that its `records:` names. They refuse `:not_declared` for a
+  permits it an event that its `records:` names, if the event rests on an `:inbound`
+  external system and `not_seeded:` does not name it. They refuse `:not_declared` for a
   query, for another declaration no person may use, and for a command with
   `actor_is:`, since the seed is no person. No `EhosContract.Authorizer` is asked.
 

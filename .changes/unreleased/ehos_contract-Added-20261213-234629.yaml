@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Added
-body: 'The seed''s `records:` names the events of an inbound external system that the seed may record in place of that system, each with why: `actor :sample_data, :seed, "Sample data", records: [invoice_received: "..."]`. In the seed run, `record/3` permits the seed those events, which only `:system` actors record. `mix ehos_contract.check` refuses a name that is not an event of an inbound system that no person may record (`seed-records-unfit`). The graph shows each reason on the seed''s panel and on the event''s panel, in the new keys `seed_records` and `seed_records_because` of `graph.v1.json`.'
+body: 'The seed''s `records:` names the events of an inbound external system that the seed may record in place of that system, each with why: `actor :sample_data, :seed, "Sample data", records: [invoice_received: "..."]`. In the seed run, `record/3` permits the seed those events, which only `:system` actors record. Dispatch refuses a listed event that `not_seeded:` names or that rests on no `:inbound` system, and `mix ehos_contract.check` refuses a name that is not an event of an inbound system that no person may record (`seed-records-unfit`). The graph shows each reason on the seed''s panel and on the event''s panel, in the new keys `seed_records` and `seed_records_because` of `graph.v1.json`.'
 time: 2026-12-13T23:46:29.779767+01:00
 custom:
     Breaking: "No"

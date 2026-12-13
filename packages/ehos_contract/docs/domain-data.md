@@ -86,6 +86,10 @@ The check also refuses a name in `records:` that does not fit (`seed-records-unf
   was sent. The seed must not make up such a fact;
 - an event that `not_seeded:` names too.
 
+Dispatch also holds `records:` to these rules where it accepts the seed. It refuses an event that
+`not_seeded:` names, and an event that does not rest on an inbound system, with
+`{:error, :not_declared}`.
+
 <a id="where-may-the-seed-act"></a>
 
 ### Where may the seed act?
@@ -109,8 +113,7 @@ config :ehos_contract, allow_seed: true
 ```
 
 The engine reads the two variables from the environment of the operating system, not from the
-configuration. In the seed run, dispatch also holds `records:` to the rules of the check: it
-refuses an event that `not_seeded:` names, and an event that does not rest on an inbound system. The code of the application can set a variable of its own process, so the mark
+configuration. The code of the application can set a variable of its own process, so the mark
 stops a mistake, not code that sets it on purpose.
 
 ### How does a scope narrow a grant?

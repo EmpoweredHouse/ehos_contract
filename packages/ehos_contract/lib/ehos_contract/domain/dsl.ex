@@ -245,8 +245,8 @@ defmodule EhosContract.Domain.Dsl do
         doc:
           "A person, a system, or the seed: the application's own code that loads sample " <>
             "data, which no `by:` names and which may do what a person may, except what " <>
-            "`not_seeded:` names, and record what `records:` names. A domain declares at " <>
-            "most one seed."
+            "`not_seeded:` names. It may also record what `records:` names. A domain " <>
+            "declares at most one seed."
       ],
       label: [type: :string, required: true, doc: "What the business calls it."],
       backed_by: [type: :atom, doc: "The external system a system actor stands for."],

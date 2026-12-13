@@ -17,7 +17,7 @@ Who issues commands: a kind of person, a system, or the seed that loads sample d
 | Name | Type | Required | Default | Docs |
 |------|------|----------|---------|------|
 | `name` | `atom` | yes |  | The actor's name. |
-| `kind` | `:human \| :system \| :seed` | yes |  | A person, a system, or the seed: the application's own code that loads sample data, which no `by:` names and which may do what a person may, except what `not_seeded:` names, and record what `records:` names. A domain declares at most one seed. |
+| `kind` | `:human \| :system \| :seed` | yes |  | A person, a system, or the seed: the application's own code that loads sample data, which no `by:` names and which may do what a person may, except what `not_seeded:` names. It may also record what `records:` names. A domain declares at most one seed. |
 | `label` | `String.t` | yes |  | What the business calls it. |
 
 **Options**
