@@ -642,7 +642,14 @@ defmodule EhosContract.Check.Completeness do
   # application. A person's event it may record already; a command is no fact; an event of
   # an outbound or two-way system may be the outcome of an effect, a mail sent with no send.
   defp unfit_seed_records(model, declared, contracts) do
-    events = for %{model: m} <- contracts, event <- m.events, into: %{}, do: {event.name, event}
+    # Only recorded events: their names are unique in the domain (D14), while an event a
+    # command emits may share one with a recorded event of another contract.
+    events =
+      for %{model: m} <- contracts,
+          %{recorded_by: [_ | _]} = event <- m.events,
+          into: %{},
+          do: {event.name, event}
+
     commands = MapSet.new(for %{model: m} <- contracts, command <- m.commands, do: command.name)
     people = MapSet.new(for %{kind: :human, name: name} <- model.actors, do: name)
     direction = Map.new(model.externals, &{&1.name, &1.direction})
@@ -667,7 +674,7 @@ defmodule EhosContract.Check.Completeness do
       MapSet.member?(commands, name) ->
         "it is a command; the seed issues the commands a person may, and records only events"
 
-      not match?(%{recorded_by: [_ | _]}, event) ->
+      event == nil ->
         "no contract of the domain declares a recorded event by that name"
 
       Enum.any?(event.recorded_by, &MapSet.member?(people, &1)) ->

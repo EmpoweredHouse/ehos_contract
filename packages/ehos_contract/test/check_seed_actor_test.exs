@@ -19,6 +19,7 @@ defmodule EhosContract.CheckSeedActorTest do
   @clean EhosContract.CheckSeedActorTest.CleanOrders
   @records_domain EhosContract.CheckSeedActorTest.RecordsShop
   @records EhosContract.CheckSeedActorTest.RecordsOrders
+  @records_emitted EhosContract.CheckSeedActorTest.RecordsReturns
 
   setup_all do
     # Line numbers below are the file's: `defmodule` is line 1.
@@ -137,6 +138,17 @@ defmodule EhosContract.CheckSeedActorTest do
           event :held, "Held", recorded_by: :fetch, depends_on: :feed
         end
       end
+
+      defmodule #{inspect(@records_emitted)} do
+        use EhosContract.Contract, domain: #{inspect(@records_domain)}, context: :orders, id: "records_shop.returns"
+
+        aggregate :return, "Return" do
+          identity :return_id
+
+          command :accept_return, "Accept the return", by: :clerk, emits: :delivered
+          event :delivered, "Delivered back"
+        end
+      end
       """,
       "records_shop.ex"
     )
@@ -213,8 +225,17 @@ defmodule EhosContract.CheckSeedActorTest do
              ])
 
     # Control: :delivered, an event of the inbound feed that only :fetch records, and a seed
-    # with no records: at all.
+    # with no records: at all. An event another contract emits under the same name does not
+    # hide it, in either order.
     refute Enum.any?(found, fn {message, _at} -> message =~ ":delivered" end)
+
+    for contracts <- [[@records, @records_emitted], [@records_emitted, @records]] do
+      refute Enum.any?(
+               findings(contracts, "seed-records-unfit"),
+               fn {message, _at} -> message =~ ":delivered" end
+             )
+    end
+
     assert findings([@clean], "seed-records-unfit") == []
   end
 
