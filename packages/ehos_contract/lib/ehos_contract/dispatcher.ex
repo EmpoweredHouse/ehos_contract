@@ -612,17 +612,34 @@ defmodule EhosContract.Dispatcher do
     end
   end
 
+  # `not_seeded` wins over everything else. An event `records:` names is permitted only
+  # where it rests on an inbound external system: `mix ehos_contract.check` refuses any
+  # other name (`seed-records-unfit`), and dispatch holds to it too, for a host that skipped
+  # the check.
   defp seed_may?(%{kind: :seed} = seed, model, kind, declaration) do
-    listed?(seed, kind, declaration.name) or
-      (not Keyword.has_key?(seed.not_seeded, declaration.name) and
-         not Map.has_key?(declaration, :actor_is) and
-         capability(model, kind, declaration.name) != nil)
+    not Keyword.has_key?(seed.not_seeded, declaration.name) and
+      (listed?(seed, model, kind, declaration) or
+         (not Map.has_key?(declaration, :actor_is) and
+            capability(model, kind, declaration.name) != nil))
   end
 
   defp seed_may?(_not_the_seed, _model, _kind, _declaration), do: false
 
-  defp listed?(seed, :record, name), do: Keyword.has_key?(Map.get(seed, :records, []), name)
-  defp listed?(_seed, :command, _name), do: false
+  defp listed?(seed, model, :record, declaration) do
+    Keyword.has_key?(Map.get(seed, :records, []), declaration.name) and
+      inbound?(model, Map.get(declaration, :depends_on))
+  end
+
+  defp listed?(_seed, _model, :command, _declaration), do: false
+
+  defp inbound?(_model, nil), do: false
+
+  defp inbound?(model, external) do
+    match?(
+      %{direction: :inbound},
+      Enum.find(model.domain.__ehos_contract_model__().externals, &(&1.name == external))
+    )
+  end
 
   defp domain_actor(model, name) do
     if Code.ensure_loaded?(model.domain) and
