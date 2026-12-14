@@ -56,6 +56,8 @@ defmodule EhosContract.Codec do
   # The longest plain form of a decimal within those bounds: a thousand digits and a
   # thousand zeros, a sign and a point.
   @max_decimal_text 2002
+  # The digits Decimal 3.2.0 parses as text: decimal128's precision.
+  @decimal128_digits 34
   # The longest 64-bit integer as text, `-9223372036854775808`.
   @max_integer_text 20
   # The longest row index a form's list is read with: a billion rows is no form's.
@@ -761,19 +763,24 @@ defmodule EhosContract.Codec do
 
   defp decode_value(_type, _value, _values, _open, _path), do: :error
 
-  # Decimal 3 parses text, and casts an integer, only within decimal128, 34 digits, while
-  # the log writes a value within the bounds in its plain form (`to_string(_, :normal)`),
-  # which runs to two thousand characters. Plain digits are read here, so whatever the log
-  # holds within the bounds reads back; `kept/3` holds input to them.
+  # Decimal 3.2.0 parses text only within decimal128, 34 digits, while the log writes a
+  # value within the bounds in its plain form (`to_string(_, :normal)`), which runs to two
+  # thousand characters. Plain digits past 34 are read here, so whatever the log holds
+  # within the bounds reads back; `kept/3` holds input to them. Decimal 3.2.1 parses them
+  # too, but folds every trailing zero into the exponent, past its bound of a thousand, so
+  # they never reach it: how a value reads does not depend on the Decimal a host resolves.
   defp cast_decimal(value) when is_integer(value), do: {:ok, Decimal.new(value)}
 
   defp cast_decimal(value) when byte_size(value) <= @max_decimal_text do
-    with :error <- Decimal.cast(value) do
-      case Regex.run(~r/\A(-?)([0-9]+)(?:\.([0-9]+))?\z/u, value, capture: :all_but_first) do
-        [sign, whole] -> {:ok, whole(sign, whole)}
-        [sign, whole, fraction] -> {:ok, fraction(sign, whole, fraction)}
-        nil -> :error
-      end
+    case Regex.run(~r/\A(-?)([0-9]+)(?:\.([0-9]+))?\z/u, value, capture: :all_but_first) do
+      [sign, whole] when byte_size(whole) > @decimal128_digits ->
+        {:ok, whole(sign, whole)}
+
+      [sign, whole, fraction] when byte_size(whole) + byte_size(fraction) > @decimal128_digits ->
+        {:ok, fraction(sign, whole, fraction)}
+
+      _shorter_or_not_plain ->
+        Decimal.cast(value)
     end
   end
 

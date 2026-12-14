@@ -145,8 +145,9 @@ defmodule EhosContract.BoundedValuesTest do
   end
 
   test "a decimal within the bounds reads back from the log, past what Decimal parses" do
-    # Decimal 3 parses text only within decimal128, 34 digits; the log writes a value in
-    # its plain form, which within the bounds can run to two thousand characters.
+    # Decimal 3.2.0 parses text only within decimal128, 34 digits, and 3.2.1 folds every
+    # trailing zero past the exponent's bound; the log writes a value in its plain form,
+    # which within the bounds can run to two thousand characters.
     open = fn _path, _subject, value -> {:ok, value} end
 
     for decimal <- [
