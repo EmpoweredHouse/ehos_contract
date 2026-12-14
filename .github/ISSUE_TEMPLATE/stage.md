@@ -8,8 +8,9 @@ Stage <code> of the <programme> programme, wave <n>. Status and order: the progr
 
 ## In short
 
-For anyone, without the code: what goes wrong today, for whom, with one example, and what the library will do
-differently once this is done. No module names, refusal codes or file paths in this section.
+For anyone, without the code, in one paragraph of 120 words or fewer: what goes wrong today, for whom, with one
+example, and what the library will do differently once this is done. No module names, refusal codes or file
+paths in this section.
 
 ## Technical detail
 

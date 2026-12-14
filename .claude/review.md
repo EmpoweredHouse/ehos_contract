@@ -114,6 +114,11 @@ before a commit in the same command runs. Do not use these flags or their short 
 
 This repository has no CI check that reads "Review". Fill it all the same.
 
+`.github/pull_request_template.md` is the template that ships with `ehos-dev:pull-request`, except
+its opening comment and the comment under "Review". Those two stay in this repository's words, for
+a contributor without the maintainers' plugins (`CONTRIBUTING.md`, "Your first contribution"). A
+move of the pin takes the template's other sections and keeps these two.
+
 ## Before a fix
 
 A finding whose fix changes a shape a host sees (configuration, a public function, a status, a
