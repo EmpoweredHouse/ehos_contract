@@ -115,10 +115,11 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
 
   # GitHub runs a step with `bash -e`, so a command that ends with a status other than 0 stops it
   # with no message: a text test cannot see that, so the two steps run here, on a merge commit of
-  # a pull request that adds a fragment, and of one that edits a released changelog.
+  # a pull request that adds a fragment, of one that adds a fragment the release would refuse by
+  # its name, and of one that edits a released changelog.
   @tag :tmp_dir
-  test "changelog.yml's steps pass an ordinary pull request under bash -e, and refuse an edited " <>
-         "changelog",
+  test "changelog.yml's steps pass an ordinary pull request under bash -e, and refuse a " <>
+         "misnamed fragment and an edited changelog",
        %{tmp_dir: dir} do
     git = fn args -> {_, 0} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true) end
     git.(["init", "-q"])
@@ -130,7 +131,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
 
     File.write!(
-      Path.join(dir, ".changes/unreleased/a.yaml"),
+      Path.join(dir, ".changes/unreleased/ehos_contract-Fixed-20261214-120000.yaml"),
       "project: ehos_contract\nkind: Fixed\n"
     )
 
@@ -152,6 +153,35 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
 
     assert {output, 0} = bash(dir, fragment, env)
     assert output =~ "ehos_contract: a fragment has the change."
+
+    # ehos_release reads the package from the name, so a name that gives another package, or none,
+    # stops the release when it opens.
+    for name <- ~w(ehos_contract_auth-Fixed-20261214-120500.yaml fix.yaml ehos_contract-Fixed.yml) do
+      git.(["reset", "-q", "--hard", "HEAD^1"])
+      File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
+
+      File.write!(
+        Path.join(dir, ".changes/unreleased/#{name}"),
+        "project: ehos_contract\nkind: Fixed\n"
+      )
+
+      git.(["add", "-A"])
+
+      git.([
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-qm",
+        "misnamed"
+      ])
+
+      assert {output, 1} = bash(dir, fragment, env)
+
+      assert output =~
+               "::error::The fragment .changes/unreleased/#{name} is not named for its package"
+    end
 
     File.write!(Path.join(dir, "packages/ehos_contract/CHANGELOG.md"), "# Changelog\n\nEdited.\n")
     git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", "edit"])

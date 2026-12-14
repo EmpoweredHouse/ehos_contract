@@ -1,8 +1,8 @@
 # A release is one pull request (#709). Each stage is a reusable workflow of ehos-tools'
 # `ehos_release`, so a run draws the jobs of the stages it ran alone:
 #
-#   open     started by hand on main (`action: open`, the component `ehos_contract`, and a version
-#            above the one the fragments give): `ehos-release-open.yml` opens
+#   open     started by hand on main (`action: open`, the component `ehos_contract`, and when
+#            needed a version above the one the fragments give): `ehos-release-open.yml` opens
 #            release/ehos_contract-X.Y.Z as the release App, from the changie fragments, with each
 #            package at its own version and the tag at the engine's.
 #   refresh  started by hand on main (`action: refresh`, the component): the same stage computes

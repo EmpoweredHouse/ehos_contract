@@ -142,6 +142,24 @@ jobs:
                 git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p'
               done
           )
+          # A release reads a fragment's package from its file name, as `changie new` writes it
+          # (`<package>-<kind>-<time>.yaml`), and refuses to open on any other name.
+          misnamed=$(
+            git diff --name-only --diff-filter=AM HEAD^1 HEAD -- .changes/unreleased |
+              while IFS= read -r fragment; do
+                project=$(git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p')
+                case "${fragment##*/}" in
+                  "$project"-*.yaml) ;;
+                  *) echo "$fragment" ;;
+                esac
+              done
+          )
+          if [ -n "$misnamed" ]; then
+            printf '%s\n' "$misnamed" | while IFS= read -r fragment; do
+              echo "::error::The fragment $fragment is not named for its package, as 'changie new' names it: <package>-<kind>-<time>.yaml. The release refuses to open on it; rename it."
+            done
+            exit 1
+          fi
           missing=()
           check() {
             if [ "$2" != "true" ]; then
