@@ -37,6 +37,12 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.14.0] - 2026-12-14
+
+### Added
+
+- The seed's panel lists the events it may record in place of a system, with why, and says that the seed acts only in the seed run. An event's panel says why the seed may record it. `graph.v1.json` gains `seed_records` on an actor and `seed_records_because` on an event. (EmpoweredHouse/ehos_contract#793)
+
 ## [0.13.0] - 2026-12-01
 
 ### Added
