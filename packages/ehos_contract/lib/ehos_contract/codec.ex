@@ -767,10 +767,10 @@ defmodule EhosContract.Codec do
   # writes a value within the bounds in its plain form (`to_string(_, :normal)`), which runs
   # to two thousand characters. Plain digits past 34 significant ones are read here, so
   # whatever the log holds within the bounds reads back; `kept/3` holds input to them.
-  # Decimal 3.2.1 parses them too, but folds every trailing zero into the exponent, past its
-  # bound of a thousand, so they never reach it: plain digits read the same with every
-  # Decimal 3. Other forms (a `+`, an exponent) are Decimal's, and may read differently
-  # across its versions.
+  # Decimal 3.2.1 parses some of them too (whole digits, folding every trailing zero into the
+  # exponent, past its bound of a thousand), so none reach it: plain digits read the same
+  # with every Decimal 3. Other forms (a `+`, an exponent) are Decimal's, and may read
+  # differently across its versions.
   defp cast_decimal(value) when is_integer(value), do: {:ok, Decimal.new(value)}
 
   defp cast_decimal(value) when byte_size(value) <= @max_decimal_text do
