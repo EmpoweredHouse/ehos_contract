@@ -168,6 +168,17 @@ defmodule EhosContract.BoundedValuesTest do
       assert Decimal.equal?(input, decimal)
     end
 
+    # The engine reads plain digits past 34 significant ones itself, so the value it builds
+    # is the same with every Decimal 3: the log's own text, or the same digits padded with
+    # leading zeros, reads as one struct.
+    long = "1" <> String.duplicate("0", 1999)
+    assert decoded(:decimal, long) == {:ok, %{value: Decimal.new(1, 10 ** 999, 1000)}}
+    assert decoded(:decimal, "-" <> long) == {:ok, %{value: Decimal.new(-1, 10 ** 999, 1000)}}
+
+    padded = String.duplicate("0", 31) <> "1000"
+    assert decoded(:decimal, padded) == decoded(:decimal, "1000")
+    assert decoded(:decimal, padded) == {:ok, %{value: Decimal.new(1, 1000, 0)}}
+
     # A JSON number past 34 digits is held to the bounds as its text is.
     assert {:ok, %{value: number}} = decoded(:decimal, 10 ** 40)
     assert Decimal.equal?(number, Decimal.new(1, 10 ** 40, 0))
