@@ -176,6 +176,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     for {name, text} <- [
           {"ehos_contract_auth-Fixed-20261214-120500.yaml", "project: ehos_contract\n"},
           {"fix.yaml", "project: ehos_contract\n"},
+          {"fix-ü.yaml", "project: ehos_contract\n"},
           {"ehos_contract-Fixed-20261214-120500.yml", "project: ehos_contract\n"}
         ] do
       commit.([{name, text <> "kind: Fixed\n"}])
