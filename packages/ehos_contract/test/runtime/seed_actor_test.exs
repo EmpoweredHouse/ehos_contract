@@ -6,8 +6,8 @@ defmodule EhosContract.SeedActorTest do
   `:not_declared`, before the transaction and with no row, a declaration it may not use.
   In the seed run it also records an event its `records:` names (#793).
 
-  It acts only in the seed run EHOS marks with `EHOS_SEED_RUN=true`, or, in a process EHOS
-  does not run, where the configuration allows it (#793). Elsewhere it is refused
+  It acts only in the seed run EHOS marks with `EHOS_SEED_RUN=true`, or, outside EHOS and
+  outside a release, where the configuration allows it (#793, #794). Elsewhere it is refused
   `:outside_seed_run`, with no row. The environment of the operating system is a mock here,
   so no test changes the process environment. Unless a test says otherwise, the process is
   one EHOS does not run and the configuration allows the seed, as on a developer's machine.
@@ -217,11 +217,39 @@ defmodule EhosContract.SeedActorTest do
       end
     end
 
+    test "where EHOS_AUDIENCE alone says EHOS runs the process, without the mark, though the configuration allows it" do
+      environment(%{"EHOS_AUDIENCE" => "shop"})
+      assert_refused()
+    end
+
+    test "in a release EHOS does not run, though the configuration allows it" do
+      for variables <- [
+            %{"RELEASE_NAME" => "shop"},
+            %{"RELEASE_ROOT" => "/app"},
+            %{"RELEASE_NAME" => "shop", "EHOS_SEED_RUN" => "true"}
+          ] do
+        environment(variables)
+        assert_refused()
+      end
+    end
+
     test "where the mark is set but nothing says EHOS runs the process and the configuration does not allow the seed" do
       environment(%{"EHOS_SEED_RUN" => "true"})
       allow_seed(false)
       assert_refused()
     end
+  end
+
+  test "allowed in the seed run of a release EHOS runs, which EHOS_AUDIENCE alone marks" do
+    environment(%{"EHOS_AUDIENCE" => "shop", "RELEASE_NAME" => "shop", "EHOS_SEED_RUN" => "true"})
+    allow_seed(false)
+
+    place!("order-1", "shop-1")
+
+    assert {:ok, %Receipt{}} =
+             EhosContract.record(Shop, %GoodsReceived{order_id: "order-1"}, actor: seed())
+
+    assert length(log()) == 2
   end
 
   test "allowed where only EHOS_ENVIRONMENT is set and the configuration allows it, as on a developer's machine" do

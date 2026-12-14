@@ -4,16 +4,20 @@ defmodule EhosContract.SeedRun do
 
   The seed loads sample data into an environment made for previews. It may do what a person
   of the domain may. So where EHOS runs the process, the engine accepts the seed only in the
-  seed run that EHOS starts. Where EHOS does not run it, the engine accepts the seed only if
-  the configuration allows it. Elsewhere, `EhosContract.dispatch/3` and
-  `EhosContract.record/3` refuse it with `{:error, :outside_seed_run}`, before they read the
-  log and with no row.
+  seed run that EHOS starts. In a release that EHOS does not run, the engine refuses the seed.
+  Elsewhere, the engine accepts the seed only if the configuration allows it. When the seed is
+  not accepted, `EhosContract.dispatch/3` and `EhosContract.record/3` refuse it with
+  `{:error, :outside_seed_run}`, before they read the log and with no row.
 
-    * **Where EHOS runs the process**, `EHOS_ISSUER` is set. The seed is accepted only if
-      `EHOS_SEED_RUN` is exactly `"true"`. If `EHOS_SEED_RUN` is not set, or is `"false"` or
-      any other value, the seed is refused. The configuration does not change this.
-    * **Where EHOS does not run the process**, `EHOS_ISSUER` is not set: a developer's
-      machine, a test suite. The seed is accepted only if the configuration allows it:
+    * **Where EHOS runs the process**, `EHOS_ISSUER` or `EHOS_AUDIENCE` is set. The seed is
+      accepted only if `EHOS_SEED_RUN` is exactly `"true"`. If `EHOS_SEED_RUN` is not set, or
+      is `"false"` or any other value, the seed is refused. The configuration does not change
+      this.
+    * **In a release that EHOS does not run**, `RELEASE_NAME` or `RELEASE_ROOT` is set and
+      neither variable of EHOS is. The seed is refused. The configuration does not change
+      this. To load sample data on your own machine, use `mix run`, not a release.
+    * **Elsewhere**: a developer's machine, a test suite. The seed is accepted only if the
+      configuration allows it:
 
           # config/dev.exs and config/test.exs only: never config/config.exs, which every
           # environment imports, and never config/prod.exs or config/runtime.exs
@@ -22,7 +26,7 @@ defmodule EhosContract.SeedRun do
       `EHOS_ENVIRONMENT` does not count: a developer sets it to run the seed on their own
       machine.
 
-  The engine reads both variables from the environment of the operating system on each
+  The engine reads these variables from the environment of the operating system on each
   call, never from the application's configuration, so no setting can hide them.
 
   **The limit.** Code of the application can set a variable of its own process. The mark
@@ -45,15 +49,20 @@ defmodule EhosContract.SeedRun do
 
   @doc """
   Whether the seed may act in this process: in a process EHOS runs, only when the seed run's
-  mark is set; elsewhere, only when `allow_seed: true` is configured.
+  mark is set; in a release EHOS does not run, never; elsewhere, only when `allow_seed: true`
+  is configured.
   """
   @spec permitted?() :: boolean()
   def permitted? do
-    case @environment.get("EHOS_ISSUER") do
-      nil -> Config.get(:allow_seed) == true
-      _issuer -> @environment.get("EHOS_SEED_RUN") == "true"
+    cond do
+      any_set?(~w(EHOS_ISSUER EHOS_AUDIENCE)) -> @environment.get("EHOS_SEED_RUN") == "true"
+      any_set?(~w(RELEASE_NAME RELEASE_ROOT)) -> false
+      true -> Config.get(:allow_seed) == true
     end
   end
+
+  # The same signs that `ehos_contract_auth` refuses its development mode on.
+  defp any_set?(names), do: Enum.any?(names, &(@environment.get(&1) != nil))
 end
 
 defmodule EhosContract.SeedRun.Environment do
