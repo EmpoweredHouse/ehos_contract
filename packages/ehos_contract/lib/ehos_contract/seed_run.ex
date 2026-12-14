@@ -5,7 +5,8 @@ defmodule EhosContract.SeedRun do
   The seed loads sample data into an environment made for previews. It may do what a person
   of the domain may. So where EHOS runs the process, the engine accepts the seed only in the
   seed run that EHOS starts. In a release that EHOS does not run, the engine refuses the seed.
-  Elsewhere, the engine accepts the seed only if the configuration allows it. When the seed is
+  Elsewhere, the engine accepts the seed only under Mix in `:dev` or `:test`, and only if the
+  configuration allows it. When the seed is
   not accepted, `EhosContract.dispatch/3` and `EhosContract.record/3` refuse it with
   `{:error, :outside_seed_run}`, before they read the log and with no row.
 
@@ -16,8 +17,9 @@ defmodule EhosContract.SeedRun do
     * **In a release that EHOS does not run**, `RELEASE_NAME` or `RELEASE_ROOT` is set and
       neither variable of EHOS is. The seed is refused. The configuration does not change
       this. To load sample data on your own machine, use `mix run`, not a release.
-    * **Elsewhere**: a developer's machine, a test suite. The seed is accepted only if the
-      configuration allows it:
+    * **Elsewhere**, the seed is accepted only if Mix runs the process in `:dev` or `:test`, as
+      in `mix phx.server`, `mix run` or `mix test` on a developer's machine, and only if the
+      configuration allows it. `MIX_ENV=prod mix phx.server` refuses the seed:
 
           # config/dev.exs and config/test.exs only: never config/config.exs, which every
           # environment imports, and never config/prod.exs or config/runtime.exs
@@ -49,19 +51,21 @@ defmodule EhosContract.SeedRun do
 
   @doc """
   Whether the seed may act in this process: in a process EHOS runs, only when the seed run's
-  mark is set; in a release EHOS does not run, never; elsewhere, only when `allow_seed: true`
-  is configured.
+  mark is set; in a release EHOS does not run, never; elsewhere, only under Mix in `:dev` or
+  `:test`, and only when `allow_seed: true` is configured.
   """
   @spec permitted?() :: boolean()
   def permitted? do
     cond do
       any_set?(~w(EHOS_ISSUER EHOS_AUDIENCE)) -> @environment.get("EHOS_SEED_RUN") == "true"
       any_set?(~w(RELEASE_NAME RELEASE_ROOT)) -> false
+      @environment.mix_env() not in [:dev, :test] -> false
       true -> Config.get(:allow_seed) == true
     end
   end
 
-  # The same signs that `ehos_contract_auth` refuses its development mode on.
+  # The same signs that `ehos_contract_auth` refuses its development mode on, with Mix's
+  # environment, which also catches a release started without its boot script.
   defp any_set?(names), do: Enum.any?(names, &(@environment.get(&1) != nil))
 end
 
@@ -70,6 +74,9 @@ defmodule EhosContract.SeedRun.Environment do
 
   @doc "The value of the variable `name` in the environment of the operating system, or nil."
   @callback get(name :: String.t()) :: String.t() | nil
+
+  @doc "Mix's environment, or nil where the :mix application is not started, as in a release."
+  @callback mix_env() :: atom() | nil
 end
 
 defmodule EhosContract.SeedRun.EnvironmentImpl do
@@ -78,4 +85,10 @@ defmodule EhosContract.SeedRun.EnvironmentImpl do
 
   @impl true
   def get(name), do: System.get_env(name)
+
+  # `Mix.env/0` is on the path without Mix started, as in `iex` without `-S mix`.
+  @impl true
+  def mix_env do
+    if List.keymember?(Application.started_applications(), :mix, 0), do: Mix.env()
+  end
 end

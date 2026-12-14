@@ -7,7 +7,8 @@ defmodule EhosContract.SeedActorTest do
   In the seed run it also records an event its `records:` names (#793).
 
   It acts only in the seed run EHOS marks with `EHOS_SEED_RUN=true`, or, outside EHOS and
-  outside a release, where the configuration allows it (#793, #794). Elsewhere it is refused
+  outside a release, under Mix in `:dev` or `:test` where the configuration allows it (#793,
+  #794). Elsewhere it is refused
   `:outside_seed_run`, with no row. The environment of the operating system is a mock here,
   so no test changes the process environment. Unless a test says otherwise, the process is
   one EHOS does not run and the configuration allows the seed, as on a developer's machine.
@@ -39,8 +40,13 @@ defmodule EhosContract.SeedActorTest do
   defp allow_seed(nil), do: Application.delete_env(:ehos_contract, :allow_seed)
   defp allow_seed(allowed), do: Application.put_env(:ehos_contract, :allow_seed, allowed)
 
-  # The variables of the operating system's environment that the engine reads.
-  defp environment(variables), do: Hammox.stub(EnvironmentMock, :get, &Map.get(variables, &1))
+  # The variables of the operating system's environment that the engine reads, and Mix's
+  # environment, :dev unless a test says otherwise.
+  defp environment(variables, mix_env \\ :dev) do
+    Hammox.stub(EnvironmentMock, :get, &Map.get(variables, &1))
+    Hammox.stub(EnvironmentMock, :mix_env, fn -> mix_env end)
+  end
+
   defp log, do: Repo.all(from(e in Event, order_by: e.position))
   defp rows, do: Repo.all(from(c in CommandRecord))
 
@@ -233,6 +239,13 @@ defmodule EhosContract.SeedActorTest do
       end
     end
 
+    test "where Mix runs the process in :prod or does not run it, though the configuration allows it" do
+      for mix_env <- [:prod, :staging, nil] do
+        environment(%{}, mix_env)
+        assert_refused()
+      end
+    end
+
     test "where the mark is set but nothing says EHOS runs the process and the configuration does not allow the seed" do
       environment(%{"EHOS_SEED_RUN" => "true"})
       allow_seed(false)
@@ -241,7 +254,11 @@ defmodule EhosContract.SeedActorTest do
   end
 
   test "allowed in the seed run of a release EHOS runs, which EHOS_AUDIENCE alone marks" do
-    environment(%{"EHOS_AUDIENCE" => "shop", "RELEASE_NAME" => "shop", "EHOS_SEED_RUN" => "true"})
+    environment(
+      %{"EHOS_AUDIENCE" => "shop", "RELEASE_NAME" => "shop", "EHOS_SEED_RUN" => "true"},
+      nil
+    )
+
     allow_seed(false)
 
     place!("order-1", "shop-1")
@@ -250,6 +267,15 @@ defmodule EhosContract.SeedActorTest do
              EhosContract.record(Shop, %GoodsReceived{order_id: "order-1"}, actor: seed())
 
     assert length(log()) == 2
+  end
+
+  test "allowed under Mix in :test where the configuration allows it, as in a suite" do
+    environment(%{}, :test)
+
+    place!("order-1", "shop-1")
+
+    assert {:ok, %Receipt{}} =
+             EhosContract.record(Shop, %GoodsReceived{order_id: "order-1"}, actor: seed())
   end
 
   test "allowed where only EHOS_ENVIRONMENT is set and the configuration allows it, as on a developer's machine" do

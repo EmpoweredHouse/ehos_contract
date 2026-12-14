@@ -18,8 +18,8 @@ defmodule EhosContract.Actor do
       every scope, except what the domain lists in its `not_seeded:`, and record the
       events of an inbound external system that its `records:` lists. It may not ask
       a query, and may not issue a command kept for the person its unit names
-      (`actor_is:`). It acts only in the seed run, or where the configuration allows
-      it outside EHOS (`EhosContract.SeedRun`).
+      (`actor_is:`). It acts only in the seed run, or under Mix in `:dev` or `:test`
+      where the configuration allows it (`EhosContract.SeedRun`).
 
   One more kind, a reaction's, is made by the engine when a policy dispatches, and is
   held to what the reaction's `issues:` names. Nothing outside the engine builds one.
