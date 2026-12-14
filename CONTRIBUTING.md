@@ -395,9 +395,17 @@ workflow tags the merge. The maintainers follow the `ehos-dev:release` skill ("W
 
 `release-pull-request.yml` is the one workflow that names the release App's secrets. The environment
 `release-app` keeps them, and only `main` may read it. `ReleaseWorkflowTest` in `sandbox/` holds both rules,
-and that every call into ehos-tools names the commit that an `ehos_release` tag names. A pull request that
-moves those calls to a later `ehos_release` changes their lines in `.github/private-references.allow` too.
+and that every call into ehos-tools names the commit that an `ehos_release` tag names. Each stage of the
+release (open, merged, tag) is a workflow of its own there, and all of them, with `ci.yml`'s `pins`, move to a
+later `ehos_release` together: a tag stage older than the open stage refuses a release the newer one accepts.
+Such a pull request changes their lines in `.github/private-references.allow` too.
 
+- **Take a later `main` into an open release** when it needs a change merged after it opened: only the release
+  App can push its branch, so GitHub offers no "Update branch". Run
+  `gh workflow run release-pull-request.yml -f action=refresh -f component=ehos_contract` on `main`; the
+  workflow computes the release again on the current `main`, at the branch's version, and force-pushes the
+  branch. If new fragments need a higher version, it refuses: close the pull request, delete its branch and
+  open the release again.
 - **Preview a release before you start it**: `gh workflow run release.yml -f ref=main` writes into the run's
   summary what a release of that commit would publish, and publishes nothing.
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,

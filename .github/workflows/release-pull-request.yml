@@ -1,15 +1,24 @@
-# A release is one pull request (#709). A maintainer starts it here (`action: open`, the
-# component `ehos_contract`), and ehos-tools' `ehos-release.yml` opens it as the release App, from
-# the changie fragments, with each package at its own version and the tag at the engine's
-# An administrator merges it. The push of the merge runs `merged`, which checks
-# the merge commit; `checks` runs ci.yml on it once; `tag` tags it `vX.Y.Z`, and release.yml
-# publishes that tag. A refused release opens an issue that says why, and `action: tag` with the
-# merge commit runs the last three again.
+# A release is one pull request (#709). Each stage is a reusable workflow of ehos-tools'
+# `ehos_release`, so a run draws the jobs of the stages it ran alone:
 #
-# This is the one workflow that names the release App's secrets, and no workflow here names the
-# environment that holds them: the called jobs do, in ehos-tools, which read them only after they
-# have checked what they act on. `ReleaseWorkflowTest` in sandbox/ holds both, and that
-# both calls name the commit an `ehos_release` tag names (ehos-tools'
+#   open     started by hand on main (`action: open`, the component `ehos_contract`, and a version
+#            above the one the fragments give): `ehos-release-open.yml` opens
+#            release/ehos_contract-X.Y.Z as the release App, from the changie fragments, with each
+#            package at its own version and the tag at the engine's.
+#   refresh  started by hand on main (`action: refresh`, the component): the same stage computes
+#            the open release pull request again on the current main and force-pushes its branch.
+#   merged   the push of its merge to main, or `action: tag` with the merge commit:
+#            `ehos-release-merged.yml` finds the release and checks the merge commit.
+#   checks   ci.yml on the merge commit, once, with no cache.
+#   tag      `ehos-release-tag.yml` tags it `vX.Y.Z`, and release.yml publishes that tag; a refused
+#            release opens an issue that says why.
+#
+# An administrator merges the release pull request. This is the one workflow that names the
+# release App's secrets, and no workflow here names the environment that holds them: the called
+# jobs do, in ehos-tools, which read them only after they have checked what they act on.
+# `ReleaseWorkflowTest` in sandbox/ holds both, and that the three stages and ci.yml's `pins` name
+# the one commit an `ehos_release` tag names: a tag stage older than the open stage would refuse
+# a release the newer one accepts (ehos-tools'
 # packages/ehos_release/docs/set-up-a-repository.md).
 name: release-pull-request
 
@@ -17,12 +26,12 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "open a release, or tag a release's merge again"
+        description: "open a release, refresh an open one on the current main, or tag a release's merge again"
         required: true
         type: choice
-        options: [open, tag]
+        options: [open, refresh, tag]
       component:
-        description: "open: the component, ehos_contract"
+        description: "open, refresh: the component, ehos_contract"
         required: false
         type: string
       version:
@@ -39,25 +48,30 @@ on:
 
 permissions: {}
 
-# One run at a time for a commit, so that a run by hand does not race the run of the push.
+# One run at a time for a commit, so that a run by hand of `tag` does not race the run of the
+# push. An open or a refresh holds its component's group on the ref it started from instead, so
+# that two refreshes never overlap and push a release of an older main over a newer one.
 concurrency:
-  group: release-${{ inputs.commit || github.sha }}
+  group: >-
+    ${{ (inputs.action == 'open' || inputs.action == 'refresh')
+    && format('release-open-{0}-{1}', github.ref, inputs.component)
+    || format('release-{0}', inputs.commit || github.sha) }}
   cancel-in-progress: false
 
 jobs:
   open:
-    if: github.event_name == 'workflow_dispatch' && inputs.action == 'open'
-    # Every job of ehos-release.yml is checked against these when a call starts, the skipped ones
+    if: github.event_name == 'workflow_dispatch' && (inputs.action == 'open' || inputs.action == 'refresh')
+    # Every job of a called stage is checked against these when a call starts, the skipped ones
     # too, so the three calls give the same.
     permissions:
       contents: read
       pull-requests: read
       issues: write
-    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@1a5b3305fbd97d79893d4bf614018fe110975d3f # ehos_release-v0.4.0
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release-open.yml@a03ff49c22b595b02c38245ec96382e1418a99c6 # ehos_release-v0.6.0
     with:
-      stage: open
       component: ${{ inputs.component }}
       version: ${{ inputs.version }}
+      refresh: ${{ inputs.action == 'refresh' }}
     secrets:
       RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -68,9 +82,8 @@ jobs:
       contents: read
       pull-requests: read
       issues: write
-    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@1a5b3305fbd97d79893d4bf614018fe110975d3f # ehos_release-v0.4.0
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release-merged.yml@a03ff49c22b595b02c38245ec96382e1418a99c6 # ehos_release-v0.6.0
     with:
-      stage: merged
       commit: ${{ inputs.commit || github.sha }}
 
   # Every costly check of the repository, in ci.yml, on the merge commit, with no cache: `tag`
@@ -93,9 +106,8 @@ jobs:
       contents: read
       pull-requests: read
       issues: write
-    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release.yml@1a5b3305fbd97d79893d4bf614018fe110975d3f # ehos_release-v0.4.0
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-release-tag.yml@a03ff49c22b595b02c38245ec96382e1418a99c6 # ehos_release-v0.6.0
     with:
-      stage: tag
       commit: ${{ inputs.commit || github.sha }}
       component: ${{ needs.merged.outputs.component }}
       version: ${{ needs.merged.outputs.version }}

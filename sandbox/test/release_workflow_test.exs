@@ -3,8 +3,9 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
   The rules `release-pull-request.yml` lives by, as ehos-tools' `set-up-a-repository.md` gives
   them (#709). The release App's key can push a release branch and make a tag, and the
   environment `release-app` that holds it admits any workflow on `main`. So the key stays safe
-  only while one workflow here names its secrets, and that workflow hands them only to ehos-tools'
-  `ehos-release.yml`, at the commit an `ehos_release` tag names. The workflows are read as text:
+  only while one workflow here names its secrets, and that workflow hands them only to the stages
+  of ehos-tools' release that take them, `ehos-release-open.yml` and `ehos-release-tag.yml`, at the
+  commit an `ehos_release` tag names. The workflows are read as text:
   the rules are about names, and hold against a mistake, not against a change to this test.
   """
 
@@ -13,7 +14,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
   @workflows Path.expand("../../.github/workflows", __DIR__)
   @caller "release-pull-request.yml"
   @secrets ~w(RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY)
-  @reusable ~r{uses: EmpoweredHouse/ehos-tools/\.github/workflows/(ehos-release|ehos-pins)\.yml@(\S+)(.*)}
+  @reusable ~r{uses: EmpoweredHouse/ehos-tools/\.github/workflows/(ehos-release-open|ehos-release-merged|ehos-release-tag|ehos-pins)\.yml@(\S+)(.*)}
 
   test "only release-pull-request.yml names the release App's secrets, and no workflow passes " <>
          "every secret" do
@@ -32,7 +33,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     end
   end
 
-  test "release-pull-request.yml hands the secrets to ehos-release.yml alone, by name" do
+  test "release-pull-request.yml hands the secrets to the stages open and tag alone, by name" do
     text = workflows()[@caller]
 
     for secret <- @secrets do
@@ -43,9 +44,17 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     end
 
     assert Regex.scan(@reusable, text) |> Enum.map(&Enum.at(&1, 1)) ==
-             ["ehos-release", "ehos-release", "ehos-release"]
+             ["ehos-release-open", "ehos-release-merged", "ehos-release-tag"]
+
+    # Each job starts at `  <name>:`; the stage merged needs no secret.
+    merged =
+      text |> String.split(~r/^  (?=\w+:$)/m) |> Enum.find(&String.starts_with?(&1, "merged:"))
+
+    refute merged =~ "secrets", "#{@caller} hands a secret to the stage merged"
   end
 
+  # The three stages move together: a tag stage older than the open stage refuses a release the
+  # newer one accepts.
   test "every call into ehos-tools' release workflows names one commit, with its tag beside it" do
     calls = for {_name, text} <- workflows(), call <- Regex.scan(@reusable, text), do: call
 
