@@ -95,24 +95,28 @@ Dispatch also holds `records:` to these rules where it accepts the seed. It refu
 ### Where may the seed act?
 
 Where EHOS runs the application, the seed may act only in the process that loads the sample data.
-Outside EHOS, it may act only where the configuration allows it. Dispatch refuses the seed in each
-other process with `{:error, :outside_seed_run}`, and writes nothing. This keeps code that acts as
-the seed by mistake out of production.
+Outside EHOS, it may act only under Mix in `:dev` or `:test`, where the configuration allows it.
+Dispatch refuses the seed in each other process with `{:error, :outside_seed_run}`, and writes
+nothing. This keeps code that acts as the seed by mistake out of production.
 
-- **If EHOS runs the process**, the variable `EHOS_ISSUER` is set. Dispatch accepts the seed only
-  if the variable `EHOS_SEED_RUN` is exactly `true`. EHOS sets it to `true` only in the seed run of
-  an ephemeral environment. The configuration does not change this.
-- **If EHOS does not run the process**, `EHOS_ISSUER` is not set: for example, on the machine of a
-  developer or in the tests. Dispatch accepts the seed only if the configuration allows it. Put
-  this line in `config/dev.exs` and `config/test.exs`. Never put it in `config/config.exs`, which
-  each environment imports, or in the configuration of production:
+- **If EHOS runs the process**, the variable `EHOS_ISSUER` or `EHOS_AUDIENCE` is set. Dispatch
+  accepts the seed only if the variable `EHOS_SEED_RUN` is exactly `true`. EHOS sets it to `true`
+  only in the seed run of an ephemeral environment. The configuration does not change this.
+- **If a release runs the process and EHOS does not**, `RELEASE_NAME` or `RELEASE_ROOT` is set.
+  Dispatch refuses the seed. The configuration does not change this. To load sample data on your
+  own machine, use `mix run`.
+- **Elsewhere**, dispatch accepts the seed only if Mix runs the process in `:dev` or `:test`, for
+  example `mix run` or `mix test` on the machine of a developer. The configuration must also allow
+  it. Under `MIX_ENV=prod mix phx.server`, dispatch refuses the seed. Put this line in `config/dev.exs` and
+  `config/test.exs`. Never put it in `config/config.exs`, which each environment imports, or in
+  the configuration of production:
 
 <!-- not compiled: the host's configuration -->
 ```elixir
 config :ehos_contract, allow_seed: true
 ```
 
-The engine reads the two variables from the environment of the operating system, not from the
+The engine reads these variables from the environment of the operating system, not from the
 configuration. The code of the application can set a variable of its own process, so the mark
 stops a mistake, not code that sets it on purpose.
 
