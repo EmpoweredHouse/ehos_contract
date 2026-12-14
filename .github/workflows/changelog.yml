@@ -142,6 +142,32 @@ jobs:
                 git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p'
               done
           )
+          # A release reads a fragment's package from its file name too, as `changie new` writes
+          # it (`<package>-<kind>-<time>.yaml`): the name must start with the package of its
+          # `project:` line and a hyphen, and end in `.yaml`, or the release refuses to open.
+          # `--no-renames` lists a fragment renamed to another name; `-z` gives each path as it is,
+          # never quoted, whatever characters it holds. Only `.yaml` and `.yml` files are
+          # fragments.
+          misnamed=$(
+            git diff --no-renames --name-only -z --diff-filter=AM HEAD^1 HEAD -- .changes/unreleased |
+              while IFS= read -r -d '' fragment; do
+                case "$fragment" in
+                  *.yaml | *.yml) ;;
+                  *) continue ;;
+                esac
+                project=$(git show "HEAD:$fragment" | sed -n "s/^project:[[:space:]]*[\"']\{0,1\}\([a-z_]*\)[\"']\{0,1\}[[:space:]]*\$/\1/p")
+                case "${fragment##*/}" in
+                  "$project"-*.yaml) ;;
+                  *) echo "$fragment" ;;
+                esac
+              done
+          )
+          if [ -n "$misnamed" ]; then
+            printf '%s\n' "$misnamed" | while IFS= read -r fragment; do
+              echo "::error::The fragment $fragment is not named for its package, as 'changie new' names it: <package>-<kind>-<time>.yaml. The release refuses to open on it; rename it."
+            done
+            exit 1
+          fi
           missing=()
           check() {
             if [ "$2" != "true" ]; then

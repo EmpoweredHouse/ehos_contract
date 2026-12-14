@@ -3,8 +3,9 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
   The rules `release-pull-request.yml` lives by, as ehos-tools' `set-up-a-repository.md` gives
   them (#709). The release App's key can push a release branch and make a tag, and the
   environment `release-app` that holds it admits any workflow on `main`. So the key stays safe
-  only while one workflow here names its secrets, and that workflow hands them only to ehos-tools'
-  `ehos-release.yml`, at the commit an `ehos_release` tag names. The workflows are read as text:
+  only while one workflow here names its secrets, and that workflow hands them only to the stages
+  of ehos-tools' release that take them, `ehos-release-open.yml` and `ehos-release-tag.yml`, at the
+  commit an `ehos_release` tag names. The workflows are read as text:
   the rules are about names, and hold against a mistake, not against a change to this test.
   """
 
@@ -13,7 +14,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
   @workflows Path.expand("../../.github/workflows", __DIR__)
   @caller "release-pull-request.yml"
   @secrets ~w(RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY)
-  @reusable ~r{uses: EmpoweredHouse/ehos-tools/\.github/workflows/(ehos-release|ehos-pins)\.yml@(\S+)(.*)}
+  @reusable ~r{uses: EmpoweredHouse/ehos-tools/\.github/workflows/(ehos-release-open|ehos-release-merged|ehos-release-tag|ehos-pins)\.yml@(\S+)(.*)}
 
   test "only release-pull-request.yml names the release App's secrets, and no workflow passes " <>
          "every secret" do
@@ -32,7 +33,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     end
   end
 
-  test "release-pull-request.yml hands the secrets to ehos-release.yml alone, by name" do
+  test "release-pull-request.yml hands the secrets to the stages open and tag alone, by name" do
     text = workflows()[@caller]
 
     for secret <- @secrets do
@@ -43,9 +44,17 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     end
 
     assert Regex.scan(@reusable, text) |> Enum.map(&Enum.at(&1, 1)) ==
-             ["ehos-release", "ehos-release", "ehos-release"]
+             ["ehos-release-open", "ehos-release-merged", "ehos-release-tag"]
+
+    # Each job starts at `  <name>:`; the stage merged needs no secret.
+    merged =
+      text |> String.split(~r/^  (?=\w+:$)/m) |> Enum.find(&String.starts_with?(&1, "merged:"))
+
+    refute merged =~ "secrets", "#{@caller} hands a secret to the stage merged"
   end
 
+  # The three stages move together: a tag stage older than the open stage refuses a release the
+  # newer one accepts.
   test "every call into ehos-tools' release workflows names one commit, with its tag beside it" do
     calls = for {_name, text} <- workflows(), call <- Regex.scan(@reusable, text), do: call
 
@@ -106,10 +115,11 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
 
   # GitHub runs a step with `bash -e`, so a command that ends with a status other than 0 stops it
   # with no message: a text test cannot see that, so the two steps run here, on a merge commit of
-  # a pull request that adds a fragment, and of one that edits a released changelog.
+  # a pull request that adds a fragment, of one that adds a fragment the release would refuse by
+  # its name, and of one that edits a released changelog.
   @tag :tmp_dir
-  test "changelog.yml's steps pass an ordinary pull request under bash -e, and refuse an edited " <>
-         "changelog",
+  test "changelog.yml's steps pass an ordinary pull request under bash -e, and refuse a " <>
+         "misnamed fragment and an edited changelog",
        %{tmp_dir: dir} do
     git = fn args -> {_, 0} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true) end
     git.(["init", "-q"])
@@ -121,7 +131,7 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
 
     File.write!(
-      Path.join(dir, ".changes/unreleased/a.yaml"),
+      Path.join(dir, ".changes/unreleased/ehos_contract-Fixed-20261214-120000.yaml"),
       "project: ehos_contract\nkind: Fixed\n"
     )
 
@@ -143,6 +153,69 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
 
     assert {output, 0} = bash(dir, fragment, env)
     assert output =~ "ehos_contract: a fragment has the change."
+
+    # ehos_release reads the package from the name, so a name that gives another package, or none,
+    # stops the release when it opens; a name it accepts passes. Each case is a merge commit that
+    # adds one file to the commit `base`.
+    commit = fn files ->
+      git.(["reset", "-q", "--hard", "base"])
+
+      for {name, text} <- files do
+        File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
+        File.write!(Path.join(dir, ".changes/unreleased/#{name}"), text)
+      end
+
+      git.(["add", "-A"])
+      git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "case"])
+    end
+
+    git.(["tag", "base", "HEAD^1"])
+    # GitHub's runner quotes a path with a character outside ASCII, unlike some machines.
+    git.(["config", "core.quotePath", "true"])
+
+    for {name, text} <- [
+          {"ehos_contract_auth-Fixed-20261214-120500.yaml", "project: ehos_contract\n"},
+          {"fix.yaml", "project: ehos_contract\n"},
+          {"fix-ü.yaml", "project: ehos_contract\n"},
+          {~s(wrong"name.yaml), "project: ehos_contract\n"},
+          {"ehos_contract-Fixed-20261214-120500.yml", "project: ehos_contract\n"}
+        ] do
+      commit.([{name, text <> "kind: Fixed\n"}])
+      assert {output, 1} = bash(dir, fragment, env)
+
+      assert output =~
+               "::error::The fragment .changes/unreleased/#{name} is not named for its package"
+    end
+
+    for {name, text} <- [
+          {"ehos_contract_auth-Fixed-20261214-120500.yaml", "project: ehos_contract_auth\n"},
+          {"ehos_contract-Fixed-20261214-12050ü.yaml", "project: ehos_contract\n"},
+          {"ehos_contract-Fixed-20261214-120500.yaml", "project: \"ehos_contract\"\r\n"},
+          {".gitkeep", ""}
+        ] do
+      commit.([{name, text <> "kind: Fixed\n"}])
+      # No package's code changes, so the step judges the name alone.
+      quiet = for {key, _} <- env, do: {key, if(key == "BODY", do: "", else: "false")}
+      {output, status} = bash(dir, fragment, quiet)
+      assert status == 0, "#{name} is refused: #{output}"
+    end
+
+    # A fragment renamed to a name the release refuses is a fragment the pull request adds.
+    commit.([
+      {"ehos_contract-Fixed-20261214-120500.yaml", "project: ehos_contract\nkind: Fixed\n"}
+    ])
+
+    git.(["tag", "-f", "base"])
+
+    git.([
+      "mv",
+      ".changes/unreleased/ehos_contract-Fixed-20261214-120500.yaml",
+      ".changes/unreleased/fix.yaml"
+    ])
+
+    git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "rename"])
+    assert {output, 1} = bash(dir, fragment, env)
+    assert output =~ "::error::The fragment .changes/unreleased/fix.yaml is not named"
 
     File.write!(Path.join(dir, "packages/ehos_contract/CHANGELOG.md"), "# Changelog\n\nEdited.\n")
     git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", "edit"])

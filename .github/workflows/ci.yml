@@ -385,10 +385,10 @@ jobs:
   # Each pin into eh-os, ehos-tools or ehos_contract that a pull request adds or moves
   # (the packages' and the sandbox's mix.lock, the workflows, the marketplace in
   # .claude/settings.team.json, as .github/ehos-release.json lists them) names a commit its
-  # producer's main contains. Pinned, as release-pull-request.yml pins ehos-release.yml, by the
+  # producer's main contains. Pinned, as release-pull-request.yml pins the release's stages, by the
   # commit an ehos_release tag names; the release checks the pins again.
   pins:
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     permissions:
       contents: read
-    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@1a5b3305fbd97d79893d4bf614018fe110975d3f # ehos_release-v0.4.0
+    uses: EmpoweredHouse/ehos-tools/.github/workflows/ehos-pins.yml@a03ff49c22b595b02c38245ec96382e1418a99c6 # ehos_release-v0.6.0
