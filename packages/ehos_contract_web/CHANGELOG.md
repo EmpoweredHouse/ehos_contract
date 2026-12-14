@@ -37,6 +37,13 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.18.0] - 2026-12-14
+
+### Changed
+
+- **Breaking:** Requires `ehos_contract` 0.23.0 instead of 0.22.0. (EmpoweredHouse/ehos_contract#793, EmpoweredHouse/ehos_contract#796)
+- **Breaking:** Requires `ehos_contract_graph` 0.14.0 instead of 0.13.0. (EmpoweredHouse/ehos_contract#793)
+
 ## [0.17.0] - 2026-12-04
 
 ### Changed
