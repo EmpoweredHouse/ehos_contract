@@ -774,7 +774,7 @@ defmodule EhosContract.Codec do
   defp cast_decimal(value) when is_integer(value), do: {:ok, Decimal.new(value)}
 
   defp cast_decimal(value) when byte_size(value) <= @max_decimal_text do
-    cast_text(value)
+    if String.valid?(value), do: cast_text(value), else: :error
   end
 
   defp cast_decimal(_value), do: :error

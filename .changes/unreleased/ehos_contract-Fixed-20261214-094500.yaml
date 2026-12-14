@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Fixed
-body: 'A decimal within the bounds that a request sends as plain digits, past 34 of them, is read the same with every Decimal 3 a host resolves. With Decimal 3.2.1, a value such as a 1 followed by 1999 zeros was refused with `{field, :type}`, though the log reads it back.'
+body: 'A decimal within the bounds that a request sends as plain digits, past 34 of them, is read the same with every Decimal 3 a host resolves. With Decimal 3.2.1, a value such as a 1 followed by 1999 zeros was refused with `{field, :type}`, though the log reads it back. Bytes that are not UTF-8, which only a direct caller of `dispatch/3` or `call/3` can pass, are refused with `{field, :type}` rather than raising `ArgumentError`.'
 time: 2026-12-14T09:45:00.000000+01:00
 custom:
     Breaking: "No"

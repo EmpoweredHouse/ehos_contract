@@ -187,6 +187,9 @@ defmodule EhosContract.BoundedValuesTest do
     assert decoded(:decimal, String.duplicate("1", 1001)) == {:error, [value: :type]}
     assert decoded(:decimal, String.duplicate("1", 2003)) == {:error, [value: :type]}
     assert decoded(:decimal, "1.5x") == {:error, [value: :type]}
+
+    # Bytes a direct caller passed, not UTF-8, are refused rather than raised on.
+    assert decoded(:decimal, <<"12", 255>>) == {:error, [value: :type]}
   end
 
   test "reading the log back asks none of it" do
