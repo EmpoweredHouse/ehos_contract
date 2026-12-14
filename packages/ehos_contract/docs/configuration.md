@@ -29,6 +29,12 @@ message naming the key.
 * `:entities` (a module) - The `EhosContract.Entities` giving the rows of the entities a command `reads:`.
   The engine does not start when such a command exists and this is not set.
 
+* `:allow_seed` (`t:boolean/0`) - Allows the domain's `:seed` actor in a process that EHOS does not run, where
+  `EHOS_ISSUER` is not set: a developer's machine, the test suite. Set it in
+  `config/dev.exs` and `config/test.exs` only, not in `config/config.exs`, which every
+  environment imports. Where EHOS runs the process, the seed
+  run's mark decides and this key has no effect (`EhosContract.SeedRun`). The default value is `false`.
+
 * `:vault` (a module) - The `EhosContract.Vault` holding the master keys that wrap each subject's data
   key, for example a KMS. The default value is `EhosContract.Vault.Local`.
 

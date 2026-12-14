@@ -149,6 +149,7 @@ spark_locals_without_parens = [
   record: 2,
   record: 3,
   recorded_by: 1,
+  records: 1,
   rejected: 1,
   rejects: 1,
   relation: 1,

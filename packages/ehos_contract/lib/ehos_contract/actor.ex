@@ -15,9 +15,11 @@ defmodule EhosContract.Actor do
     * **The domain's `:seed` actor** is the application's own code loading sample
       data, in an environment made for previews. No declaration names it: it may
       issue every command and record every event some person of the domain may, in
-      every scope, except what the domain lists in its `not_seeded:`. It may not ask
+      every scope, except what the domain lists in its `not_seeded:`, and record the
+      events of an inbound external system that its `records:` lists. It may not ask
       a query, and may not issue a command kept for the person its unit names
-      (`actor_is:`).
+      (`actor_is:`). It acts only in the seed run, or where the configuration allows
+      it outside EHOS (`EhosContract.SeedRun`).
 
   One more kind, a reaction's, is made by the engine when a policy dispatches, and is
   held to what the reaction's `issues:` names. Nothing outside the engine builds one.
@@ -146,12 +148,15 @@ defmodule EhosContract.Actor do
 
       EhosContract.Actor.seed(:sample_data)
 
-  `EhosContract.dispatch/3` checks that the domain declares it `:seed`, and permits
-  it a command, and `EhosContract.record/3` an event, that a `:human` actor of the
-  domain may use and the domain's `not_seeded:` does not name. It refuses
-  `:not_declared` for a query, for a declaration no person may use, and for
-  a command with `actor_is:`, since the seed is no person. No `EhosContract.Authorizer`
-  is asked.
+  `EhosContract.dispatch/3` and `EhosContract.record/3` refuse it with
+  `:outside_seed_run` in a process that is not the seed run, as `EhosContract.SeedRun`
+  says, before anything else. In the seed run they check that the domain declares it
+  `:seed`, and permit it a command, and an event, that a `:human` actor of the domain
+  may use and the domain's `not_seeded:` does not name. `EhosContract.record/3` also
+  permits it an event that its `records:` names, if the event rests on an `:inbound`
+  external system and `not_seeded:` does not name it. They refuse `:not_declared` for a
+  query, for another declaration no person may use, and for a command with
+  `actor_is:`, since the seed is no person. No `EhosContract.Authorizer` is asked.
 
   The log labels it `system:<name>`, as a `:system` actor of the same name, so a seed
   that ran as a `:system` actor replays to the same idempotency key and label.

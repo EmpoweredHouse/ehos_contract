@@ -40,7 +40,7 @@ defmodule EhosContract.Domain.Dsl do
   defmodule Actor do
     @moduledoc false
     defstruct [:name, :kind, :label, :backed_by, :context, :source, scope: [], may_grant: []] ++
-                [not_seeded: [], responsibilities: [], __spark_metadata__: nil]
+                [not_seeded: [], records: [], responsibilities: [], __spark_metadata__: nil]
   end
 
   defmodule Responsibility do
@@ -245,7 +245,8 @@ defmodule EhosContract.Domain.Dsl do
         doc:
           "A person, a system, or the seed: the application's own code that loads sample " <>
             "data, which no `by:` names and which may do what a person may, except what " <>
-            "`not_seeded:` names. A domain declares at most one seed."
+            "`not_seeded:` names. It may also record what `records:` names. A domain " <>
+            "declares at most one seed."
       ],
       label: [type: :string, required: true, doc: "What the business calls it."],
       backed_by: [type: :atom, doc: "The external system a system actor stands for."],
@@ -268,6 +269,14 @@ defmodule EhosContract.Domain.Dsl do
         doc:
           "For the seed: the commands and recorded events it may not issue, each with why, " <>
             "as `[approve_payment: \"a payment needs a person\"]`."
+      ],
+      records: [
+        type: {:list, {:tuple, [:atom, :string]}},
+        default: [],
+        doc:
+          "For the seed: the events from an inbound external system that it may record in " <>
+            "place of that system, each with why, as " <>
+            "`[invoice_received: \"a preview reaches no e-invoicing system\"]`."
       ],
       source: [type: :string, doc: "Where the actor comes from in the material."]
     ]

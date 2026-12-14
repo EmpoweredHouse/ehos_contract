@@ -820,6 +820,52 @@ defmodule EhosContract.DomainRulesTest do
     end
   end
 
+  describe "the seed's records: (#793)" do
+    test "records: on another actor, or naming one event twice, is refused" do
+      message =
+        refused("BrokenSeedRecords", """
+          actor :clerk, :human, "Clerk", records: [delivered: "A preview has no feed"]
+          actor :sample_data, :seed, "Sample data",
+            records: [delivered: "A preview has no feed", delivered: "Again", fetched: "Once"]
+        """)
+
+      assert message =~
+               "D4: actor :clerk is not the seed and cannot have records; only the :seed " <>
+                 "actor records in place of a system"
+
+      assert message =~ "D4: actor :sample_data's records names :delivered twice"
+      refute message =~ ":fetched"
+    end
+
+    test "its order moves no version, its names and reasons do, and an empty list none" do
+      compiles("RecordsAB", """
+        actor :sample_data, :seed, "Sample data", records: [a: "One", b: "Two"]
+      """)
+
+      compiles("RecordsBA", """
+        actor :sample_data, :seed, "Sample data", records: [b: "Two", a: "One"]
+      """)
+
+      compiles("RecordsAWhy", """
+        actor :sample_data, :seed, "Sample data", records: [a: "Other", b: "Two"]
+      """)
+
+      compiles("RecordsNone", """
+        actor :sample_data, :seed, "Sample data", records: []
+      """)
+
+      compiles("RecordsAbsent", """
+        actor :sample_data, :seed, "Sample data"
+      """)
+
+      version = &Module.concat(__MODULE__, &1).__ehos_contract_model__().version
+
+      assert version.(RecordsAB) == version.(RecordsBA)
+      refute version.(RecordsAB) == version.(RecordsAWhy)
+      assert version.(RecordsNone) == version.(RecordsAbsent)
+    end
+  end
+
   describe "the seed's list and the domain's version (#683)" do
     test "its order moves no version, its names and reasons do" do
       compiles("SeedAB", """
@@ -865,7 +911,7 @@ defmodule EhosContract.DomainRulesTest do
               {key,
                model
                |> Map.fetch!(key)
-               |> Enum.map(&Map.drop(&1, [:may_grant, :not_seeded]))
+               |> Enum.map(&Map.drop(&1, [:may_grant, :not_seeded, :records]))
                |> Enum.map(&digest_form/1)
                |> Enum.map(&EhosContract.Digest.agreement/1)}
             end

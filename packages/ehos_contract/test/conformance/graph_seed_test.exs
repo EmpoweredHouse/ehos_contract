@@ -1,8 +1,9 @@
 defmodule EhosContract.GraphSeedTest do
   @moduledoc """
   The domain's seed actor in the `graph.v1` documents (#683): no relation leaves it, the
-  domain's document carries its `not_seeded` with the reasons, and each command says
-  whether the seed may issue it. On the invented `SeedRig`, and on a contract here that
+  domain's document carries its `not_seeded` and its `records:` with the reasons, each
+  command says whether the seed may issue it, and an event its `records:` names says why
+  the seed may record it (#793). On the invented `SeedRig`, and on a contract here that
   names the seed in a `by:`, which `check` refuses and the graph does not draw.
   """
 
@@ -51,10 +52,33 @@ defmodule EhosContract.GraphSeedTest do
              %{"name" => "refund_order", "reason" => "A refund moves a client's money"}
            ]
 
+    assert seed["seed_records"] == [
+             %{"name" => "goods_received", "reason" => "A preview reaches no supplier's feed"}
+           ]
+
     refute seed["role"]
 
     # Control: a person carries no list.
-    refute named(Document.domain(SeedRig.Domain, [SeedRig.Shop]), "actor", "clerk")["not_seeded"]
+    clerk = named(Document.domain(SeedRig.Domain, [SeedRig.Shop]), "actor", "clerk")
+    refute clerk["not_seeded"]
+    refute clerk["seed_records"]
+  end
+
+  test "an event the seed's records: names says why the seed may record it; no other does" do
+    shop = Document.contract(SeedRig.Shop)
+
+    assert named(shop, "event", "goods_received")["seed_records_because"] ==
+             "A preview reaches no supplier's feed"
+
+    refute named(shop, "event", "stock_counted")["seed_records_because"]
+    refute named(shop, "event", "note_taken")["seed_records_because"]
+
+    # The feed fetch records it, as before; still no relation from the seed.
+    recorded =
+      for r <- relations(shop), r["to"] == named(shop, "event", "goods_received")["id"], do: r
+
+    assert Enum.any?(recorded, &(&1["from"] =~ "feed_fetch"))
+    refute Enum.any?(recorded, &(&1["from"] == @seed))
   end
 
   test "each command says whether the seed may issue it" do

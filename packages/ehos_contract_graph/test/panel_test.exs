@@ -597,6 +597,60 @@ defmodule EhosContract.GraphRenderer.PanelTest do
       refute open("lending.circulation", lend) =~ "The seed"
     end
 
+    test "the domain's seed: the inbound facts it may record, with why, and where it acts" do
+      seed = %{
+        "id" => "actor:Lending.Domain:sample_data",
+        "name" => "sample_data",
+        "label" => "Sample data",
+        "source" => nil,
+        "actor_kind" => "seed",
+        "capabilities" => [],
+        "seed_records" => [
+          %{"name" => "catalogue_received", "reason" => "A preview reaches no union catalogue"}
+        ]
+      }
+
+      document =
+        update_in(Fixtures.document("domain.lending"), ["nodes", "actor"], &(&1 ++ [seed]))
+
+      text = open(document, seed["id"], :context_map)
+
+      assert text =~ "What it may record in place of a system"
+      assert text =~ "catalogue_received · A preview reaches no union catalogue"
+
+      assert text =~
+               "Where EHOS runs the application, it acts only in the seed run of an environment " <>
+                 "made for previews."
+
+      owner = open(document, seed["id"], :context_map, nil, :owner)
+      assert owner =~ "A preview reaches no union catalogue"
+      refute owner =~ "catalogue_received"
+    end
+
+    test "an event says the seed may record it in place of its system, and why" do
+      event_id =
+        Fixtures.document("lending.circulation")
+        |> get_in(["nodes", "event"])
+        |> hd()
+        |> Map.fetch!("id")
+
+      document =
+        update_in(Fixtures.document("lending.circulation"), ["nodes", "event"], fn events ->
+          for e <- events,
+              do:
+                if(e["id"] == event_id,
+                  do: Map.put(e, "seed_records_because", "A preview reaches no union catalogue"),
+                  else: e
+                )
+        end)
+
+      assert open(document, event_id) =~
+               "The seed may record it in place of its system when it loads sample data: " <>
+                 "A preview reaches no union catalogue"
+
+      refute open("lending.circulation", event_id) =~ "The seed"
+    end
+
     # No actor of the case studies has a responsibility. In this variant of the warehouse's
     # document the lead has one, as the engine writes it.
     test "an actor of a contract: what it may issue, with each grant" do

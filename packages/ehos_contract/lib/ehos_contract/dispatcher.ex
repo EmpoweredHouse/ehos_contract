@@ -31,6 +31,7 @@ defmodule EhosContract.Dispatcher do
     Personal,
     Receipt,
     Rejection,
+    SeedRun,
     Store,
     Supplier,
     SubscriptionRecord
@@ -595,20 +596,49 @@ defmodule EhosContract.Dispatcher do
 
   defp system_actor?(model, name), do: match?(%{kind: :system}, domain_actor(model, name))
 
-  # The application's own code loading sample data as the domain's `:seed` actor (#683):
-  # allowed what a person of the domain may do — a command or a recording with a
+  # The application's own code loading sample data as the domain's `:seed` actor (#683),
+  # only in the seed run EHOS starts, or where the configuration allows it outside EHOS
+  # (#793): first that, so a seed acting by mistake in production is refused whatever it
+  # asks. Then what a person of the domain may do — a command or a recording with a
   # capability — that the domain's `not_seeded` does not name, in every scope and with
-  # no `Authorizer`. Never a command kept for the person its unit names (`actor_is`):
-  # the seed is nobody, so such a command counts as not seeded with no entry in the list.
+  # no `Authorizer`, and an inbound fact its `records:` names. Never a command kept for
+  # the person its unit names (`actor_is`): the seed is nobody, so such a command counts
+  # as not seeded with no entry in the list.
   defp seeded(model, kind, declaration, name) do
-    with %{kind: :seed, not_seeded: not_seeded} <- domain_actor(model, name),
-         false <- Keyword.has_key?(not_seeded, declaration.name),
-         false <- Map.has_key?(declaration, :actor_is),
-         capability when capability != nil <- capability(model, kind, declaration.name) do
-      :ok
-    else
-      _refused -> {:error, :not_declared}
+    cond do
+      not SeedRun.permitted?() -> {:error, :outside_seed_run}
+      seed_may?(domain_actor(model, name), model, kind, declaration) -> :ok
+      true -> {:error, :not_declared}
     end
+  end
+
+  # `not_seeded` wins over everything else. An event `records:` names is permitted only
+  # where it rests on an inbound external system: `mix ehos_contract.check` refuses any
+  # other name (`seed-records-unfit`), and dispatch holds to it too, for a host that skipped
+  # the check.
+  defp seed_may?(%{kind: :seed} = seed, model, kind, declaration) do
+    not Keyword.has_key?(seed.not_seeded, declaration.name) and
+      (listed?(seed, model, kind, declaration) or
+         (not Map.has_key?(declaration, :actor_is) and
+            capability(model, kind, declaration.name) != nil))
+  end
+
+  defp seed_may?(_not_the_seed, _model, _kind, _declaration), do: false
+
+  defp listed?(seed, model, :record, declaration) do
+    Keyword.has_key?(Map.get(seed, :records, []), declaration.name) and
+      inbound?(model, Map.get(declaration, :depends_on))
+  end
+
+  defp listed?(_seed, _model, :command, _declaration), do: false
+
+  defp inbound?(_model, nil), do: false
+
+  defp inbound?(model, external) do
+    match?(
+      %{direction: :inbound},
+      Enum.find(model.domain.__ehos_contract_model__().externals, &(&1.name == external))
+    )
   end
 
   defp domain_actor(model, name) do

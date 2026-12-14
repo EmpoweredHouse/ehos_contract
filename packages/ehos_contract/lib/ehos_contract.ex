@@ -110,6 +110,7 @@ defmodule EhosContract do
   @type refusal ::
           EhosContract.Authorizer.reason()
           | :not_declared
+          | :outside_seed_run
           | {:invalid, [problem()]}
           | :idempotency_key_reused
           | :idempotency_key_required
@@ -228,9 +229,11 @@ defmodule EhosContract do
   1. **Who.** A credential's actor is asked of the `EhosContract.Authorizer`. A
      `:system` actor has to be one the domain declares `:system` and the command
      names in `by:`; a reaction's, one whose `issues:` names the command. The
-     domain's `:seed` actor (`EhosContract.Actor.seed/1`) may issue a command a
-     `:human` actor may, in every scope and with no `Authorizer`, unless the domain's
-     `not_seeded:` names it or it has `actor_is`. A refusal
+     domain's `:seed` actor (`EhosContract.Actor.seed/1`) is refused
+     `:outside_seed_run` outside the seed run (`EhosContract.SeedRun`). In it, it
+     may issue a command a `:human` actor may, in every scope and with no
+     `Authorizer`, unless the domain's `not_seeded:` names it or it has
+     `actor_is`. A refusal
      is `{:error, reason}` and writes nothing, neither to the log nor to
      `_commands`.
   2. **What.** The command's fields against their declared types, and each value
@@ -320,8 +323,11 @@ defmodule EhosContract do
   empty. An event only `:system` actors record has no capability, and a
   credential is refused `:missing_capability`. A `:system` actor records it when the
   event's `recorded_by:` names it: an integration writing down what a system
-  answered. The domain's `:seed` actor records an event a `:human` actor may record
-  and the domain's `not_seeded:` does not name, with no `Authorizer`. Otherwise it goes as a command
+  answered. The domain's `:seed` actor, only in the seed run (`EhosContract.SeedRun`;
+  `:outside_seed_run` elsewhere), records an event a `:human` actor may record and
+  the domain's `not_seeded:` does not name, and an event the seed's `records:` names
+  that rests on an `:inbound` external system and that `not_seeded:` does not name,
+  with no `Authorizer`. Otherwise it goes as a command
   does — the fields checked, the
   idempotency key honoured, the unit's stream version as the append's condition,
   the consumers in the transaction run, the `accepted` row written with the type

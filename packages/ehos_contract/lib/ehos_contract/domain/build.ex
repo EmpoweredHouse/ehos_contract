@@ -402,6 +402,10 @@ defmodule EhosContract.Domain.Build do
   defp digest_form(%{not_seeded: []} = actor),
     do: actor |> Map.delete(:not_seeded) |> digest_form()
 
+  # And a seed that records no inbound fact in place of its system (#793).
+  defp digest_form(%{records: []} = actor),
+    do: actor |> Map.delete(:records) |> digest_form()
+
   # A symmetric relation's ends are a set, so its pairs are read in the sorted ends'
   # order: `between: [b, a]` with `{"y", "x"}` is `between: [a, b]` with `{"x", "y"}`.
   defp digest_form(%{between: [a, b], terms: [_ | _] = terms} = relation) when a > b,
@@ -436,6 +440,10 @@ defmodule EhosContract.Domain.Build do
       # What the seed may not issue is a set of names, each with why.
       {:not_seeded, list} ->
         {:not_seeded, Enum.sort(list)}
+
+      # So are the inbound facts it may record, each with why.
+      {:records, list} ->
+        {:records, Enum.sort(list)}
 
       other ->
         other

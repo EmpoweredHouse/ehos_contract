@@ -20,6 +20,11 @@ defmodule EhosContract.Docs.ModulePages do
   # page of behaviours stays the one of what a host configures in place of the engine's.
   @in_a_model [EhosContract.Assistant]
 
+  # Behaviours that only the library's own suite replaces, which a host never implements:
+  # the environment of the operating system that the seed run's mark is read from (#793).
+  # A host that could configure it could hide the mark.
+  @internal [EhosContract.SeedRun.Environment]
+
   @doc "The page of the command-line tasks: `docs/cli.md`."
   @spec cli() :: String.t()
   def cli do
@@ -225,7 +230,8 @@ defmodule EhosContract.Docs.ModulePages do
 
   defp behaviour?(module) do
     function_exported?(module, :behaviour_info, 1) and
-      not function_exported?(module, :__protocol__, 1) and module not in @in_a_model
+      not function_exported?(module, :__protocol__, 1) and module not in @in_a_model and
+      module not in @internal
   end
 
   defp doc_entries(module) do

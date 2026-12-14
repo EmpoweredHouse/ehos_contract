@@ -1036,6 +1036,28 @@
               }
             }
           }
+        },
+        "seed_records": {
+          "type": "array",
+          "description": "The seed's: the events of an inbound external system that it may record in place of that system, each with why. The seed acts only in the seed run of an environment made for previews.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The recorded event's name."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the seed stands in for the event's system."
+              }
+            }
+          }
         }
       }
     },
@@ -1354,6 +1376,28 @@
               "reason": {
                 "type": "string",
                 "description": "Why the seed may not issue it."
+              }
+            }
+          }
+        },
+        "seed_records": {
+          "type": "array",
+          "description": "The seed's: the events of an inbound external system that it may record in place of that system, each with why. The seed acts only in the seed run of an environment made for previews.",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The recorded event's name."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the seed stands in for the event's system."
               }
             }
           }
@@ -1828,6 +1872,10 @@
         "capability": {
           "type": "string",
           "description": "A person's grant to record it, or, for a received event a policy handles, the application's grant to take it."
+        },
+        "seed_records_because": {
+          "type": "string",
+          "description": "Why the domain's seed may record it in place of its system, where the seed's records: names it."
         }
       }
     },
