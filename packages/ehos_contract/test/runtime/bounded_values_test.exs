@@ -145,8 +145,9 @@ defmodule EhosContract.BoundedValuesTest do
   end
 
   test "a decimal within the bounds reads back from the log, past what Decimal parses" do
-    # Decimal 3 parses text only within decimal128, 34 digits; the log writes a value in
-    # its plain form, which within the bounds can run to two thousand characters.
+    # Decimal 3.2.0 parses text only within decimal128, 34 digits, and 3.2.1 folds every
+    # trailing zero past the exponent's bound; the log writes a value in its plain form,
+    # which within the bounds can run to two thousand characters.
     open = fn _path, _subject, value -> {:ok, value} end
 
     for decimal <- [
@@ -167,6 +168,17 @@ defmodule EhosContract.BoundedValuesTest do
       assert Decimal.equal?(input, decimal)
     end
 
+    # The engine reads plain digits past 34 significant ones itself, so the value it builds
+    # is the same with every Decimal 3: the log's own text, or the same digits padded with
+    # leading zeros, reads as one struct.
+    long = "1" <> String.duplicate("0", 1999)
+    assert decoded(:decimal, long) == {:ok, %{value: Decimal.new(1, 10 ** 999, 1000)}}
+    assert decoded(:decimal, "-" <> long) == {:ok, %{value: Decimal.new(-1, 10 ** 999, 1000)}}
+
+    padded = String.duplicate("0", 31) <> "1000"
+    assert decoded(:decimal, padded) == decoded(:decimal, "1000")
+    assert decoded(:decimal, padded) == {:ok, %{value: Decimal.new(1, 1000, 0)}}
+
     # A JSON number past 34 digits is held to the bounds as its text is.
     assert {:ok, %{value: number}} = decoded(:decimal, 10 ** 40)
     assert Decimal.equal?(number, Decimal.new(1, 10 ** 40, 0))
@@ -175,6 +187,9 @@ defmodule EhosContract.BoundedValuesTest do
     assert decoded(:decimal, String.duplicate("1", 1001)) == {:error, [value: :type]}
     assert decoded(:decimal, String.duplicate("1", 2003)) == {:error, [value: :type]}
     assert decoded(:decimal, "1.5x") == {:error, [value: :type]}
+
+    # Bytes a direct caller passed, not UTF-8, are refused rather than raised on.
+    assert decoded(:decimal, <<"12", 255>>) == {:error, [value: :type]}
   end
 
   test "reading the log back asks none of it" do

@@ -56,6 +56,8 @@ defmodule EhosContract.Codec do
   # The longest plain form of a decimal within those bounds: a thousand digits and a
   # thousand zeros, a sign and a point.
   @max_decimal_text 2002
+  # The significant digits Decimal 3.2.0 parses as text: decimal128's precision.
+  @decimal128_digits 34
   # The longest 64-bit integer as text, `-9223372036854775808`.
   @max_integer_text 20
   # The longest row index a form's list is read with: a billion rows is no form's.
@@ -761,23 +763,36 @@ defmodule EhosContract.Codec do
 
   defp decode_value(_type, _value, _values, _open, _path), do: :error
 
-  # Decimal 3 parses text, and casts an integer, only within decimal128, 34 digits, while
-  # the log writes a value within the bounds in its plain form (`to_string(_, :normal)`),
-  # which runs to two thousand characters. Plain digits are read here, so whatever the log
-  # holds within the bounds reads back; `kept/3` holds input to them.
+  # Decimal 3.2.0 parses text only within decimal128, 34 significant digits, while the log
+  # writes a value within the bounds in its plain form (`to_string(_, :normal)`), which runs
+  # to two thousand characters. Plain digits past 34 significant ones are read here, so
+  # whatever the log holds within the bounds reads back; `kept/3` holds input to them.
+  # Decimal 3.2.1 parses some of them too (whole digits, folding every trailing zero into the
+  # exponent, past its bound of a thousand), so none reach it: plain digits read the same
+  # with every Decimal 3. Other forms (a `+`, an exponent) are Decimal's, and may read
+  # differently across its versions.
   defp cast_decimal(value) when is_integer(value), do: {:ok, Decimal.new(value)}
 
   defp cast_decimal(value) when byte_size(value) <= @max_decimal_text do
-    with :error <- Decimal.cast(value) do
-      case Regex.run(~r/\A(-?)([0-9]+)(?:\.([0-9]+))?\z/u, value, capture: :all_but_first) do
-        [sign, whole] -> {:ok, whole(sign, whole)}
-        [sign, whole, fraction] -> {:ok, fraction(sign, whole, fraction)}
-        nil -> :error
-      end
-    end
+    if String.valid?(value), do: cast_text(value), else: :error
   end
 
   defp cast_decimal(_value), do: :error
+
+  defp cast_text(value) do
+    plain = Regex.run(~r/\A(-?)([0-9]+)(?:\.([0-9]+))?\z/u, value, capture: :all_but_first)
+
+    if plain != nil and significant_digits(plain) > @decimal128_digits,
+      do: {:ok, plain_decimal(plain)},
+      else: Decimal.cast(value)
+  end
+
+  # What Decimal counts against decimal128: leading zeros, across the point, do not count.
+  defp significant_digits([_sign | digits]),
+    do: digits |> Enum.join() |> String.trim_leading("0") |> byte_size()
+
+  defp plain_decimal([sign, whole]), do: whole(sign, whole)
+  defp plain_decimal([sign, whole, fraction]), do: fraction(sign, whole, fraction)
 
   # Trailing zeros back into the exponent they were written out of, up to its bound, so a
   # value within the bounds reads back within them: 10 ** 999 * 10 ** 1000 is two thousand
