@@ -8,10 +8,10 @@ defmodule EhosContract.SeedActorTest do
 
   It acts only in the seed run EHOS marks with `EHOS_SEED_RUN=true`, or, outside EHOS and
   outside a release, under Mix in `:dev` or `:test` where the configuration allows it (#793,
-  #794). Elsewhere it is refused
-  `:outside_seed_run`, with no row. The environment of the operating system is a mock here,
-  so no test changes the process environment. Unless a test says otherwise, the process is
-  one EHOS does not run and the configuration allows the seed, as on a developer's machine.
+  #794). Elsewhere it is refused `:outside_seed_run`, with no row. The environment of the
+  operating system is a mock here, so no test changes the process environment. Unless a test
+  says otherwise, the process is one EHOS does not run, Mix runs it in `:dev`, and the
+  configuration allows the seed, as on a developer's machine.
 
   On the invented `SeedRig.Shop`.
   """
@@ -239,7 +239,7 @@ defmodule EhosContract.SeedActorTest do
       end
     end
 
-    test "where Mix runs the process in :prod or does not run it, though the configuration allows it" do
+    test "where Mix runs the process in another environment than :dev or :test, or does not run it, though the configuration allows it" do
       for mix_env <- [:prod, :staging, nil] do
         environment(%{}, mix_env)
         assert_refused()

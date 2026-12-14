@@ -107,7 +107,7 @@ nothing. This keeps code that acts as the seed by mistake out of production.
   own machine, use `mix run`.
 - **Elsewhere**, dispatch accepts the seed only if Mix runs the process in `:dev` or `:test`, for
   example `mix run` or `mix test` on the machine of a developer. The configuration must also allow
-  it. `MIX_ENV=prod mix phx.server` refuses the seed. Put this line in `config/dev.exs` and
+  it. Under `MIX_ENV=prod mix phx.server`, dispatch refuses the seed. Put this line in `config/dev.exs` and
   `config/test.exs`. Never put it in `config/config.exs`, which each environment imports, or in
   the configuration of production:
 

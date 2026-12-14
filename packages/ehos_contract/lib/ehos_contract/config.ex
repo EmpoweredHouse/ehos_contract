@@ -58,10 +58,11 @@ defmodule EhosContract.Config do
       default: false,
       doc: """
       Allows the domain's `:seed` actor outside EHOS and outside a release, under Mix in `:dev`
-      or `:test`: a developer's machine, the test suite. Set it in `config/dev.exs` and `config/test.exs` only, not in
-      `config/config.exs`, which every environment imports. Where EHOS runs the process, the
-      seed run's mark decides. In a release, or under Mix in another environment, the seed is
-      refused. In each of these, this key has no effect (`EhosContract.SeedRun`).
+      or `:test`: a developer's machine, the test suite. Set it in `config/dev.exs` and
+      `config/test.exs` only, not in `config/config.exs`, which every environment imports.
+      Where EHOS runs the process, the seed run's mark decides. In a release, or under Mix in
+      another environment, the engine refuses the seed. In each of these, this key has no
+      effect (`EhosContract.SeedRun`).
       """
     ],
     vault: [
