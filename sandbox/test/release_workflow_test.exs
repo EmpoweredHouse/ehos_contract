@@ -155,33 +155,65 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     assert output =~ "ehos_contract: a fragment has the change."
 
     # ehos_release reads the package from the name, so a name that gives another package, or none,
-    # stops the release when it opens.
-    for name <- ~w(ehos_contract_auth-Fixed-20261214-120500.yaml fix.yaml ehos_contract-Fixed.yml) do
-      git.(["reset", "-q", "--hard", "HEAD^1"])
-      File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
+    # stops the release when it opens; a name it accepts passes. Each case is a merge commit that
+    # adds one file to the commit `base`.
+    commit = fn files ->
+      git.(["reset", "-q", "--hard", "base"])
 
-      File.write!(
-        Path.join(dir, ".changes/unreleased/#{name}"),
-        "project: ehos_contract\nkind: Fixed\n"
-      )
+      for {name, text} <- files do
+        File.mkdir_p!(Path.join(dir, ".changes/unreleased"))
+        File.write!(Path.join(dir, ".changes/unreleased/#{name}"), text)
+      end
 
       git.(["add", "-A"])
+      git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "case"])
+    end
 
-      git.([
-        "-c",
-        "user.email=t@example.invalid",
-        "-c",
-        "user.name=t",
-        "commit",
-        "-qm",
-        "misnamed"
-      ])
+    git.(["tag", "base", "HEAD^1"])
+    # GitHub's runner quotes a path with a character outside ASCII, unlike some machines.
+    git.(["config", "core.quotePath", "true"])
 
+    for {name, text} <- [
+          {"ehos_contract_auth-Fixed-20261214-120500.yaml", "project: ehos_contract\n"},
+          {"fix.yaml", "project: ehos_contract\n"},
+          {"ehos_contract-Fixed-20261214-120500.yml", "project: ehos_contract\n"}
+        ] do
+      commit.([{name, text <> "kind: Fixed\n"}])
       assert {output, 1} = bash(dir, fragment, env)
 
       assert output =~
                "::error::The fragment .changes/unreleased/#{name} is not named for its package"
     end
+
+    for {name, text} <- [
+          {"ehos_contract_auth-Fixed-20261214-120500.yaml", "project: ehos_contract_auth\n"},
+          {"ehos_contract-Fixed-20261214-12050ü.yaml", "project: ehos_contract\n"},
+          {"ehos_contract-Fixed-20261214-120500.yaml", "project: \"ehos_contract\"\r\n"},
+          {".gitkeep", ""}
+        ] do
+      commit.([{name, text <> "kind: Fixed\n"}])
+      # No package's code changes, so the step judges the name alone.
+      quiet = for {key, _} <- env, do: {key, if(key == "BODY", do: "", else: "false")}
+      {output, status} = bash(dir, fragment, quiet)
+      assert status == 0, "#{name} is refused: #{output}"
+    end
+
+    # A fragment renamed to a name the release refuses is a fragment the pull request adds.
+    commit.([
+      {"ehos_contract-Fixed-20261214-120500.yaml", "project: ehos_contract\nkind: Fixed\n"}
+    ])
+
+    git.(["tag", "-f", "base"])
+
+    git.([
+      "mv",
+      ".changes/unreleased/ehos_contract-Fixed-20261214-120500.yaml",
+      ".changes/unreleased/fix.yaml"
+    ])
+
+    git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "rename"])
+    assert {output, 1} = bash(dir, fragment, env)
+    assert output =~ "::error::The fragment .changes/unreleased/fix.yaml is not named"
 
     File.write!(Path.join(dir, "packages/ehos_contract/CHANGELOG.md"), "# Changelog\n\nEdited.\n")
     git.(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qam", "edit"])

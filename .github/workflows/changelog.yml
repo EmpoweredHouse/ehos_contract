@@ -142,12 +142,20 @@ jobs:
                 git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p'
               done
           )
-          # A release reads a fragment's package from its file name, as `changie new` writes it
-          # (`<package>-<kind>-<time>.yaml`), and refuses to open on any other name.
+          # A release reads a fragment's package from its file name too, as `changie new` writes
+          # it (`<package>-<kind>-<time>.yaml`): the name must start with the package of its
+          # `project:` line and a hyphen, and end in `.yaml`, or the release refuses to open.
+          # `--no-renames` lists a fragment renamed to another name; `core.quotePath=false` keeps
+          # a name with a character outside ASCII as it is. Only `.yaml` and `.yml` files are
+          # fragments.
           misnamed=$(
-            git diff --name-only --diff-filter=AM HEAD^1 HEAD -- .changes/unreleased |
+            git -c core.quotePath=false diff --no-renames --name-only --diff-filter=AM HEAD^1 HEAD -- .changes/unreleased |
               while IFS= read -r fragment; do
-                project=$(git show "HEAD:$fragment" | sed -n 's/^project: \([a-z_]*\)$/\1/p')
+                case "$fragment" in
+                  *.yaml | *.yml) ;;
+                  *) continue ;;
+                esac
+                project=$(git show "HEAD:$fragment" | sed -n "s/^project:[[:space:]]*[\"']\{0,1\}\([a-z_]*\)[\"']\{0,1\}[[:space:]]*\$/\1/p")
                 case "${fragment##*/}" in
                   "$project"-*.yaml) ;;
                   *) echo "$fragment" ;;
