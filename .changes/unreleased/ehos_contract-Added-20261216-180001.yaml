@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'A page, `docs/export.md`, "What of a read model leaves for EHOS''s reader?": which read models and fields leave, which ids leave as pseudonyms, what the compiler refuses, and how a read model is read as documents.'
+time: 2026-12-16T18:00:01.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

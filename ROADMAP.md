@@ -72,7 +72,7 @@ applications moved to them.
 | --- | --- | --- | --- |
 | Docs by the writing rules | Each hand-written page rewritten by `ehos-dev:voice` and `ehos-dev:diagrams`, `contract.md` first | #517 | ☑ #523, #532, #535, #538, #540, #545, #546, #554, #556, #564, #574, #577, #585, #588, #590 |
 | What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ☑ #716, #720, #721, #722, #723, #725; released in v0.20.0 |
-| Read models handed to EHOS's reader | An application marks what of its read models stays, cannot compile with free text nobody decided about, writes the document that says what leaves, and serves complete read models to EHOS's recipient (label `ei`) | #808 | ◐ |
+| Read models handed to EHOS's reader | An application marks what of its read models stays, cannot compile with free text nobody decided about, writes the document that says what leaves, and serves complete read models to EHOS's recipient, as rows or as documents (label `ei`) | #808 | ◐ |
 
 ## Earlier programmes
 

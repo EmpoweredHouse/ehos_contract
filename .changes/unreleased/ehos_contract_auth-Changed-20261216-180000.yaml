@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Changed
+body: '`mix ehos_contract.bundle` writes each graph document in `graph/` on one line: EHOS reads at most 1 MiB of each, and indentation spent that bound on spaces. The manifest, the assistant document and the index stay pretty-printed.'
+time: 2026-12-16T18:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"
