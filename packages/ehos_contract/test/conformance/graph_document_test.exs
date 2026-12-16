@@ -108,6 +108,63 @@ defmodule EhosContract.GraphDocumentTest do
     stage :desk, include: [{Desks, [:desk_opened]}]
   end
 
+  describe "a unit scenario with a long history (#810)" do
+    test "only the graph omits the setup, retaining the example and its links" do
+      model = Model.fetch(Openings)
+      [scenario] = model.scenarios
+      history = List.duplicate(hd(scenario.given), 1_001)
+      large = %{model | scenarios: [%{scenario | given: history}]}
+      document = Document.contract(large)
+      [original] = Document.contract(model)["scenarios"]["unit"]
+      [summary] = document["scenarios"]["unit"]
+
+      assert summary["given"] == []
+
+      assert summary["description"] ==
+               original["description"] <> " (1001 prior events omitted from this graph.)"
+
+      assert Map.drop(summary, ~w(description given)) == Map.drop(original, ~w(description given))
+      assert {:ok, _} = JSV.validate(document, schema())
+      assert document["digest"] == Document.digest(document)
+      assert length(hd(EhosContract.Graph.Facts.contract(large).scenarios.unit).given) == 1_001
+    end
+
+    test "keeps exactly 2000 values, condenses 2001 and preserves irreducible entries" do
+      model = Model.fetch(Openings)
+      [scenario] = model.scenarios
+      [original] = Document.contract(model)["scenarios"]["unit"]
+      # A dated event contributes five values. Removing its date saves one.
+      [dated] = scenario.given
+      undated = Map.delete(dated, :at)
+      history = List.duplicate(dated, 395) ++ [undated]
+      at_limit = %{scenario | given: [undated | history]}
+      over = %{scenario | given: [dated | history]}
+      huge = %{scenario | expect: List.duplicate(hd(scenario.expect), 501)}
+
+      export = fn example ->
+        Document.contract(%{model | scenarios: [example]})["scenarios"]["unit"] |> hd()
+      end
+
+      raw = fn example ->
+        facts = EhosContract.Graph.Facts.contract(%{model | scenarios: [example]})
+        Model.json_data(hd(facts.scenarios.unit))
+      end
+
+      assert values(raw.(at_limit)) == 2_000
+      assert values(raw.(over)) == 2_001
+      assert export.(at_limit) == raw.(at_limit)
+      assert export.(at_limit)["description"] == original["description"]
+      assert export.(over)["given"] == []
+      assert export.(over)["description"] =~ "397 prior events omitted"
+      assert values(raw.(huge)) > 2_000
+      assert export.(huge) == raw.(huge)
+    end
+  end
+
+  defp values(map) when is_map(map), do: values(Map.values(map))
+  defp values(list) when is_list(list), do: 1 + Enum.sum(Enum.map(list, &values/1))
+  defp values(_), do: 1
+
   # The registry's, and this file's, one of them with fields that identify units; and
   # every process module's.
   defp documents do
