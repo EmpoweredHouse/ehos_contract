@@ -70,7 +70,7 @@ defmodule EhosContract.GraphRenderer.MixProject do
   def cli, do: [preferred_envs: [check: :test]]
 
   def application do
-    [extra_applications: [:logger]]
+    [extra_applications: [:logger, :crypto]]
   end
 
   # The endpoint the LiveView tests drive the component through.

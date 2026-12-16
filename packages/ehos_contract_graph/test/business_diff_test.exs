@@ -1,0 +1,468 @@
+defmodule EhosContract.GraphRenderer.BusinessDiffTest do
+  # What changed for the business between two sets of an application's documents (#807): each
+  # kind of change gives its line, and a document's shape, version or code gives none.
+  use ExUnit.Case, async: true
+
+  alias EhosContract.GraphRenderer.Business
+  alias EhosContract.GraphRenderer.BusinessFixtures, as: Workshop
+
+  @budget [rules: 60, bytes: 24_000]
+  @golden Path.expand("fixtures/business/workshop.diff.md", __DIR__)
+  @jobs "workshop.jobs"
+  @job "unit:workshop.jobs:job"
+  @start "command:workshop.jobs:start_repair"
+  @once "invariant:workshop.jobs:unit:job:booked_once"
+
+  defp diff(before, after_documents), do: Business.diff(before, after_documents, @budget)
+
+  defp text(parts), do: Enum.map_join(parts, "\n", & &1.markdown)
+
+  # The lines of change, without the headers and the section headings.
+  defp changes(parts) do
+    parts
+    |> text()
+    |> String.split("\n")
+    |> Enum.filter(&(String.starts_with?(&1, "- ") or String.starts_with?(&1, "  - ")))
+  end
+
+  defp docs, do: Workshop.documents()
+
+  defp put_node(documents, id, key, value),
+    do: Workshop.update_node(documents, id, &Map.put(&1, key, value))
+
+  defp add(documents, section, group, entry) do
+    Workshop.update(
+      documents,
+      "contract",
+      @jobs,
+      &update_in(&1, [section, group], fn list -> list ++ [entry] end)
+    )
+  end
+
+  defp drop(documents, section, group, fun) do
+    Workshop.update(
+      documents,
+      "contract",
+      @jobs,
+      &update_in(&1, [section, group], fn list -> Enum.reject(list, fun) end)
+    )
+  end
+
+  defp relation(type, from, to),
+    do: %{"id" => "#{type}:#{from}:#{to}", "from" => from, "to" => to}
+
+  defp node(id, label, extra),
+    do:
+      Map.merge(
+        %{
+          "id" => id,
+          "name" => id |> String.split(":") |> List.last(),
+          "label" => label,
+          "source" => nil
+        },
+        extra
+      )
+
+  describe "nothing changed for the business" do
+    test "a set against itself" do
+      assert diff(docs(), docs()) == []
+
+      for {_domain, documents} <- Workshop.engine_sets(),
+          do: assert(diff(documents, documents) == [])
+    end
+
+    test "a version, a digest, a source, a field's name or type, delivery, the order of documents" do
+      restyled =
+        docs()
+        |> Enum.map(&Map.merge(&1, %{"version" => "v9", "digest" => "d9"}))
+        |> Workshop.rename("job_id", "bike_job_id")
+        |> Enum.map(fn doc ->
+          update_in(doc["nodes"], fn nodes ->
+            Map.new(nodes, fn {kind, list} ->
+              {kind,
+               Enum.map(list, fn node ->
+                 node
+                 |> Map.replace("source", "Another brief")
+                 |> Map.replace("delivery", "at_least_once")
+                 |> Map.replace("fields", [
+                   %{"name" => "x", "label" => nil, "type" => "integer", "required" => false}
+                 ])
+               end)}
+            end)
+          end)
+        end)
+        |> Enum.reverse()
+
+      assert diff(docs(), restyled) == []
+    end
+
+    test "ids renamed in code, with the same words: a command, a unit, a context, a process" do
+      assert diff(docs(), Workshop.rename(docs(), "book_job", "book_bike")) == []
+      assert diff(docs(), Workshop.rename(docs(), @job, "unit:workshop.jobs:bike_job")) == []
+
+      assert diff(
+               docs(),
+               Workshop.rename(docs(), "Workshop.Domain:repairs", "Workshop.Domain:workshop")
+             ) == []
+
+      assert diff(docs(), Workshop.rename(docs(), "workshop.repair", "workshop.bike_repair")) ==
+               []
+    end
+
+    test "a domain service in either shape, and pruned in the later set" do
+      assert diff(docs(), Workshop.split(docs())) == []
+      assert diff(Workshop.split(docs()), docs()) == []
+      assert diff(docs(), Workshop.pruned(docs())) == []
+      assert diff(Workshop.split(docs()), Workshop.pruned(docs())) == []
+    end
+
+    test "a late key, a node kind, a scenario group or a document missing from the later set" do
+      undescribed = Enum.map(docs(), &strip_descriptions/1)
+      assert diff(docs(), undescribed) == []
+
+      without_groups =
+        Workshop.update(docs(), "contract", @jobs, fn doc ->
+          doc
+          |> update_in(["scenarios"], &Map.delete(&1, "record"))
+          |> update_in(["nodes"], &Map.delete(&1, "query"))
+        end)
+
+      assert diff(docs(), without_groups) == []
+      assert diff(docs(), Enum.reject(docs(), &(&1["contract"] == "workshop.quotes"))) == []
+    end
+  end
+
+  defp strip_descriptions(doc) do
+    doc
+    |> Map.delete("description")
+    |> update_in(["nodes"], fn nodes ->
+      Map.new(nodes, fn {kind, list} -> {kind, Enum.map(list, &Map.delete(&1, "description"))} end)
+    end)
+  end
+
+  describe "what was unknown and is known now is newly described, never new" do
+    test "descriptions an earlier engine did not write" do
+      parts = diff(Enum.map(docs(), &strip_descriptions/1), docs())
+      text = text(parts)
+
+      assert text =~
+               "## Newly described\n\nThese were not in the earlier description; they need not be new."
+
+      assert text =~
+               "Decision (Job): **Book a bike in**\n  - Description: Takes a bike in for a repair"
+
+      assert text =~ "Purpose: Takes a bike in, repairs it, and hands it back."
+      refute text =~ "New "
+      refute text =~ "## Decisions"
+    end
+
+    test "a domain service's functions a schema had pruned, and a document the set lacked" do
+      text = text(diff(Workshop.pruned(docs()), docs()))
+      assert text =~ "## Newly described"
+      assert text =~ "Calculation (Repair time): **Estimate a repair**"
+      refute text =~ "New calculation"
+
+      text = text(diff(Enum.reject(docs(), &(&1["contract"] == "workshop.quotes")), docs()))
+      assert text =~ "Rule (Quote): A quote is accepted once"
+      refute text =~ "New rule"
+    end
+  end
+
+  describe "each change alone gives its line" do
+    test "a rule reworded, new or dropped" do
+      # The decisions refused on it name it, and their claims change with it.
+      reworded = put_node(docs(), @once, "label", "A job is booked only once")
+
+      assert changes(diff(docs(), reworded)) == [
+               "- Rule reworded (Job): A job is booked only once — was: A job is booked once",
+               "- Decision changed (Job): **Book a bike in**",
+               "  - Refused when it would break, now also: A job is booked only once",
+               "  - Refused when it would break, no longer: A job is booked once",
+               "- Decision changed (Job): **Start the repair**",
+               "  - Refused when it would break, now also: A job is booked only once",
+               "  - Refused when it would break, no longer: A job is booked once"
+             ]
+
+      added =
+        add(
+          docs(),
+          "nodes",
+          "invariant",
+          node("invariant:workshop.jobs:unit:job:one_bike", "A job is for one bike", %{
+            "of" => @job
+          })
+        )
+
+      assert changes(diff(docs(), added)) == ["- New rule (Job): A job is for one bike"]
+      assert changes(diff(added, docs())) == ["- Rule dropped (Job): A job is for one bike"]
+    end
+
+    test "a decision new or dropped" do
+      added =
+        add(
+          docs(),
+          "nodes",
+          "command",
+          node("command:workshop.jobs:inspect", "Inspect the bike", %{
+            "unit" => @job,
+            "fields" => []
+          })
+        )
+
+      assert changes(diff(docs(), added)) == ["- New decision (Job): **Inspect the bike**"]
+      assert changes(diff(added, docs())) == ["- Decision dropped (Job): Inspect the bike"]
+    end
+
+    test "who decides, the statuses, the refusals and what a decision records" do
+      decided =
+        add(
+          docs(),
+          "relations",
+          "may_issue",
+          relation("may_issue", "actor:Workshop.Domain:customer", @start)
+        )
+
+      assert changes(diff(docs(), decided)) == [
+               "- Decision changed (Job): **Start the repair**",
+               "  - Decided by, now also: Customer"
+             ]
+
+      anywhere = drop(docs(), "relations", "allowed_in", &(&1["from"] == @start))
+
+      assert changes(diff(docs(), anywhere)) == [
+               "- Decision changed (Job): **Start the repair**",
+               "  - Only while, no longer: Booked"
+             ]
+
+      refused =
+        drop(docs(), "relations", "refused_on", &(&1["from"] == @start and &1["to"] == @once))
+
+      assert changes(diff(refused, docs())) == [
+               "- Decision changed (Job): **Start the repair**",
+               "  - Refused when it would break, now also: A job is booked once"
+             ]
+
+      records =
+        add(
+          docs(),
+          "relations",
+          "emits",
+          relation("emits", @start, "event:workshop.jobs:note_added")
+        )
+
+      assert changes(diff(docs(), records)) == [
+               "- Decision changed (Job): **Start the repair**",
+               "  - Records, now also: Note added"
+             ]
+    end
+
+    test "the last decision that names who may make it no longer does" do
+      unnamed =
+        Workshop.update_node(
+          docs(),
+          "command:workshop.jobs:book_job",
+          &Map.delete(&1, "actor_is")
+        )
+
+      assert changes(diff(docs(), unnamed)) == [
+               "- Decision changed (Job): **Book a bike in**",
+               "  - No longer only the one it names decides"
+             ]
+    end
+
+    test "a state new, renamed or made final, and a new move between states" do
+      renamed = put_node(docs(), "status:workshop.jobs:job:booked", "label", "Waiting")
+      lines = changes(diff(docs(), renamed))
+      assert "- State changed (Job): **Waiting**" in lines
+      assert "  - Was called Booked" in lines
+      assert "  - Only while, now also: Waiting" in lines
+      assert "  - Starts as now: Waiting (was: Booked)" in lines
+
+      final = put_node(docs(), "status:workshop.jobs:job:in_repair", "final", true)
+
+      assert changes(diff(docs(), final)) == [
+               "- State changed (Job): **In repair**",
+               "  - Now final"
+             ]
+
+      moved =
+        add(docs(), "relations", "transition", %{
+          "id" => "transition:direct",
+          "from" => "status:workshop.jobs:job:booked",
+          "to" => "status:workshop.jobs:job:done",
+          "event" => "event:workshop.jobs:bike_returned"
+        })
+
+      assert changes(diff(docs(), moved)) == [
+               "- New move between states (Job): From **Booked** to **Done** when Bike returned"
+             ]
+    end
+
+    test "an example new or dropped, under its own heading" do
+      scenario = %{
+        "id" => "scenario:new",
+        "description" => "a second bike on one booking is refused",
+        "target" => @job,
+        "covers" => [],
+        "given" => [],
+        "command" => %{"command" => "command:workshop.jobs:book_job", "data" => %{}},
+        "expect" => %{}
+      }
+
+      parts = diff(docs(), add(docs(), "scenarios", "unit", scenario))
+
+      assert changes(parts) == [
+               "- New example (Book a bike in): a second bike on one booking is refused"
+             ]
+
+      assert text(parts) =~ "## Examples"
+    end
+
+    test "a deadline given to a process that had none" do
+      none =
+        Workshop.update(docs(), "process", "workshop.repair", fn doc ->
+          update_in(doc, ["nodes", "process", Access.at(0)], &Map.delete(&1, "deadline"))
+        end)
+
+      assert changes(diff(none, docs())) == [
+               "- Process changed: **A repair, from booking to collection**",
+               "  - A run should end within now: 7 days (was: none)",
+               "  - Its deadline is not yet confirmed by the owner"
+             ]
+    end
+
+    test "a stage inserted: the new stage, and the order, nothing else" do
+      inserted =
+        Workshop.update(docs(), "process", "workshop.repair", fn doc ->
+          update_in(doc, ["nodes", "stage"], fn [first | rest] ->
+            [
+              first,
+              %{
+                "id" => "stage:workshop.repair:diagnosis",
+                "name" => "diagnosis",
+                "label" => "Diagnosis",
+                "source" => nil,
+                "process" => "process:workshop.repair"
+              }
+              | rest
+            ]
+          end)
+        end)
+
+      assert changes(diff(docs(), inserted)) == [
+               "- Stages now in this order: Intake, Diagnosis, Repair, Collection.",
+               "- New stage: Stage 2, **Diagnosis**"
+             ]
+    end
+
+    test "an actor renamed: the actor, and every decision it makes" do
+      renamed = put_node(docs(), "actor:Workshop.Domain:mechanic", "label", "Technician")
+      text = text(diff(docs(), renamed))
+      assert text =~ "- Role changed: **Technician**\n  - Was called Mechanic"
+
+      assert text =~
+               "- Decision changed (Job): **Start the repair**\n  - Decided by, now also: Technician\n  - Decided by, no longer: Mechanic"
+
+      assert text =~ "Accountable, now also: Technician"
+    end
+  end
+
+  describe "moves" do
+    test "a rule moved to another unit is dropped there and new here" do
+      [rule] =
+        for doc <- docs(),
+            doc["contract"] == "workshop.quotes",
+            r <- doc["nodes"]["invariant"],
+            do: r
+
+      moved = %{rule | "id" => "invariant:workshop.jobs:unit:job:accepted_once", "of" => @job}
+
+      after_documents =
+        docs()
+        |> Workshop.update("contract", "workshop.quotes", &put_in(&1, ["nodes", "invariant"], []))
+        |> add("nodes", "invariant", moved)
+
+      lines = changes(diff(docs(), after_documents))
+      assert "- New rule (Job): A quote is accepted once" in lines
+      assert "- Rule dropped (Quote): A quote is accepted once" in lines
+    end
+
+    test "a decision moved to another unit, and a unit renamed once" do
+      bay =
+        node("unit:workshop.jobs:bay", "Work bay", %{
+          "unit_kind" => "aggregate",
+          "identity" => [],
+          "state" => []
+        })
+
+      with_bay = add(docs(), "nodes", "unit", bay)
+      moved = put_node(with_bay, @start, "unit", "unit:workshop.jobs:bay")
+
+      assert changes(diff(with_bay, moved)) == [
+               "- Decision changed (Work bay): **Start the repair**",
+               "  - Moved from Job"
+             ]
+
+      relabelled = put_node(docs(), @job, "label", "Bike job")
+
+      assert changes(diff(docs(), relabelled)) == [
+               "- Unit changed: **Bike job**",
+               "  - Was called Job"
+             ]
+    end
+
+    test "a context gone from the application" do
+      gone =
+        docs()
+        |> Workshop.update("domain", nil, fn doc ->
+          doc
+          |> update_in(["nodes", "context"], &Enum.reject(&1, fn c -> c["name"] == "parts" end))
+          |> update_in(
+            ["nodes", "contract"],
+            &Enum.reject(&1, fn c -> c["context"] == "context:Workshop.Domain:parts" end)
+          )
+          |> put_in(["relations", "customer_supplier"], [])
+        end)
+        |> Enum.reject(&(&1["contract"] == "workshop.stock"))
+
+      text = text(diff(docs(), gone))
+
+      assert text =~
+               "# Parts — what changed\n\nWhat changed in this context since the earlier description.\n\nIt is no longer part of the application."
+
+      assert text =~ "- Context dropped: Parts"
+    end
+  end
+
+  test "a combined edit is written as its golden file says, with the same ids each time" do
+    after_documents =
+      docs()
+      |> put_node(@once, "label", "A job is booked only once")
+      |> add(
+        "relations",
+        "may_issue",
+        relation("may_issue", "actor:Workshop.Domain:customer", @start)
+      )
+      |> put_node("status:workshop.jobs:job:in_repair", "final", true)
+      |> put_node("actor:Workshop.Domain:customer", "label", "Rider")
+
+    parts = diff(docs(), after_documents)
+
+    actual =
+      Enum.map_join(parts, "\n", fn part ->
+        "<!-- part #{part.id}: #{part.scope} #{part.key}, #{part.index} of #{part.count}, " <>
+          "#{part.rules} rules, #{part.bytes} bytes -->\n" <> part.markdown
+      end)
+
+    if System.get_env("UPDATE_GOLDEN"), do: File.write!(@golden, actual)
+
+    assert actual == File.read!(@golden)
+    assert diff(docs(), after_documents) == parts
+  end
+
+  test "two sets of different domains are refused" do
+    other = Workshop.update(docs(), "domain", nil, &Map.put(&1, "domain", "Other.Domain"))
+    other = Enum.map(other, &Map.put(&1, "domain", "Other.Domain"))
+    assert_raise ArgumentError, ~r/different domains/, fn -> diff(docs(), other) end
+  end
+end

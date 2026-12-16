@@ -1,0 +1,664 @@
+{
+  "$comment": "The properties of each definition of graph.v1 at the first bundle (commit c531b83a, 26 October 2026), for test/business_shape_test.exs.",
+  "definitions": {
+    "calendar_duration": [
+      "amount",
+      "unit"
+    ],
+    "contract_document": [
+      "context",
+      "contract",
+      "digest",
+      "domain",
+      "kind",
+      "module",
+      "nodes",
+      "relations",
+      "scenarios",
+      "schema",
+      "version"
+    ],
+    "described": [
+      "label",
+      "name",
+      "source"
+    ],
+    "domain_document": [
+      "code_language",
+      "digest",
+      "domain",
+      "kind",
+      "language",
+      "name",
+      "nodes",
+      "relations",
+      "schema",
+      "time_zone",
+      "version"
+    ],
+    "duration": [
+      "amount",
+      "unit"
+    ],
+    "field": [
+      "default",
+      "issued_by",
+      "kept",
+      "label",
+      "name",
+      "personal_of",
+      "refers_to",
+      "required",
+      "subject",
+      "supplied_by",
+      "type",
+      "value"
+    ],
+    "idempotency": [
+      "key",
+      "owner"
+    ],
+    "latency": [
+      "amount",
+      "unit"
+    ],
+    "node_actor": [
+      "actor_kind",
+      "context",
+      "id",
+      "label",
+      "name",
+      "responsibilities",
+      "role",
+      "scope",
+      "source"
+    ],
+    "node_command": [
+      "actor_is",
+      "capability",
+      "creates",
+      "fields",
+      "id",
+      "label",
+      "name",
+      "reads",
+      "scope",
+      "source",
+      "unit"
+    ],
+    "node_constraint": [
+      "id",
+      "label",
+      "name",
+      "of",
+      "source"
+    ],
+    "node_context": [
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_contract": [
+      "context",
+      "id",
+      "label",
+      "module",
+      "name",
+      "source"
+    ],
+    "node_domain_actor": [
+      "actor_kind",
+      "capabilities",
+      "context",
+      "id",
+      "label",
+      "name",
+      "responsibilities",
+      "role",
+      "scope",
+      "source"
+    ],
+    "node_domain_context": [
+      "id",
+      "label",
+      "language",
+      "name",
+      "source",
+      "subdomain",
+      "terms"
+    ],
+    "node_domain_event": [
+      "contract",
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_domain_process": [
+      "correlate",
+      "id",
+      "label",
+      "module",
+      "name",
+      "source"
+    ],
+    "node_domain_service": [
+      "functions",
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_effect": [
+      "delivery",
+      "id",
+      "idempotency",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_entity": [
+      "context",
+      "fields",
+      "id",
+      "identity",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_event": [
+      "capability",
+      "declared_as",
+      "declared_in",
+      "fields",
+      "id",
+      "label",
+      "name",
+      "schema_version",
+      "source",
+      "type",
+      "unit"
+    ],
+    "node_external": [
+      "direction",
+      "expected_latency",
+      "id",
+      "label",
+      "name",
+      "operations",
+      "source",
+      "unavailable_looks_like"
+    ],
+    "node_invariant": [
+      "id",
+      "label",
+      "name",
+      "of",
+      "source"
+    ],
+    "node_policy": [
+      "delivery",
+      "id",
+      "idempotency",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_process": [
+      "correlate",
+      "deadline",
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_process_event": [
+      "contract",
+      "id",
+      "label",
+      "name",
+      "source",
+      "stage",
+      "terminal",
+      "type"
+    ],
+    "node_process_manager": [
+      "correlate",
+      "delivery",
+      "id",
+      "idempotency",
+      "label",
+      "name",
+      "source",
+      "state"
+    ],
+    "node_promise": [
+      "id",
+      "label",
+      "name",
+      "process",
+      "source",
+      "unverified",
+      "within"
+    ],
+    "node_publication": [
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_query": [
+      "capability",
+      "id",
+      "label",
+      "name",
+      "params",
+      "returns",
+      "scope",
+      "source"
+    ],
+    "node_read_model": [
+      "delivery",
+      "fields",
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_stage": [
+      "id",
+      "label",
+      "name",
+      "process",
+      "source"
+    ],
+    "node_status": [
+      "final",
+      "id",
+      "label",
+      "name",
+      "source",
+      "unit"
+    ],
+    "node_subdomain": [
+      "id",
+      "label",
+      "name",
+      "source",
+      "type"
+    ],
+    "node_subject": [
+      "id",
+      "label",
+      "name",
+      "source"
+    ],
+    "node_timer": [
+      "at",
+      "id",
+      "label",
+      "name",
+      "process_manager",
+      "source",
+      "wait"
+    ],
+    "node_unit": [
+      "generated",
+      "id",
+      "identity",
+      "label",
+      "name",
+      "records_only",
+      "source",
+      "state",
+      "unit_kind"
+    ],
+    "node_value": [
+      "context",
+      "fields",
+      "id",
+      "invariants",
+      "issued_by",
+      "label",
+      "name",
+      "refers_to",
+      "source",
+      "type",
+      "unit",
+      "value"
+    ],
+    "process_document": [
+      "digest",
+      "domain",
+      "kind",
+      "label",
+      "module",
+      "nodes",
+      "process",
+      "relations",
+      "schema",
+      "version"
+    ],
+    "relation_accountable_for": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_allowed_in": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_anticorruption_layer": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_backed_by": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_builds": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_calls": [
+      "from",
+      "id",
+      "operation",
+      "to"
+    ],
+    "relation_cancels": [
+      "from",
+      "id",
+      "on",
+      "phase",
+      "to"
+    ],
+    "relation_conformist": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_consulted_by": [
+      "from",
+      "id",
+      "match",
+      "to",
+      "where"
+    ],
+    "relation_consumed_by": [
+      "events",
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_customer_supplier": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_depends_on": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_emits": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_ends": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_enters": [
+      "from",
+      "id",
+      "source",
+      "to"
+    ],
+    "relation_fires": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_fulfils": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_handled_by": [
+      "from",
+      "id",
+      "to",
+      "via_inbox"
+    ],
+    "relation_includes": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_issues": [
+      "from",
+      "id",
+      "on",
+      "phase",
+      "to"
+    ],
+    "relation_may_ask": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_may_issue": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_may_record": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_open_host_service": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_opens": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_or_else": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_partnership": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_projected_into": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_published_as": [
+      "fields",
+      "from",
+      "id",
+      "idempotent_on",
+      "name",
+      "to"
+    ],
+    "relation_published_language": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_publishes": [
+      "event",
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_reads": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_received_as": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_refers_to": [
+      "from",
+      "id",
+      "to",
+      "units"
+    ],
+    "relation_refused_on": [
+      "actor_is",
+      "from",
+      "id",
+      "outside_from",
+      "to"
+    ],
+    "relation_separate_ways": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_sets": [
+      "from",
+      "id",
+      "on",
+      "phase",
+      "to"
+    ],
+    "relation_shared_kernel": [
+      "from",
+      "id",
+      "source",
+      "symmetric",
+      "terms",
+      "to"
+    ],
+    "relation_starts": [
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_subscribed_by": [
+      "as",
+      "capability",
+      "from",
+      "id",
+      "to"
+    ],
+    "relation_transition": [
+      "event",
+      "from",
+      "id",
+      "source",
+      "to"
+    ],
+    "relation_waits_on": [
+      "from",
+      "id",
+      "to"
+    ],
+    "scenario_policy": [
+      "covers",
+      "description",
+      "event",
+      "id",
+      "illustrates",
+      "issues",
+      "target"
+    ],
+    "scenario_process_manager": [
+      "cancels",
+      "covers",
+      "description",
+      "ended",
+      "given",
+      "id",
+      "illustrates",
+      "issues",
+      "phase",
+      "sets",
+      "state",
+      "target",
+      "trigger"
+    ],
+    "scenario_query": [
+      "answers",
+      "covers",
+      "description",
+      "given",
+      "id",
+      "illustrates",
+      "params",
+      "target"
+    ],
+    "scenario_record": [
+      "actor",
+      "covers",
+      "description",
+      "expect",
+      "given",
+      "id",
+      "record",
+      "rejected",
+      "target"
+    ],
+    "scenario_unit": [
+      "actor",
+      "as",
+      "command",
+      "covers",
+      "description",
+      "expect",
+      "given",
+      "given_entities",
+      "id",
+      "rejected",
+      "target"
+    ],
+    "timed": [
+      "amount",
+      "unit",
+      "unverified"
+    ]
+  }
+}
