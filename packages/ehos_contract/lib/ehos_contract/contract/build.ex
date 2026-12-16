@@ -471,19 +471,35 @@ defmodule EhosContract.Contract.Build do
   # words, each over the same groups (`EhosContract.Digest.agreement/2`, `words/2`).
   defp groups(own, collections) do
     [contract: [own]] ++
-      for({key, _} <- @collections, do: {key, Enum.map(collections[key], &digest_form/1)}) ++
+      for(
+        {key, _} <- @collections,
+        do: {key, Enum.map(collections[key], &digest_form(for_digest(key, &1)))}
+      ) ++
       [
         consumes: Enum.map(consumed(collections.consumes), &digest_form/1),
         scenarios: Enum.map(collections.scenarios, &digest_form/1)
       ]
   end
 
+  # #808: what a read model and its row fields say EHOS's reader takes is no part of what
+  # the contract allows, nor of its words: writing or changing it moves no version, and
+  # rebuilds no read model. Stripped here, by shape, and not in `digest_form/1`, which
+  # also walks a scenario's data, whose keys are field names a host chose.
+  defp for_digest(:read_models, read_model) do
+    read_model
+    |> Map.drop([:ei, :title])
+    |> Map.update!(:fields, fn fields -> Enum.map(fields, &Map.delete(&1, :ei)) end)
+  end
+
+  defp for_digest(_key, declaration), do: declaration
+
   # One digest of each kind per declaration, keyed `"<kind>:<name>"`: `digests` of
   # what it allows, `text_digests` of its words.
   defp digests(own, collections, of) do
     declarations =
       for {key, kind} <- @collections, declaration <- collections[key] do
-        {"#{kind}:#{declaration.name}", Digest.hash(of.(key, digest_form(declaration)))}
+        {"#{kind}:#{declaration.name}",
+         Digest.hash(of.(key, digest_form(for_digest(key, declaration))))}
       end
 
     consumed =
@@ -561,12 +577,13 @@ defmodule EhosContract.Contract.Build do
   defp plain(other), do: other
 
   # #713: a `description:` is kept only where it is written, so no declaration written
-  # without one moves its text digest.
+  # without one moves its text digest. #808: so are `ei:` and `title:`, which no digest
+  # holds at all (`for_digest/2`), so that the model says only what was written.
   defp plain_struct(struct) do
     struct
     |> Map.from_struct()
     |> Map.delete(:__spark_metadata__)
-    |> Map.reject(&(&1 == {:description, nil}))
+    |> Map.reject(&(&1 in [{:description, nil}, {:ei, nil}, {:title, nil}]))
     |> Map.new(fn {key, value} -> {key, plain(value)} end)
     |> EhosContract.Domain.Build.reference()
   end

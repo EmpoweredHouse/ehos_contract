@@ -1187,6 +1187,17 @@ The v1 subset needs `processes/1`, because a v1 contract may hold several proces
 `process`. And v1 has none of the concepts behind `unit_of/2`, `run/1`, `capabilities/1` and
 `module_for/3`, so E1 left those accessors out rather than stubbing them.
 
+> **16 December 2026 — keys no digest holds (#808).** Every key of the model was in a digest, or was a word of
+> the text digest. `ei:` on a read model, on a read model's row field and on a domain value, and `title:` on a
+> read model, are the first in neither. They say what of a read model leaves for EHOS's reader: a decision about
+> a copy of the data, not about what the contract allows. So writing or changing one moves no version, and
+> rebuilds no read model. The model keeps each only where it is written, as it keeps `description:` (#713). The
+> contract leaves them out of its digests by the declaration's group, `read_models`, and not in the walk every
+> declaration goes through, which also reaches a scenario's data, whose keys are field names a host chose; the
+> domain leaves a value's out by the value's shape. Only a read model's row field takes `ei:` among the fields
+> (F11). The documents that carry the whole model, the dashboard API's included, do carry them, and their ETags
+> move. See #808.
+
 ## 10. The store
 
 ### 10.1 Behaviour

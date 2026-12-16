@@ -66,6 +66,7 @@ modules as errors, with their codes. [The rules of the check](rules.md) lists th
 | `F8` | One module, Between modules | a field a process manager's record is told by (an event's field its `correlate` names, a process manager's state field its `correlate` names, or the first local event's field an undeclared one takes its type from) that is not an `:id`, `{:id, entity}` or a domain value resting on `:id` (between modules) |
 | `F9` | One module | a unit's identity, a process module's `correlate` or a process manager's `correlate` of more than 6 fields |
 | `F10` | One module | `supplied_by: :host` on a field no request fills (a state's, a read model's row, an event no actor records), or on a command's `scope` field |
+| `F11` | One module | `ei:` on a field that is not a read model's row field: a state's, a command's, an event's, a query's parameter, a domain service's argument, or a subscribed event's |
 
 <a id="refusals-a"></a>
 

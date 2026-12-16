@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'A read model takes `ei: :blocked` or `ei: :document` and `title:`, a read model''s row field `ei: :blocked`, `:allowed` or `:ehos_person`, and a domain value `ei: :blocked`: what of the read model EHOS''s reader takes. None moves a version or rebuilds a read model; the model the dashboard''s API serves carries each where it is written. `ei:` on any other field does not compile (F11).'
+time: 2026-12-16T11:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

@@ -54,6 +54,9 @@ defmodule EhosContract.Contract.Rules.Fields do
   #   Anywhere else no request fills it, so there is nothing to keep the caller from.
   #   Not on a command's `scope` field either: the authorization decision reads that
   #   value before the host supplies anything.
+  # - **F11** (#808). `ei:` on a field says what of a read model's row leaves for EHOS's
+  #   reader, so only a read model's row field takes it. Anywhere else nothing reads it,
+  #   and a team would believe it kept a field of an event or a state in the application.
   @moduledoc false
 
   alias EhosContract.Domain
@@ -89,7 +92,8 @@ defmodule EhosContract.Contract.Rules.Fields do
       returns ++
       identities(declarations) ++
       outside_the_log(declarations) ++
-      correlation_types(declarations) ++ keys(declarations) ++ supplied(declarations)
+      correlation_types(declarations) ++
+      keys(declarations) ++ supplied(declarations) ++ marked(declarations)
   end
 
   @doc """
@@ -189,6 +193,17 @@ defmodule EhosContract.Contract.Rules.Fields do
       end
 
     misplaced ++ scopes
+  end
+
+  defp marked(d) do
+    for {where, fields, _injected, kind} <- structs(d),
+        kind != :row,
+        field <- fields,
+        Map.get(field, :ei) != nil do
+      {"F11: #{where}, field #{inspect(field.name)} says ei: #{inspect(field.ei)}, and only a " <>
+         "read model's row field says what leaves for EHOS's reader; nothing reads it here",
+       field}
+    end
   end
 
   defp keys(d) do

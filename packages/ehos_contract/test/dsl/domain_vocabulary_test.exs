@@ -40,7 +40,8 @@ defmodule EhosContract.DomainVocabularyTest do
              # Plan EP5b: what an actor answers for, named prose.
              [:actor, :responsibility] => [:name, :label, :source],
              [:subject] => [:name, :label, :source],
-             [:value] => [:name, :type, :unit, :code, :label, :context, :source],
+             # #808: a value whose data never leaves for EHOS's reader.
+             [:value] => [:name, :type, :unit, :code, :ei, :label, :context, :source],
              [:value, :field] => @field,
              [:value, :invariant] => [:name, :label, :violated_by, :satisfied_by, :source],
              # Plan EM2: ESDM's entity; plan N1: its identity, injected, and who issues it.

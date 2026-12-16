@@ -82,6 +82,7 @@ defmodule EhosContract.Domain.Dsl do
       :label,
       :context,
       :source,
+      :ei,
       code: false,
       fields: [],
       invariants: [],
@@ -361,6 +362,12 @@ defmodule EhosContract.Domain.Dsl do
           "Whether the value is a code, not text a person typed: a value that is text and whose " <>
             "invariants pin its form, e.g. a tax number. A field of it is not free text to " <>
             "`free-text-not-personal`."
+      ],
+      ei: [
+        type: {:in, [:blocked]},
+        doc:
+          "`:blocked`: no field of a read model's row of this value, or of a value resting " <>
+            "on it, leaves for EHOS's reader, whatever the field says. Moves no version."
       ],
       label: [type: :string, doc: "What the business calls it."],
       context: [type: :atom, doc: "The context the value belongs to."],

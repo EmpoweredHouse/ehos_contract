@@ -21,7 +21,9 @@ defmodule EhosContract.ContractVocabularyTest do
   use ExUnit.Case, async: true
 
   # Plan EL2: `issued_by`, the external that gives a value; plan T1: `supplied_by`, who
-  # gives it instead of the caller.
+  # gives it instead of the caller. #808: `ei`, for no domain's sake: what of a read
+  # model's row leaves for EHOS's reader. Every field takes it, since one entity declares
+  # them all; only a read model's row field may say it (F11).
   @field [
     :name,
     :type,
@@ -31,7 +33,8 @@ defmodule EhosContract.ContractVocabularyTest do
     :subject,
     :default,
     :issued_by,
-    :supplied_by
+    :supplied_by,
+    :ei
   ]
   # Plan DD, P2h (#221): no `terminal:`, no stage group in a unit and no `process`: a
   # process is a module of its own.
@@ -92,7 +95,10 @@ defmodule EhosContract.ContractVocabularyTest do
         [:process_manager, :constraint] => [:name, :label, :source],
         [:process_manager, :invariant] => [:name, :label, :source],
         # #472: the table a read model's rows are kept in, and their key.
-        [:read_model] => [:name, :label, :projects, :delivery, :table, :key, :source],
+        # #808: whether EHOS's reader takes it, and as documents by which title.
+        [:read_model] =>
+          [:name, :label, :projects, :delivery, :table, :key, :ei, :title] ++
+            [:source],
         [:read_model, :field] => @field,
         [:query] => [:name, :label, :description, :reads, :by, :returns, :scope, :source],
         [:query, :param] => [:name, :type, :optional, :label],
