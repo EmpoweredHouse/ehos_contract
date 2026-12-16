@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: 'A node no longer writes into a read model whose subscription another version of its declaration registered, unless the read model is `stale`: in a rolling deploy, nodes of the old code leave the new code''s rebuild alone, and its runner takes the events they append.'
+time: 2026-12-16T09:46:37.05204+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

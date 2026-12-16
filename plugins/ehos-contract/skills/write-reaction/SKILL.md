@@ -155,8 +155,9 @@ history by itself (`EhosContract.Subscription`, "Where a new consumer starts"):
   that year;
 - a new process manager replays with its reactions suppressed: it learns the runs already there and
   steers none; a timer of theirs already due is dropped;
-- an ordered read model starts at position 0; an inline one at the head, and one added to a log
-  that already has its events is rebuilt by hand;
+- an ordered read model starts at position 0, `rebuilding` until it reaches the head; an inline
+  one at the head, and one added to a log that already has events of its types is `stale`, and is
+  rebuilt at boot through its `reset/0`, or stays `stale` without one;
 - a read model whose declaration or events change is `stale` until rebuilt (a label or a `source:`
   alone changes neither), and rebuilding needs its
   optional `reset/0`; without it, it stays stale. A process manager that changes is `stale` too, and

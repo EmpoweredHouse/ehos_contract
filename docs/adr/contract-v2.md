@@ -1702,6 +1702,27 @@ the person's.
 > before, from the committing process. Keeping the engine's own commits off the `NOTIFY` lock, with a wake
 > by message, is deferred until a measurement shows commits waiting on it (#652). See #648.
 
+> **16 December 2026 — a read model says whether it holds its log (#808).** `running` meant only that a
+> consumer reads the log, and three cases left a read model `running` with part of its events: an ordered
+> one after its first registration or a rebuild, until its replay reached the head; an inline one added to
+> a log that already held events of its types, which the moduledoc said was "rebuilt by hand"; and a row
+> that a node of another code version stepped in a rolling deploy. Handing read models to EHOS's reader
+> (#808) serves one only when it is complete, so `running` now says so, and
+> `EhosContract.read_model_state/1` reads it. **An ordered read model is `rebuilding`** from its first
+> registration and after a reset, until a step finds nothing left to read; it then turns `running` in a
+> transaction of its own, without the append lock, since dispatch never projects it. **A new inline read
+> model over a log that holds an event of a type it projects is `stale`**, and boot rebuilds it when it
+> has `reset/0`; one without stays `stale` and the boot warns. **A step skips a read model's row of another
+> code version** unless the row is `stale`: an old node must not project into a table a new node has just
+> emptied. A first draft had the step mark such a row `stale`, which breaks every rolling deploy, since an
+> old node would mark the row the new code is rebuilding. A row whose version no live node runs waits for
+> the next boot or a reset, and reads as `:stale` meanwhile. **A registration marks an ordered read model
+> `stale` whatever its status** when its version changed, so a replay a deploy interrupts is redone with
+> the new code; an inline one and a process manager keep the exemption for `rebuilding`. **A step takes
+> its row `FOR NO KEY UPDATE SKIP LOCKED`**, not `FOR UPDATE`: no update of a subscription row changes its
+> key, and a reader that holds the row `FOR KEY SHARE` while it reads the table must not hold the runners
+> off, while a reset, which takes the row `FOR UPDATE`, waits for it. See #808.
+
 ## 13. Runs, promises and conformance on the new log
 
 - **Runs.** `process` and `instance_id` are computed at append for the event's home process, as v1's

@@ -122,15 +122,21 @@ defmodule EhosContract.Supervisor do
       end
     end
 
+    # Stale: its declaration changed, or it is a new read model delivered in the
+    # transaction over a log that already holds events of its types (#808).
     for %{status: "stale", name: key} <- Subscription.register!(repo, consumers) do
       case Subscription.rebuild(repo, key) do
         :ok ->
-          Logger.info("subscription #{key}: its declaration changed, so it is rebuilt")
+          Logger.info(
+            "subscription #{key}: its rows may not hold what its declaration says, so it " <>
+              "is rebuilt"
+          )
 
         {:error, :no_reset} ->
           Logger.warning(
-            "subscription #{key}: its declaration changed and it defines no reset/0, so it " <>
-              "stays stale until it is rebuilt by hand"
+            "subscription #{key}: its rows may not hold what its declaration says, and it " <>
+              "defines no reset/0, so it stays stale until it is rebuilt by hand: its " <>
+              "declaration changed, or it is new and the log already holds its events"
           )
       end
     end
