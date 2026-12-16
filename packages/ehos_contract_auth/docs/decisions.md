@@ -38,8 +38,8 @@ this row is the only record of it.
 | `kind` | `command`, `query` or `record` |
 | `capability` | the capability that the call needs |
 | `contract`, `contract_version` | the `id:` of the contract, and its version |
-| `scope_dimension` | for a scoped call, the field of the scope, otherwise `NULL` |
-| `scope_value` | for a scoped call, the value that the call asks for, otherwise `NULL` |
+| `scope_dimension` | for a scoped call, the field of the scope, `view` for a page of the export to EHOS's reader, otherwise `NULL` |
+| `scope_value` | for a scoped call, the value that the call asks for, the table of the read model for a page of the export, otherwise `NULL` |
 | `outcome` | `allowed` or `refused` |
 | `reason` | for a refusal, its reason, such as `missing_capability`, otherwise `NULL` |
 

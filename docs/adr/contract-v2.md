@@ -1919,6 +1919,17 @@ the person's.
 > a subscription over the log, but it publishes through an `EhOsContract.Bus` behaviour rather than to NATS
 > directly, and the receiving side is an inbox, not a direct command.
 
+> **16 December 2026 — an application serves its read models to EHOS's reader (#808).** The library builds no
+> API layer of its own beyond the generated documents and the `call/3` door, and that held while every query was
+> declared. EHOS's reader needs every read model the team lets leave, page by page, and no contract declares
+> that. It is one query the engine serves for every application, `ehos_export`, through `EhosContract.call/3` and
+> `EhosContract.Plug`: the same door, the same `Authorizer`, one decision row per page with the view as its
+> scope. A page reads the rows of one read model in its key's order, inside a short transaction that holds the
+> read model's subscription row `FOR KEY SHARE`, so no rebuild resets the rows under it; a read model that does
+> not hold its log is not served (503), and neither is an ordered one that has not yet taken an erasure in the
+> log. It is not a second API: it answers only the reader, only what `ei:` lets leave, and EHOS pseudonymises
+> what the export document marks. https://github.com/EmpoweredHouse/ehos_contract/issues/808
+
 ## 16. Decisions taken with the plan, and findings
 
 Recommended in the plan and accepted with it on 25 September 2026. Any of them can be reopened; reopening
@@ -1968,6 +1979,14 @@ G-14, G-16; `docs/ARCHITECTURE.md` §3). Two of them contradict decisions record
 > in code. Both stay. The package is `eh_os_contract_auth`: `EhOsContract.Auth` is the `Authorizer`, one row per
 > decision in `eh_os_contract_auth_decisions`; `EhOsContract.Auth.Plug` verifies the bearer credential; a credential
 > that does not verify gets 401 and no row, since it names nobody. `PLAN.md`, stage EA, has the rest.
+
+> **16 December 2026 — a capability no declaration derives (#808).** D14 derived every capability from a
+> declaration a person may use, since only a person held a credential. EHOS's reader is not a person, and holds
+> one capability that no declaration has: `ehos_export`, with no dot, so no `<domain>.<name>` can equal it.
+> `Model.capabilities/1` does not list it, so no role grants it. `ehos_contract_auth` accepts it only on a
+> recipient's credential (`ehos_subject_kind: "recipient"`), alone and scoped to the views the reader may read,
+> and refuses it on every other credential. Every command, query and recording answers the reader
+> `missing_capability`. https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
 > **25 September 2026, E4's first commit — D13's conditions hold, and one assumption under them was
 > wrong.** `EhOsContract.DslWrappers` generates the wrappers from the entity definitions and imports them where

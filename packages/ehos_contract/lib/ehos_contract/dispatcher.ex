@@ -225,6 +225,10 @@ defmodule EhosContract.Dispatcher do
              | :no_actor
              | :not_an_object
              | :correlation_id_is_not_a_uuid}
+  # #808: the export's door, a query every application serves and no contract declares.
+  def call({:query, "ehos_export"}, input, opts),
+    do: EhosContract.EiExport.Door.call(input, Enum.to_list(opts))
+
   def call({kind, capability}, input, opts)
       when kind in [:command, :record, :query] and is_binary(capability) do
     opts = Enum.to_list(opts)

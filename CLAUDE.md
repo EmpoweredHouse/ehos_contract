@@ -118,7 +118,8 @@ and a message (`docs/refusals.md`). Everything the library does reads those modu
   the library depends on no broker.
 - **The door from outside.** Raw data with a credential enters through `EhosContract.call/3`, and over HTTP
   through `EhosContract.Plug` on top of it. The contract also generates OpenAPI and AsyncAPI documents and an
-  exported model.
+  exported model. EHOS's reader takes the read models that `ei:` lets leave through one query the engine serves
+  for every application, `ehos_export`, and `mix ehos_contract.ei_export` writes what of them leaves.
 - **Tests from the contract.** Scenarios run as tests (`EhosContract.ScenarioCase`) against the same rules
   dispatch applies.
 - **Conformance.** It answers one question:
@@ -135,7 +136,8 @@ and a message (`docs/refusals.md`). Everything the library does reads those modu
   bundle format EHOS defines, `ehos.bundle/v3`.
 - **Tasks:** `check` (the rules a compiler cannot hold: errors, warnings and notices), `report`, `graph`, `pages`, `glossary`,
   `view`, `subscriptions`, `rewrap`, `schema` (every event's fields by version in the host's `ehos_contract.lock`,
-  and a recorded version whose fields changed refused), `assistant` (what the application opens to an AI assistant).
+  and a recorded version whose fields changed refused), `assistant` (what the application opens to an AI assistant),
+  `ei_export` (what of its read models EHOS's reader takes).
 
 **`packages/ehos_contract_web`** is a dashboard a host mounts: each contract's conformance and its graph, and a
 JSON API with the model, the conformance and the OpenAPI and AsyncAPI documents. The host decides who may see it
@@ -314,6 +316,7 @@ Code goes in as a pull request and a person verifies it. Two things follow when 
   shows no sign-in screen of its own.
 - **A message broker or its adapters**: EHOS's. The library defines `EhosContract.Bus` and ships only the local
   one.
-- **An API layer of its own** (REST or GraphQL) beyond the generated documents and the `call/3` door.
+- **An API layer of its own** (REST or GraphQL) beyond the generated documents and the `call/3` door, which also
+  serves EHOS's reader the read models `ei:` lets leave (`ehos_export`, `EhosContract.EiExport`).
 - **Alerts, operational views, metrics.**
 - **Anything that answers a question about one particular company or customer.**

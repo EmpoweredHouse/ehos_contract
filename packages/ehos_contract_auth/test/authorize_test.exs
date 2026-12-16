@@ -120,6 +120,43 @@ defmodule EhosContract.Auth.AuthorizeTest do
            ]
   end
 
+  test "a page of the export to EHOS's reader has its row, with the view as its scope (#808)" do
+    reader =
+      Actor.credential("recipient-1", ["ehos_export"], %{
+        "ehos_export" => %{"view" => ["visit_list"]}
+      })
+
+    page = &request("ehos_export", kind: :query, scope: {"view", &1})
+
+    assert Auth.authorize(reader, page.("visit_list")) == :ok
+    assert Auth.authorize(reader, page.("payments")) == {:error, :outside_scope}
+
+    assert rows() == [
+             [
+               "recipient-1",
+               "query",
+               "ehos_export",
+               "clinic.visit_settlement",
+               "3f2a",
+               "view",
+               "visit_list",
+               "allowed",
+               nil
+             ],
+             [
+               "recipient-1",
+               "query",
+               "ehos_export",
+               "clinic.visit_settlement",
+               "3f2a",
+               "view",
+               "payments",
+               "refused",
+               "outside_scope"
+             ]
+           ]
+  end
+
   # #66: a value as sent that a text column cannot hold, invalid UTF-8 from `%FF` in a query
   # string or a NUL from JSON's "\u0000", made the insert fail and the request answer 500
   # instead of a refusal. Its SHA-256 is recorded instead, and the decision stands.

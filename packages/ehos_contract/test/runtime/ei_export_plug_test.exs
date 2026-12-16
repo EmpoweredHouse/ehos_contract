@@ -1,0 +1,84 @@
+defmodule EhosContract.EiExportPlugTest do
+  @moduledoc """
+  The export's door over HTTP (#808): `GET <mount>/queries/ehos_export`, each answer's
+  status and body, as `EhosContract.Plug` gives them.
+  """
+
+  use EhosContract.DataCase, async: false
+
+  @moduletag :capture_log
+
+  import Plug.Conn
+  import Plug.Test
+
+  alias EhosContract.Actor
+  alias ExportRig.Loans.Commands.Lend
+
+  @opts EhosContract.Plug.init(contracts: [ExportRig.Loans])
+  @clerk Actor.credential("u-clerk", ["export_rig.lend"])
+
+  defp reader(views \\ ["export_rig_shelf_list"]),
+    do: Actor.credential("recipient-1", ["ehos_export"], %{"ehos_export" => %{"view" => views}})
+
+  defp get(path, actor) do
+    conn(:get, path)
+    |> assign(:ehos_contract_actor, actor)
+    |> EhosContract.Plug.call(@opts)
+  end
+
+  defp json(conn), do: Jason.decode!(conn.resp_body)
+
+  setup do
+    for loan <- ["loan-1", "loan-2"] do
+      lend = %Lend{loan_id: loan, shelf: 1, borrower_id: "anna", name: "Anna"}
+      {:ok, _} = EhosContract.dispatch(ExportRig.Loans, lend, actor: @clerk)
+    end
+
+    :ok
+  end
+
+  test "a page of rows, and the cursor of the next" do
+    conn = get("/queries/ehos_export?view=export_rig_shelf_list&limit=1", reader())
+    assert conn.status == 200
+
+    assert %{
+             "format" => format,
+             "rows" => [%{"key" => [1, "loan-1"], "values" => %{"name" => "Anna"}}],
+             "next" => next
+           } = json(conn)
+
+    assert format =~ ~r/^[0-9a-f]{12}$/
+
+    conn = get("/queries/ehos_export?view=export_rig_shelf_list&cursor=#{next}", reader())
+    assert %{"rows" => [%{"key" => [1, "loan-2"]}], "next" => nil} = json(conn)
+  end
+
+  test "each refusal, with its status and body" do
+    other = ["export_rig_shelf_list", "export_rig_borrowers"]
+
+    cursor =
+      ["000000000000", "v", [1, "a"]] |> Jason.encode!() |> Base.url_encode64(padding: false)
+
+    for {query, actor, status, body} <- [
+          {"view=export_rig_shelf_list", nil, 401, %{"error" => "no_actor"}},
+          {"view=export_rig_shelf_list", Actor.system(:clerk), 401, %{"error" => "no_actor"}},
+          {"view=export_rig_shelf_list", @clerk, 403, %{"refused" => "missing_capability"}},
+          {"view=nope", reader(), 404, %{"error" => "not_found"}},
+          {"view[a]=b", reader(), 404, %{"error" => "not_found"}},
+          {"view=export_rig_borrowers", reader(), 403, %{"refused" => "outside_scope"}},
+          {"view=export_rig_shelf_list&limit=0", reader(), 400, %{"error" => "invalid_limit"}},
+          {"view=export_rig_shelf_list&kind=x", reader(), 400, %{"error" => "invalid_kind"}},
+          {"view=export_rig_shelf_list&cursor=%25", reader(), 400,
+           %{"error" => "invalid_cursor"}},
+          {"view=export_rig_shelf_list&cursor=#{cursor}", reader(), 409,
+           %{"error" => "format_changed"}},
+          {"view=export_rig_borrowers", reader(other), 503,
+           %{"error" => "not_ready", "state" => "rebuilding"}},
+          {"view=%FF", reader(), 400, %{"error" => "invalid_query_string"}},
+          {"view=%FF", @clerk, 403, %{"refused" => "missing_capability"}}
+        ] do
+      conn = get("/queries/ehos_export?" <> query, actor)
+      assert {conn.status, json(conn)} == {status, body}, query <> ": " <> conn.resp_body
+    end
+  end
+end
