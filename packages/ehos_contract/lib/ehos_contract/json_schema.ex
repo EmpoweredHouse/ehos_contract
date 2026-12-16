@@ -122,6 +122,69 @@ defmodule EhosContract.JsonSchema do
     }
   end
 
+  @doc """
+  The schema of a read model's field as EHOS's reader takes it (#808), from what
+  `EhosContract.EiExport.Fields` resolved: only what leaves, members pruned. Each leaf
+  carries `x-ehos-contract-type`, its base type, and, where it has them, its referent
+  (`x-ehos-contract-refers-to`), its enum's labels (`x-ehos-contract-enum-labels`) and the
+  pseudonym domain EHOS hashes it in (`x-ehos-pseudonym`).
+
+  It keeps to the keywords EHOS's reader accepts, so that no place in it can hold an
+  identifier no marker covers: no `anyOf`, `$ref` or `title`, and a value that may be
+  `null` says so in its `type`. A field may be `null` when it is optional, or personal
+  and sent, since an erased subject's value is `null`. `required` lists the members left
+  after pruning.
+  """
+  @spec exported(map()) :: map()
+  def exported(%{tree: tree} = field) when tree != nil,
+    do: tree |> exported_node() |> null_by_type(field.optional or field.personal)
+
+  defp exported_node(%{kind: :leaf} = leaf) do
+    leaf.type
+    |> base_property(%{}, false)
+    |> Map.delete("x-ehos-contract-max-bytes")
+    |> Map.put("x-ehos-contract-type", exported_type(leaf.type))
+    |> maybe_put("x-ehos-contract-refers-to", leaf.refers_to)
+    |> maybe_put("x-ehos-contract-enum-labels", enum_labels(leaf.type))
+    |> maybe_put("x-ehos-pseudonym", leaf.pseudonym)
+  end
+
+  defp exported_node(%{kind: :list, items: items}),
+    do: %{"type" => "array", "items" => exported_node(items)}
+
+  defp exported_node(%{kind: :composite, members: members}) do
+    %{
+      "type" => "object",
+      "properties" =>
+        Map.new(members, fn member ->
+          {to_string(member.name),
+           member.tree |> exported_node() |> null_by_type(member.optional)}
+        end),
+      "required" =>
+        members |> Enum.reject(& &1.optional) |> Enum.map(&to_string(&1.name)) |> Enum.sort(),
+      "additionalProperties" => false
+    }
+  end
+
+  defp exported_type({:enum, _members}), do: "enum"
+  defp exported_type(type), do: Atom.to_string(type)
+
+  defp enum_labels({:enum, members}) do
+    labels = for {name, label} <- members, into: %{}, do: {Atom.to_string(name), label}
+    if labels == %{}, do: nil, else: labels
+  end
+
+  defp enum_labels(_type), do: nil
+
+  # `null` admitted in the value's own `type`, and among an enum's members, never by
+  # `anyOf`.
+  defp null_by_type(schema, false), do: schema
+
+  defp null_by_type(%{"type" => type} = schema, true) do
+    schema = %{schema | "type" => [type, "null"]}
+    if Map.has_key?(schema, "enum"), do: Map.update!(schema, "enum", &(&1 ++ [nil])), else: schema
+  end
+
   defp type_data(type) when is_atom(type), do: Atom.to_string(type)
   defp type_data({:id, entity}), do: %{"id" => Atom.to_string(entity)}
   defp type_data({:list, inner}), do: %{"list" => type_data(inner)}

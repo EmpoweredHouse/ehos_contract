@@ -246,7 +246,8 @@ defmodule EhosContract.MixProject do
           EhosContract.Graph.Overlay,
           EhosContract.OpenAPI,
           EhosContract.AsyncAPI,
-          EhosContract.Assistant.Document
+          EhosContract.Assistant.Document,
+          EhosContract.EiExport.Document
         ],
         Testing: [
           EhosContract.ScenarioCase,
