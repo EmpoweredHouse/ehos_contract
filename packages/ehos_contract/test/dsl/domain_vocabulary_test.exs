@@ -45,7 +45,8 @@ defmodule EhosContract.DomainVocabularyTest do
              [:value, :field] => @field,
              [:value, :invariant] => [:name, :label, :violated_by, :satisfied_by, :source],
              # Plan EM2: ESDM's entity; plan N1: its identity, injected, and who issues it.
-             [:entity] => [:name, :label, :context, :identity, :issued_by, :source],
+             # #808: the subject its identity identifies, when it is a person's.
+             [:entity] => [:name, :label, :context, :identity, :issued_by, :subject, :source],
              [:entity, :field] => @field,
              [:external] => [
                :name,

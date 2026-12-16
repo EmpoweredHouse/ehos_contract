@@ -68,7 +68,8 @@ defmodule EhosContract.Domain.Rules do
   #
   # **D6** (plan EM2): an entity belongs to a context this domain declares, and is
   # identified by its `identity`, a snake_case name the library injects as a required,
-  # non-personal `:id` (plan N1), so no field of its own takes that name. Its fields are
+  # non-personal `:id` (plan N1), so no field of its own takes that name. The subject its
+  # identity identifies, when it names one (#808), is a declared subject. Its fields are
   # well formed and named once, as a value's are, each `subject:` a declared subject,
   # and none is personal, nor of a value that holds personal data: an entity's rows are
   # the application's, outside the log, where erasure cannot reach them. Every
@@ -707,6 +708,16 @@ defmodule EhosContract.Domain.Rules do
         {"#{where}, field #{inspect(field.name)} names subject #{inspect(field.subject)}, which " <>
            "this domain does not declare", field}
       end
+
+    # #808: the subject its identity identifies, which EHOS's reader takes it as.
+    subject =
+      if entity.subject != nil and not MapSet.member?(scope.subjects, entity.subject),
+        do: [
+          {"#{where} names subject #{inspect(entity.subject)}, which this domain does not " <>
+             "declare", entity}
+          | subject
+        ],
+        else: subject
 
     # Personal data inside a value is as far from erasure in an entity's row as a
     # personal field is.

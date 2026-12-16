@@ -352,6 +352,10 @@ defmodule EhosContract.Domain.Build do
         issuer -> Map.put(field, :issued_by, issuer)
       end
 
+    # #808: the subject its identity identifies, only where it is written, so no entity
+    # written without one moves its domain's version.
+    entity = if Map.get(entity, :subject) == nil, do: Map.delete(entity, :subject), else: entity
+
     entity |> Map.delete(:issued_by) |> Map.update!(:fields, &[field | &1])
   end
 

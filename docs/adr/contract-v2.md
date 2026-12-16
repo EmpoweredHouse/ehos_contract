@@ -1895,6 +1895,17 @@ the person's.
 > fails boot. (5) A missing key reads as `Erased` only for a subject in `eh_os_contract_erasures`; any other
 > missing key raises (E8a review).
 
+> **16 December 2026 — personal data EHOS's reader takes (#808).** A read model's rows can now leave the
+> application for EHOS's reader, and the gate above has a counterpart there. A personal field stays in the
+> application unless its read model's row field says `ei: :allowed`, or `ei: :ehos_person` for an EHOS person's
+> `sub`; a personal member of a domain value stays whatever the field says. `ei: :allowed` sends personal data
+> into a copy this application's erasure cannot reach: EI erases its own copy, and the library's part is that
+> the export serves no page of a read model that has not yet forgotten an erased subject. An identifier leaves as
+> a pseudonym when it identifies a subject, through its own `subject:` or an entity marked with the subject its
+> identity identifies (`subject:` on a domain entity, which makes nothing personal and erases nothing); EHOS
+> computes the pseudonym. An identifier nobody typed leaves as a pseudonym of its own, unless the field says
+> `ei: :allowed`. See #808.
+
 ## 15. Integration hooks — designed, not built
 
 - `public: true` marks an event as published language: a stable subject such as

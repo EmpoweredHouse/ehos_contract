@@ -98,6 +98,7 @@ defmodule EhosContract.Domain.Dsl do
       :context,
       :identity,
       :issued_by,
+      :subject,
       :source,
       fields: [],
       __spark_metadata__: nil
@@ -395,6 +396,13 @@ defmodule EhosContract.Domain.Dsl do
           "The field that identifies it; injected into its fields as a required, non-personal `:id`."
       ],
       issued_by: [type: :atom, doc: "The external of this domain that gives its identity."],
+      subject: [
+        type: :atom,
+        doc:
+          "The subject of this domain its identity identifies, when it is a person's: EHOS's " <>
+            "reader then takes an identifier of it as a pseudonym. It makes nothing personal, " <>
+            "and erases nothing."
+      ],
       source: [type: :string, doc: "Where the entity comes from in the material."]
     ]
   }
