@@ -2,10 +2,12 @@ defmodule ExportRig.Loans do
   @moduledoc """
   # THIS CONTRACT IS INVENTED. IT IS NOT CLIENT MATERIAL.
 
-  A loan of a book from a shelf to a borrower. Its two read models are EHOS's reader's:
-  the shelf list, projected in the dispatch transaction and keyed by the shelf and the
-  loan, and the borrowers, projected after it. Each sends the borrower's name, because
-  each says so, and forgets it when the borrower is erased.
+  A loan of a book from a shelf to a borrower, at a branch. Its read models are EHOS's
+  reader's: the shelf list, projected in the dispatch transaction and keyed by the shelf
+  and the loan, and the borrowers, projected after it, each sending the borrower's name
+  because each says so and forgetting it when the borrower is erased; and two read as
+  documents, the branches, titled by their names, and the loan cards, whose branch is
+  shown by its title and whose borrower leaves as a pseudonym.
   """
 
   use EhosContract.Contract, domain: ExportRig.Domain, context: :desk, id: "export_rig.loans"
@@ -17,12 +19,16 @@ defmodule ExportRig.Loans do
       field :shelf, :integer
       field :borrower_id, :id, subject: :borrower
       field :name, :string, personal: :borrower_id
+      field :branch_id, {:id, :branch}, optional: true
+      field :branch_name, :string, optional: true
     end
 
     event :lent, "Book lent" do
       field :shelf, :integer
       field :borrower_id, :id, subject: :borrower
       field :name, :string, personal: :borrower_id
+      field :branch_id, {:id, :branch}, optional: true
+      field :branch_name, :string, optional: true
     end
   end
 
@@ -44,5 +50,27 @@ defmodule ExportRig.Loans do
     field :loan_id, :id, label: "Loan"
     field :borrower_id, :id, subject: :borrower, label: "Borrower"
     field :name, :string, personal: :borrower_id, ei: :allowed, label: "Name"
+  end
+
+  read_model :branches, "Branches",
+    projects: :lent,
+    table: "export_rig_branches",
+    key: :branch_id,
+    ei: :document,
+    title: :name do
+    field :branch_id, {:id, :branch}, label: "Branch"
+    field :name, :string, ei: :allowed, label: "Name"
+  end
+
+  read_model :loan_cards, "Loan cards",
+    projects: :lent,
+    table: "export_rig_loan_cards",
+    key: :loan_id,
+    ei: :document,
+    title: :loan_id do
+    field :loan_id, {:id, :loan}, label: "Loan"
+    field :status, {:enum, [lent: "On loan", returned: "Returned"]}, label: "Status"
+    field :branch_id, {:id, :branch}, optional: true, label: "Branch"
+    field :borrower_id, :id, subject: :borrower, label: "Borrower"
   end
 end

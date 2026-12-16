@@ -1104,6 +1104,121 @@ defmodule EhosContract.ContractLinksDomainTest do
     end
   end
 
+  describe "P9: a read model EHOS's reader takes as documents can be read as one" do
+    # #808: a document view has a table, a title that leaves as one plain value of no
+    # one's data, a label on each field it sends, and a referent of its own.
+    defp p9(name, read_models) do
+      for %{message: m} <- links(name, exported_body(read_models)), m =~ "P9:", do: m
+    end
+
+    test "a document view without a table, and a title without a document" do
+      assert p9("LinksDocumentNoTable", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 ei: :document do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+               end
+             """) == [
+               "P9: read model :payments is ei: :document and has no table:, so EHOS's " <>
+                 "reader cannot read it; give it a table:, or leave ei: :document out"
+             ]
+
+      assert p9("LinksDocumentTitleAlone", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, title: :visit_id do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+               end
+             """) == [
+               "P9: read model :payments has title: :visit_id and is not ei: :document; a " <>
+                 "title is a document's, so mark the read model ei: :document or leave title: out"
+             ]
+    end
+
+    test "a title that is not one plain value of no one's data" do
+      for {title, why} <- [
+            {:nothing, "names no field of the read model"},
+            {:hidden, "names a field that does not leave"},
+            {:contact, "names a field that is not one value"},
+            {:patient_name, "names a field of someone's personal data"},
+            {:clinic_id, "names a field that leaves as a pseudonym"}
+          ] do
+        name = "LinksDocumentTitle" <> Macro.camelize(Atom.to_string(title))
+
+        assert p9(name, """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   table: "clinic_payments", key: :visit_id, ei: :document,
+                   title: #{inspect(title)} do
+                   field :visit_id, {:id, :visit}, label: "Visit"
+                   field :clinic_id, :id, label: "Clinic"
+                   field :hidden, :string, ei: :blocked
+                   field :contact, :contact, label: "Contact"
+                   field :patient_id, :id, subject: :patient, label: "Patient"
+                   field :patient_name, :string, personal: :patient_id, ei: :allowed,
+                     label: "Patient's name"
+                 end
+               """) == [
+                 "P9: read model :payments has title: #{inspect(title)}, which #{why}; a " <>
+                   "document's title is shown wherever another document refers to it, so it " <>
+                   "is a field that leaves as it is, one plain value of no one's personal data"
+               ]
+      end
+    end
+
+    test "a field a document sends without a label" do
+      assert p9("LinksDocumentLabel", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document, title: :visit_id do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id
+                 field :note, :string, ei: :blocked
+               end
+             """) == [
+               "P9: read model :payments, field :clinic_id leaves in a document and has no " <>
+                 "label:, which EHOS shows beside its value; give it one"
+             ]
+    end
+
+    test "two document views keyed by one referent" do
+      module = EhosContract.Fixtures.LinksDocumentTwice
+
+      assert p9("LinksDocumentTwice", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+               end
+             """) == [
+               "P9: read model :visits of #{inspect(module)} is ei: :document and keyed by " <>
+                 ":visit, as read model :payments of #{inspect(module)} is; a reference to " <>
+                 ":visit would have two titles, so key one of them otherwise or leave its " <>
+                 "ei: :document out"
+             ]
+    end
+
+    test "control: a document view with its table, its title and its labels" do
+      assert p9("LinksDocumentRight", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document, title: :visit_id do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+                 field :note, :string, ei: :blocked
+                 field :amount, :money, label: "Amount"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id, ei: :blocked do
+                 field :visit_id, {:id, :visit}
+               end
+             """) == []
+    end
+  end
+
   describe "P6: a read model's key field is one value" do
     # #472: a key is its table's primary key, so a domain value made of fields, or one
     # that is a list, through an alias as well, cannot be a key field.

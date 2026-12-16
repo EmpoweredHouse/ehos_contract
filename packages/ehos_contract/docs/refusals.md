@@ -133,6 +133,7 @@ fields with the fields that `ehos_contract.lock` recorded for each version.
 | `P6` | One module, Between modules | a read model with `table:` and no `key:`, or `key:` without `table:`; a table that is not a plain SQL name, is longer than 63 bytes, is the engine's or Oban's, or is shared by two read models; a key field that is not a row field, is named twice, is optional, personal or a list, or is typed by a domain value made of fields or a list |
 | `P7` | Between modules | a query's param that a query string cannot carry: a list of values made of fields, a list of lists, or a value with a field that is a list or is made of fields, through a domain value's alias as well |
 | `P8` | Between modules | in a read model EHOS's reader takes, one with a `table:` and not `ei: :blocked`: a field that sends free text and is not `ei: :allowed`; a key field that does not leave; a field marked `ei: :ehos_person` that holds anything but an `:id` or a `:string` |
+| `P9` | Between modules | a read model `ei: :document` without a `table:`; a `title:` on a read model that is not `ei: :document`; a `title:` naming no field that leaves as it is, one plain value of no one's personal data; a field a document sends without a `label:`; two read models of a domain taken as documents and keyed by one referent |
 
 <a id="refusals-r"></a>
 

@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'A read model marked `ei: :document` is also read as documents by EHOS''s reader (`"kind" => "documents"` of `ehos_export`): each row with its `title:`, its label and each field it sends with its `label:`, an enum''s value as its member''s label, and a reference as the title of the document it names. The compiler refuses a document view that could not be read as one (`P9`).'
+time: 2026-12-16T17:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

@@ -22,7 +22,9 @@ defmodule EhosContract.EiExportTest do
   @shelf "export_rig.loans:read_model:shelf_list"
   @borrowers "export_rig.loans:read_model:borrowers"
 
-  defp reader(views \\ ["export_rig_shelf_list", "export_rig_borrowers"]),
+  @views ~w(export_rig_shelf_list export_rig_borrowers export_rig_branches export_rig_loan_cards)
+
+  defp reader(views \\ @views),
     do: Actor.credential("recipient-1", ["ehos_export"], %{"ehos_export" => %{"view" => views}})
 
   defp lend(loan, shelf, borrower, name \\ "Anna") do

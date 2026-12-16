@@ -158,6 +158,21 @@ defmodule EhosContract.EiExport.Fields do
     }
   end
 
+  @doc """
+  The referent a view's rows are keyed by: that of its one key field, when the field
+  leaves as one value that refers to something; otherwise `nil`. A reference to it in a
+  document is the title of this view's document, when this view is one.
+  """
+  @spec keyed_by(view()) :: atom() | nil
+  def keyed_by(%{key: [name]} = view) do
+    case Enum.find(view.fields, &(&1.name == name)) do
+      %{tree: %{kind: :leaf, refers_to: referent}} -> referent
+      _other -> nil
+    end
+  end
+
+  def keyed_by(_view), do: nil
+
   @doc "Each leaf of `tree`, with the names of the members on the way to it."
   @spec leaves(tree(), [atom()]) :: [{[atom()], leaf()}]
   def leaves(tree, path \\ [])

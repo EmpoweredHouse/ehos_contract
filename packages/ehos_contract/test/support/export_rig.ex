@@ -5,5 +5,7 @@ defmodule ExportRig do
   stands behind it, and no name in it comes from one.
   """
 
-  use Boundary, deps: [EhosContract], exports: [Domain, Loans, Loan, ShelfList, Borrowers]
+  use Boundary,
+    deps: [EhosContract],
+    exports: [Domain, Loans, Loan, ShelfList, Borrowers, Branches, LoanCards]
 end

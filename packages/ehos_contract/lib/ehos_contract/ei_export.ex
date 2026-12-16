@@ -28,6 +28,20 @@ defmodule EhosContract.EiExport do
   the last. Values are in the log's form, only those that leave; a personal value that
   leaves and whose subject was erased is `nil`.
 
+  **A read model marked `ei: :document`** is also read as documents, with
+  `"kind" => "documents"`: the same page, each row as
+
+      %{"key" => [...], "title" => "North branch", "label" => "Branches",
+        "attributes" => [%{"field" => "name", "label" => "Name", "type" => "string",
+                           "value" => "North branch"}, ...]}
+
+  under `documents:` instead of `rows:`. Its `title` is the value of its `title:` field;
+  each attribute is a field that leaves, with its `label:`. An enum's value is its
+  member's label, and a reference that leaves as it is shows the title of the document
+  it refers to, when a document view the reader may read is keyed by its referent and
+  holds it; otherwise it stays the id. The compiler refuses a document view that could
+  not be read as one (`P9`).
+
   It answers `{:error, reason}`, and the Plug the status beside it:
 
   | Reason | Status | When |
@@ -35,9 +49,9 @@ defmodule EhosContract.EiExport do
   | `:no_actor` | 401 | no credential |
   | `:missing_capability`, or the `EhosContract.Authorizer`'s | 403 | not EHOS's reader, or a view not granted |
   | `:not_found` | 404 | no read model of the application that leaves has that table |
-  | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | |
+  | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | a kind other than `rows` or `documents`, or documents of a read model that is not `ei: :document`; a limit or a cursor it cannot read |
   | `:format_changed` | 409 | the cursor is of another format or version of the read model: start over |
-  | `{:not_ready, state}` | 503 | the read model does not hold its log now: `:rebuilding`, `:stale`, `:failing`, or `:forgetting` while an erasure has not reached it |
+  | `{:not_ready, state}` | 503 | the read model, or a document view whose titles a page of documents shows, does not hold its log now: `:rebuilding`, `:stale`, `:failing`, or `:forgetting` while an erasure has not reached it |
 
   Every page is checked, so a reader that meets a 503 or a 409 starts its scan over.
   """

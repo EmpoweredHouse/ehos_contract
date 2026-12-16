@@ -1,0 +1,158 @@
+defmodule EhosContract.EiExportDocumentsTest do
+  @moduledoc """
+  A read model marked `ei: :document` read as documents through the export's door
+  (#808): its title, its label, each field it sends with its label and type, an enum's
+  value as its member's label, and a reference as the title of the document it refers
+  to, unless the reference leaves as a pseudonym or the reader may not read that view.
+  """
+
+  use EhosContract.DataCase, async: false
+
+  @moduletag :capture_log
+
+  import Ecto.Query
+
+  alias EhosContract.{Actor, Implementations, Subscription, SubscriptionRecord}
+  alias ExportRig.Loans
+  alias ExportRig.Loans.Commands.Lend
+
+  @clerk Actor.credential("u-clerk", ["export_rig.lend"])
+  @branches "export_rig.loans:read_model:branches"
+
+  defp reader(views \\ ["export_rig_loan_cards", "export_rig_branches"]),
+    do: Actor.credential("recipient-1", ["ehos_export"], %{"ehos_export" => %{"view" => views}})
+
+  defp lend(loan, borrower, branch \\ nil, branch_name \\ nil) do
+    lend = %Lend{
+      loan_id: loan,
+      shelf: 1,
+      borrower_id: borrower,
+      name: "Anna",
+      branch_id: branch,
+      branch_name: branch_name
+    }
+
+    {:ok, _} = EhosContract.dispatch(Loans, lend, actor: @clerk)
+  end
+
+  defp documents(view, actor \\ reader(), extra \\ %{}) do
+    input = Map.merge(%{"view" => view, "kind" => "documents"}, extra)
+    EhosContract.call({:query, "ehos_export"}, input, actor: actor)
+  end
+
+  defp attribute(document, field),
+    do: Enum.find(document["attributes"], &(&1["field"] == field))
+
+  test "a document: its title, its label, and each field it sends with its label and type" do
+    lend("loan-1", "anna", "br-1", "North branch")
+
+    assert {:ok, %{documents: [document], next: nil, format: format}} =
+             documents("export_rig_loan_cards")
+
+    assert is_binary(format)
+
+    assert document == %{
+             "key" => ["loan-1"],
+             "title" => "loan-1",
+             "label" => "Loan cards",
+             "attributes" => [
+               %{"field" => "loan_id", "label" => "Loan", "type" => "id", "value" => "loan-1"},
+               %{
+                 "field" => "status",
+                 "label" => "Status",
+                 "type" => "enum",
+                 "value" => "On loan"
+               },
+               %{
+                 "field" => "branch_id",
+                 "label" => "Branch",
+                 "type" => "id",
+                 "value" => "North branch"
+               },
+               %{
+                 "field" => "borrower_id",
+                 "label" => "Borrower",
+                 "type" => "id",
+                 "value" => "anna"
+               }
+             ]
+           }
+
+    assert {:ok, %{documents: [branch]}} = documents("export_rig_branches")
+
+    assert branch == %{
+             "key" => ["br-1"],
+             "title" => "North branch",
+             "label" => "Branches",
+             "attributes" => [
+               %{"field" => "branch_id", "label" => "Branch", "type" => "id", "value" => "br-1"},
+               %{
+                 "field" => "name",
+                 "label" => "Name",
+                 "type" => "string",
+                 "value" => "North branch"
+               }
+             ]
+           }
+  end
+
+  test "a reference stays the id where no document the reader may read holds it" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    lend("loan-2", "bart", "br-2", "South branch")
+    lend("loan-3", "cleo")
+    Repo.delete_all(from(b in "export_rig_branches", where: b.branch_id == "br-2"))
+
+    assert {:ok, %{documents: cards}} = documents("export_rig_loan_cards")
+
+    assert Enum.map(cards, &attribute(&1, "branch_id")["value"]) ==
+             ["North branch", "br-2", nil]
+
+    # A reader that may not read the branches sees no branch's title.
+    assert {:ok, %{documents: cards}} =
+             documents("export_rig_loan_cards", reader(["export_rig_loan_cards"]))
+
+    assert Enum.map(cards, &attribute(&1, "branch_id")["value"]) == ["br-1", "br-2", nil]
+  end
+
+  test "documents are read page by page, as rows are" do
+    for i <- 1..5, do: lend("loan-#{i}", "b-#{i}", "br-1", "North branch")
+
+    scan = fn scan, cursor, acc ->
+      extra = if cursor, do: %{"limit" => "2", "cursor" => cursor}, else: %{"limit" => "2"}
+      {:ok, page} = documents("export_rig_loan_cards", reader(), extra)
+      acc = acc ++ Enum.map(page.documents, & &1["key"])
+      if page.next, do: scan.(scan, page.next, acc), else: acc
+    end
+
+    assert scan.(scan, nil, []) == for(i <- 1..5, do: ["loan-#{i}"])
+  end
+
+  test "only a document view is read as documents, and every view as rows" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    shelf = reader(["export_rig_shelf_list"])
+
+    assert documents("export_rig_shelf_list", shelf) == {:error, :invalid_kind}
+
+    assert {:ok, %{rows: [%{"values" => %{"status" => "lent", "branch_id" => "br-1"}}]}} =
+             EhosContract.call(
+               {:query, "ehos_export"},
+               %{"view" => "export_rig_loan_cards"},
+               actor: reader()
+             )
+  end
+
+  test "a page of documents waits for a document view its references name" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    Subscription.register!(Repo, [Implementations.consumer(@branches)])
+
+    Repo.update_all(from(s in SubscriptionRecord, where: s.name == @branches),
+      set: [status: "rebuilding"]
+    )
+
+    assert documents("export_rig_loan_cards") == {:error, {:not_ready, :rebuilding}}
+
+    # A reader that may not read the branches does not wait for them.
+    assert {:ok, %{documents: [_card]}} =
+             documents("export_rig_loan_cards", reader(["export_rig_loan_cards"]))
+  end
+end

@@ -13,6 +13,12 @@ defmodule EhosContract.EiExport.Door do
   # page does not hold off. An ordered read model that sends personal data is not served
   # while an erasure it has not taken lies in the log, since its rows would still hold
   # what the erasure removes.
+  #
+  # A read model marked `ei: :document` is also read as documents: each row with its
+  # title, its label and each field it sends with the field's label, an enum's value as
+  # its member's label, and a reference to a row of a document view the reader may read
+  # as that row's title, unless the reference leaves as a pseudonym. The page locks each
+  # such view's subscription row too, in the order of their names, after its own.
   @moduledoc false
 
   import Ecto.Query
@@ -48,10 +54,11 @@ defmodule EhosContract.EiExport.Door do
          :ok <- holds(actor),
          {:ok, view, model, consumer} <- view(input, opts),
          :ok <- Authorizer.run(actor, request(view, model)),
-         :ok <- kind(input),
+         {:ok, kind} <- kind(input, view),
          {:ok, limit} <- limit(input),
          {:ok, cursor} <- cursor(input, view, model, consumer) do
-      page(view, model, consumer, limit, cursor)
+      targets = if kind == :documents, do: targets(actor, model, opts), else: %{}
+      page(view, model, consumer, limit, cursor, targets)
     end
   end
 
@@ -112,17 +119,43 @@ defmodule EhosContract.EiExport.Door do
   defp view(_input, _opts), do: {:error, :not_found}
 
   defp view_of(model, read_model, configured) do
-    domain = Model.fetch(model.domain)
-    siblings = for c <- configured, m = Model.fetch(c), m.domain == model.domain, do: m
-    Fields.view(model, read_model, Fields.scope(domain, siblings))
+    Fields.view(
+      model,
+      read_model,
+      Fields.scope(Model.fetch(model.domain), siblings(model, configured))
+    )
   end
 
-  # The documents of a view come with C8; until then a view is read as rows.
-  defp kind(input) do
+  defp siblings(model, configured),
+    do: for(c <- configured, m = Model.fetch(c), m.domain == model.domain, do: m)
+
+  # Every view is read as rows; one marked `ei: :document` as documents too.
+  defp kind(input, view) do
     case Map.get(input, "kind", "rows") do
-      "rows" -> :ok
+      "rows" -> {:ok, :rows}
+      "documents" when view.document -> {:ok, :documents}
       _other -> {:error, :invalid_kind}
     end
+  end
+
+  # The document views whose titles a reference may show, by the referent they are
+  # keyed by (one each, P9): of the domain, served and configured as the view is, and
+  # among the views the reader may read, so that a title never shows it a view it may not.
+  defp targets(actor, model, opts) do
+    configured = Registry.contracts()
+    served = Keyword.get(opts, :contracts, configured)
+    siblings = for m <- siblings(model, configured), m.module in served, do: m
+    granted = Authorizer.granted(actor, EhosContract.EiExport.capability(), "view")
+
+    for view <- Fields.views(Model.fetch(model.domain), siblings),
+        view.document and view.exportable and view.name in granted,
+        referent = Fields.keyed_by(view),
+        referent != nil,
+        owner = Enum.find(siblings, &(&1.id == view.contract)),
+        consumer = Implementations.consumer("#{owner.id}:read_model:#{view.read_model}"),
+        consumer != nil,
+        into: %{},
+        do: {referent, %{view: view, model: owner, consumer: consumer}}
   end
 
   defp limit(input) do
@@ -195,23 +228,31 @@ defmodule EhosContract.EiExport.Door do
 
   defp read_model(view, model), do: Enum.find(model.read_models, &(&1.name == view.read_model))
 
-  defp page(view, model, consumer, limit, cursor) do
+  defp page(view, model, consumer, limit, cursor, targets) do
     repo = EhosContract.Config.fetch!(:repo)
     read_model = read_model(view, model)
-    row = Module.concat(Model.module_for(model, :read_model, read_model.name), Row)
+    row = row_module(model, read_model)
 
     read =
       repo.transaction(fn ->
         repo.query!("SET LOCAL statement_timeout = #{@statement_timeout}", [], log: false)
 
-        case ready(repo, view, consumer) do
-          :ok -> repo.all(rows(row, view.key, cursor, limit + 1))
+        with :ok <- ready(repo, view, consumer),
+             rows = repo.all(rows(row, view.key, cursor, limit + 1)),
+             {:ok, titles} <- titles(repo, view, model, read_model, rows, targets) do
+          {rows, titles}
+        else
           {:error, reason} -> repo.rollback(reason)
         end
       end)
 
-    with {:ok, rows} <- read, do: {:ok, answer(view, model, read_model, consumer, rows, limit)}
+    with {:ok, {rows, titles}} <- read do
+      {:ok, answer(view, model, read_model, consumer, rows, limit, titles)}
+    end
   end
+
+  defp row_module(model, read_model),
+    do: Module.concat(Model.module_for(model, :read_model, read_model.name), Row)
 
   defp ready(repo, view, consumer) do
     case Subscription.state(repo, consumer, lock: :key_share) do
@@ -265,7 +306,92 @@ defmodule EhosContract.EiExport.Door do
     |> Enum.reduce(fn condition, acc -> dynamic(^acc or ^condition) end)
   end
 
-  defp answer(view, model, read_model, consumer, rows, limit) do
+  # --- the titles a page of documents shows ----------------------------------------
+
+  # Rows only: no reference is shown as a title.
+  defp titles(_repo, _view, _model, _read_model, _rows, targets) when targets == %{},
+    do: {:ok, nil}
+
+  # For each document view a reference of these rows names, in the order of their names,
+  # its subscription row locked as the page's own, the title of each row referred to.
+  defp titles(repo, view, model, read_model, rows, targets) do
+    values = Codec.values(model.domain)
+    exported = Enum.filter(view.fields, &(&1.tree != nil))
+
+    wanted =
+      for r <- rows,
+          log = Codec.encode(read_model.fields, r, values),
+          f <- exported,
+          f.name not in view.key,
+          {referent, id} <- references(f.tree, Map.fetch!(log, Atom.to_string(f.name))),
+          Map.has_key?(targets, referent),
+          reduce: %{} do
+        acc -> Map.update(acc, referent, MapSet.new([id]), &MapSet.put(&1, id))
+      end
+
+    wanted
+    |> Enum.sort_by(fn {referent, _ids} -> targets[referent].view.name end)
+    |> Enum.reduce_while({:ok, %{}}, fn {referent, ids}, {:ok, acc} ->
+      case target_titles(repo, targets[referent], MapSet.to_list(ids)) do
+        {:ok, found} -> {:cont, {:ok, Map.put(acc, referent, found)}}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  # Each reference a value holds that leaves as it is, as `{referent, id}`.
+  defp references(_tree, nil), do: []
+
+  defp references(%{kind: :leaf, refers_to: referent, pseudonym: nil}, id) when referent != nil,
+    do: [{referent, id}]
+
+  defp references(%{kind: :leaf}, _value), do: []
+
+  defp references(%{kind: :list, items: items}, values) when is_list(values),
+    do: Enum.flat_map(values, &references(items, &1))
+
+  defp references(%{kind: :composite, members: members}, %{} = value),
+    do: Enum.flat_map(members, &references(&1.tree, Map.get(value, Atom.to_string(&1.name))))
+
+  defp references(_tree, _value), do: []
+
+  # The titles of a document view's rows by their key, in the log's form.
+  defp target_titles(repo, %{view: view, model: model, consumer: consumer}, ids) do
+    with :ok <- ready(repo, view, consumer) do
+      read_model = read_model(view, model)
+      [key] = key_fields(view, model)
+      values = Codec.values(model.domain)
+      title = Enum.find(view.fields, &(&1.name == view.title))
+
+      # Decoded as the key field, so that the query compares like with like; an id the
+      # field could not hold names no row.
+      decoded =
+        for id <- ids,
+            {:ok, map} <- [Codec.decode([key], %{Atom.to_string(key.name) => id}, values)],
+            do: Map.fetch!(map, key.name)
+
+      found =
+        if title == nil or decoded == [] do
+          %{}
+        else
+          for r <-
+                repo.all(
+                  from(r in row_module(model, read_model), where: field(r, ^key.name) in ^decoded)
+                ),
+              log = Codec.encode(read_model.fields, r, values),
+              shown = shown(title.tree, Map.get(log, Atom.to_string(title.name)), nil),
+              shown != nil,
+              into: %{},
+              do: {Map.fetch!(log, Atom.to_string(key.name)), shown}
+        end
+
+      {:ok, found}
+    end
+  end
+
+  # --- the answer -----------------------------------------------------------------
+
+  defp answer(view, model, read_model, consumer, rows, limit, titles) do
     values = Codec.values(model.domain)
     exported = Enum.filter(view.fields, &(&1.tree != nil))
     key_fields = key_fields(view, model)
@@ -275,13 +401,10 @@ defmodule EhosContract.EiExport.Door do
         log = Codec.encode(read_model.fields, r, values)
         key = for f <- key_fields, do: Map.fetch!(log, Atom.to_string(f.name))
 
-        out = %{
-          "key" => key,
-          "values" =>
-            Map.new(exported, fn f ->
-              {Atom.to_string(f.name), projected(f.tree, Map.fetch!(log, Atom.to_string(f.name)))}
-            end)
-        }
+        out =
+          if titles == nil,
+            do: row(key, exported, log),
+            else: document(view, key, exported, log, titles)
 
         {out, key, IO.iodata_length(Jason.encode_to_iodata!(out))}
       end
@@ -298,10 +421,80 @@ defmodule EhosContract.EiExport.Door do
     format = Document.format(view)
 
     %{
-      format: format,
-      rows: Enum.map(kept, &elem(&1, 0)),
-      next: if(more?, do: next_cursor(format, consumer.version, kept |> List.last() |> elem(1)))
+      :format => format,
+      if(titles == nil, do: :rows, else: :documents) => Enum.map(kept, &elem(&1, 0)),
+      :next =>
+        if(more?, do: next_cursor(format, consumer.version, kept |> List.last() |> elem(1)))
     }
+  end
+
+  defp row(key, exported, log) do
+    %{
+      "key" => key,
+      "values" =>
+        Map.new(exported, fn f ->
+          {Atom.to_string(f.name), projected(f.tree, Map.fetch!(log, Atom.to_string(f.name)))}
+        end)
+    }
+  end
+
+  defp document(view, key, exported, log, titles) do
+    title = Enum.find(exported, &(&1.name == view.title))
+
+    %{
+      "key" => key,
+      "title" =>
+        if(title, do: shown(title.tree, Map.fetch!(log, Atom.to_string(title.name)), nil)),
+      "label" => view.label,
+      "attributes" =>
+        for f <- exported do
+          %{
+            "field" => Atom.to_string(f.name),
+            "label" => f.label,
+            "type" => type_name(f.tree),
+            "value" =>
+              shown(
+                f.tree,
+                Map.fetch!(log, Atom.to_string(f.name)),
+                if(f.name in view.key, do: nil, else: titles)
+              )
+          }
+        end
+    }
+  end
+
+  defp type_name(%{kind: :leaf, type: {:enum, _members}}), do: "enum"
+  defp type_name(%{kind: :leaf, type: type}), do: Atom.to_string(type)
+  defp type_name(%{kind: :list}), do: "list"
+  defp type_name(%{kind: :composite}), do: "object"
+
+  # A value as a document shows it: what leaves of it, an enum's value as its member's
+  # label, and a reference that leaves as it is as the title of the row it refers to,
+  # when a document view the reader may read holds one. A document's key and title are
+  # shown as they are (`titles` is `nil`): they are the document's own.
+  defp shown(_tree, nil, _titles), do: nil
+
+  defp shown(%{kind: :leaf, type: {:enum, members}}, value, _titles) do
+    Enum.find_value(members, value, fn
+      {name, label} -> if Atom.to_string(name) == value, do: label
+      _name -> nil
+    end)
+  end
+
+  defp shown(%{kind: :leaf, refers_to: referent, pseudonym: nil}, value, %{} = titles)
+       when referent != nil,
+       do: titles |> Map.get(referent, %{}) |> Map.get(value, value)
+
+  defp shown(%{kind: :leaf}, value, _titles), do: value
+
+  defp shown(%{kind: :list, items: items}, values, titles) when is_list(values),
+    do: Enum.map(values, &shown(items, &1, titles))
+
+  defp shown(%{kind: :composite, members: members}, %{} = value, titles) do
+    Map.new(members, fn m ->
+      name = Atom.to_string(m.name)
+      {name, shown(m.tree, Map.get(value, name), titles)}
+    end)
   end
 
   defp next_cursor(format, version, key),

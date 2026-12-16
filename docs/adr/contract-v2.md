@@ -1930,6 +1930,15 @@ the person's.
 > log. It is not a second API: it answers only the reader, only what `ei:` lets leave, and EHOS pseudonymises
 > what the export document marks. https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
+> **16 December 2026 — a read model read as documents (#808).** EI keeps two shapes: rows it analyses, and
+> documents a person reads. A read model marked `ei: :document` is served as both: a document is a row with its
+> `title:` and the label of each field, an enum's value as its member's label, and a reference as the title of
+> the document it names. That last rule is why the compiler holds a document view to more than a row (P9): its
+> title is one plain value of no one's data, since it is shown wherever another document refers to it, and no
+> two document views of a domain are keyed by one referent, so a reference has one title. A reference that
+> leaves as a pseudonym is never replaced by a title, and a title comes only from a view the reader may read.
+> https://github.com/EmpoweredHouse/ehos_contract/issues/808
+
 ## 16. Decisions taken with the plan, and findings
 
 Recommended in the plan and accepted with it on 25 September 2026. Any of them can be reopened; reopening

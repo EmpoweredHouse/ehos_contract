@@ -53,6 +53,21 @@ defmodule EhosContract.EiExportPlugTest do
     assert %{"rows" => [%{"key" => [1, "loan-2"]}], "next" => nil} = json(conn)
   end
 
+  test "a page of documents, under documents" do
+    conn =
+      get(
+        "/queries/ehos_export?view=export_rig_loan_cards&kind=documents",
+        reader(["export_rig_loan_cards"])
+      )
+
+    assert conn.status == 200
+
+    assert %{"documents" => [%{"key" => ["loan-1"], "title" => "loan-1"}, _], "next" => nil} =
+             json(conn)
+
+    refute Map.has_key?(json(conn), "rows")
+  end
+
   test "each refusal, with its status and body" do
     other = ["export_rig_shelf_list", "export_rig_borrowers"]
 
