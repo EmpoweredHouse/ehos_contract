@@ -47,16 +47,17 @@ defmodule EhosContractHost.BundleTaskTest do
     capture_io(fn -> Mix.Tasks.EhosContract.Manifest.run(["--output", alone]) end)
     assert File.read!(alone) == File.read!(Path.join(out, "ehos.manifest.json"))
 
-    # The graph documents are those the graph task writes for billing, byte for byte, and none
-    # of the sandbox's other domains.
+    # The graph documents are those the graph task writes for billing, and none of the
+    # sandbox's other domains: the same documents, on one line, since EHOS bounds each at
+    # 1 MiB of its bytes.
     every = Path.join(dir, "every")
     capture_io(fn -> Mix.Tasks.EhosContract.Graph.run(["--output-dir", every]) end)
 
-    for name <- graph,
-        do:
-          assert(
-            File.read!(Path.join([out, "graph", name])) == File.read!(Path.join(every, name))
-          )
+    for name <- graph do
+      bundled = File.read!(Path.join([out, "graph", name]))
+      assert Jason.decode!(bundled) == Jason.decode!(File.read!(Path.join(every, name)))
+      refute bundled |> String.trim_trailing("\n") |> String.contains?("\n")
+    end
 
     assert graph ==
              every
