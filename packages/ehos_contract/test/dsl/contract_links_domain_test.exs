@@ -55,6 +55,11 @@ defmodule EhosContract.ContractLinksDomainTest do
       value :referral do
         field :contact, :contact_ref
       end
+
+      value :visit_note do
+        field :author_id, :id
+        field :text, :string
+      end
       external :payer_registry, "Payer registry", direction: :outbound
 
       entity :clinic, "Clinic", context: :settlement, identity: :clinic_id do
@@ -970,6 +975,132 @@ defmodule EhosContract.ContractLinksDomainTest do
     test "control: a namespace with a dash, the domain's name: (#50)" do
       assert links("LinksDashedRight", @body, domain: inspect(@dashed), namespace: "my-shop") ==
                []
+    end
+  end
+
+  describe "P8: what a read model EHOS's reader takes sends is decided" do
+    # #808: in a read model with a table that is not ei: :blocked, free text leaves only
+    # where the team said so, a key field leaves, and an EHOS person's sub is an id or a
+    # string.
+    defp exported_body(read_model) do
+      body =
+        String.replace(
+          @body,
+          """
+            read_model :payments, "Payments", projects: :payment_recorded do
+              field :clinic_id, :id
+              field :amount, :money
+            end
+          """,
+          read_model
+        )
+
+      assert body != @body
+      body
+    end
+
+    defp p8(name, read_model) do
+      for %{message: m} <- links(name, exported_body(read_model)), m =~ "P8:", do: m
+    end
+
+    test "free text nobody decided on, and an EHOS person's sub that is neither" do
+      messages =
+        p8("LinksExportedText", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: :visit_id do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :note, :string
+            field :notes, {:list, :string}
+            field :count, :integer, ei: :ehos_person
+            field :memo, :string, ei: :allowed
+            field :hidden, :string, ei: :blocked
+            field :handled_by, :string, ei: :ehos_person
+            field :contact, :contact
+            field :amount, :money
+          end
+        """)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "P8: read model :payments, field :note holds free text, which EHOS's " <>
+                     "reader would take as written. Say what it is: ei: :blocked keeps it in " <>
+                     "the application, personal: when it is someone's data keeps it too, " <>
+                     "ei: :allowed lets it leave because the team decided it may, " <>
+                     "ei: :ehos_person sends it as a pseudonym when it holds an EHOS person's " <>
+                     "sub. None moves a version")
+             ),
+             inspect(messages)
+
+      assert Enum.any?(messages, &(&1 =~ "field :notes holds free text,")), inspect(messages)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "P8: read model :payments, field :count is ei: :ehos_person and holds " <>
+                     ":integer, and an EHOS person's sub is an :id or a :string; mark only " <>
+                     "the field that holds it")
+             ),
+             inspect(messages)
+
+      # Each decided field, the contact without its personal phone, and a number: the
+      # controls.
+      for name <- [:memo, :hidden, :handled_by, :contact, :amount, :visit_id] do
+        refute Enum.any?(messages, &(&1 =~ "field #{inspect(name)} ")), inspect(messages)
+      end
+
+      assert length(messages) == 3, inspect(messages)
+    end
+
+    test "free text inside a value names its path" do
+      messages =
+        p8("LinksExportedPath", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: :visit_id do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :notes, {:list, :visit_note}
+          end
+        """)
+
+      assert [message] = messages
+      assert message =~ "P8: read model :payments, field :notes holds free text at notes.text,"
+    end
+
+    test "a key field that does not leave" do
+      messages =
+        p8("LinksExportedKey", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: [:visit_id, :code] do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :code, :string, ei: :blocked
+          end
+        """)
+
+      assert messages == [
+               "P8: read model :payments, field :code is in the read model's key and does not " <>
+                 "leave, since it is blocked, so EI could not tell its rows apart; let it " <>
+                 "leave, or mark the read model ei: :blocked"
+             ]
+    end
+
+    test "control: a read model blocked, or without a table, is not EHOS's reader's" do
+      for {name, opts} <- [
+            {"LinksExportedBlocked", ~s|table: "clinic_payments", key: :visit_id, ei: :blocked|},
+            {"LinksExportedNoTable", "ei: :document"}
+          ] do
+        assert p8(name, """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   #{opts} do
+                   field :visit_id, {:id, :visit}
+               field :clinic_id, :id
+                   field :note, :string
+                   field :count, :integer, ei: :ehos_person
+                 end
+               """) == []
+      end
     end
   end
 

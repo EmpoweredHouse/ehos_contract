@@ -54,10 +54,17 @@ defmodule EhosContract.Contract.Links.Domain do
   # - **A8**, the part that needs the domain (plan DD, L3 (#286)): what a command
   #   `reads:` is an entity the application keeps, never a unit, whose state is its
   #   events.
+  # - **P8** (#808): what a read model EHOS's reader takes sends is decided, not assumed.
+  #   In a read model with a `table:` that is not `ei: :blocked`, no field sends free text
+  #   unless it says `ei: :allowed`; a key field leaves, or EI could not tell the rows
+  #   apart; and a field marked as an EHOS person's `sub` holds an `:id` or a `:string`.
+  #   What leaves is `EhosContract.EiExport.Fields`'s to say; every way out moves no
+  #   version.
   @moduledoc false
 
   alias EhosContract.Codec
   alias EhosContract.Domain
+  alias EhosContract.EiExport.Fields
   alias EhosContract.DslRules
   alias EhosContract.Key
   alias EhosContract.References
@@ -116,6 +123,7 @@ defmodule EhosContract.Contract.Links.Domain do
       externals(c),
       scopes(c),
       table_keys(c),
+      exported(c, models),
       query_params(c),
       namespaces(c)
     ])
@@ -635,6 +643,75 @@ defmodule EhosContract.Contract.Links.Domain do
       {"P6: read model #{inspect(read_model.name)} has #{inspect(name)} in its key, a " <>
          "#{inspect(field.type)} #{shape}; a key field is one value", Links.at(field)}
     end
+  end
+
+  # --- P8 -------------------------------------------------------------------------
+
+  defp exported(%{declarations: d, domain: domain, model: model}, models) do
+    # A reference may name a unit of any contract of the domain, as X3 reads it.
+    scope = Fields.scope(domain, Enum.filter(models, &(&1.domain == model.domain)))
+
+    for read_model <- model.read_models,
+        view = Fields.view(model, read_model, scope),
+        view.exportable,
+        declared = Enum.find(d.read_models, &(&1.name == read_model.name)),
+        field <- view.fields,
+        problem <- exported_problems(view, field) do
+      at = Enum.find(declared.fields, &(&1.name == field.name)) || declared
+
+      {"P8: read model #{inspect(read_model.name)}, field #{inspect(field.name)} #{problem}",
+       Links.at(at)}
+    end
+  end
+
+  defp exported_problems(view, field) do
+    leaves = if field.tree == nil, do: [], else: Fields.leaves(field.tree)
+
+    text =
+      for {path, leaf} <- leaves, field.mark != :allowed, Fields.text?(leaf), do: path
+
+    others =
+      for {_path, leaf} <- leaves,
+          field.mark == :ehos_person,
+          leaf.type not in [:id, :string],
+          uniq: true,
+          do: leaf.type
+
+    Enum.concat([
+      if(text == [], do: [], else: [free_text(field, text)]),
+      if(field.name in view.key and field.tree == nil, do: [unkeyed(field)], else: []),
+      if(others == [],
+        do: [],
+        else: [
+          "is ei: :ehos_person and holds #{Enum.map_join(others, ", ", &inspect/1)}, and an " <>
+            "EHOS person's sub is an :id or a :string; mark only the field that holds it"
+        ]
+      )
+    ])
+  end
+
+  defp free_text(field, paths) do
+    at =
+      if paths == [[]],
+        do: "",
+        else: " at " <> Enum.map_join(paths, ", ", &Enum.join([field.name | &1], "."))
+
+    "holds free text#{at}, which EHOS's reader would take as written. Say what it is: " <>
+      "ei: :blocked keeps it in the application, personal: when it is someone's data keeps " <>
+      "it too, ei: :allowed lets it leave because the team decided it may, ei: :ehos_person " <>
+      "sends it as a pseudonym when it holds an EHOS person's sub. None moves a version"
+  end
+
+  defp unkeyed(field) do
+    why =
+      case field.because do
+        :blocked -> "it is blocked"
+        :personal -> "it is personal"
+        :absent -> "nothing of its value leaves"
+      end
+
+    "is in the read model's key and does not leave, since #{why}, so EI could not tell its " <>
+      "rows apart; let it leave, or mark the read model ei: :blocked"
   end
 
   # --- P7 -------------------------------------------------------------------------
