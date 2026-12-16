@@ -423,6 +423,30 @@ L4, #326), which gave the reader the switch.
 
 Recorded on [#490](https://github.com/EmpoweredHouse/eh-os-contract/issues/490).
 
+## Amendment, 16 December 2026: the package also writes a document as text
+
+This record framed the package as what *draws* a `graph.v1` document, for four human readers. A fifth reader
+is not human and does not look: a host that keeps applications' graph documents wants to hand their business,
+as text, to a person or a language model that reads it a part at a time, and to say after each deployment what
+changed. The host depends on this package alone, without the engine, for the reason the decision gave: a
+document is plain data. So the package now also writes a document set as a business description in Markdown
+parts, and two sets as what changed between them (`EhosContract.GraphRenderer.Business`).
+
+It renders from `graph.v1`, not from the engine's model as the owner's pages do (`mix ehos_contract.pages
+--audience owner`), because the host has only the documents. What it prints is a list of business keys, not
+the owner view of the canvas, since that view still names the code (a contract's last word, `actor_is`'s
+field). Its parts are cut greedily within a budget of rules and bytes, and a part's id is a hash of its
+Markdown, so that the parts before a change keep theirs. *Rejected:* parts balanced in size, since an edit at
+the end of a scope then moved every boundary of it and changed every id.
+
+What it compares must not take a document's shape for business, since a host keeps documents cut to the schema
+of the package it pins. A group a document lacks, a key `graph.v1` gained after its first bundle that no node
+of its kind carries, and a domain service whose functions were pruned are unknown, not empty. *Rejected:*
+comparing a key only where both sets showed it, since that hid the first deadline and the last `actor_is` a
+contract gained or lost.
+
+Recorded on [#807](https://github.com/EmpoweredHouse/ehos_contract/issues/807).
+
 ## Sources
 
 - npm registry, versions, licences and dependencies as of 7 October 2026; bundles built and scanned with

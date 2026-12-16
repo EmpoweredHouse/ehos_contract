@@ -1,0 +1,137 @@
+# Describe the business
+
+This page tells you how to turn the graph documents of an application into a description of its
+business, and how to say what changed in it between two deployments. It is for a developer whose
+application keeps the graph documents of other applications, for example to give them to a person
+or to a language model that reads them.
+
+`EhosContract.GraphRenderer.Business` writes the description. It reads only the documents, so it
+does not need the engine.
+
+## What the description says
+
+The description says what an owner of the business would say:
+
+- the bounded contexts, their subdomains, and how they relate;
+- the words of each context: what each word means, the words not to use, and translations;
+- who acts in the application, and what each person or system answers for;
+- the values of the business that have a unit, labelled members or rules;
+- for each unit: its states, its rules, and its decisions;
+- for each decision: who makes it, when it is done automatically, the states it is allowed in,
+  the rules that refuse it, and what it records;
+- the facts that people or systems record;
+- what happens by itself: policies, process managers and their timers, and effects;
+- the questions the application answers, and its calculations;
+- each process: its stages, its deadline, its promises, and who is accountable for it;
+- the external systems the application depends on;
+- the titles of the scenarios, as examples under what they illustrate.
+
+It says nothing of the code. It writes no id, name of a module or a field, `source`, delivery,
+seed, or publication. A declaration without a label is written by its name, with spaces for the
+underscores.
+
+The library writes its own sentences in English. The labels, definitions and scenario titles
+appear in the language of the client, as the contract declares them.
+
+## Before you start
+
+- Install the package, as the [README](../README.md) says.
+- Get the graph documents of one application, with string keys, as JSON decodes them. You need
+  exactly one domain document. Add the documents of its contracts and process modules, in any
+  order. A bundle of a deployment carries them all.
+
+## Write the description
+
+1. Choose a budget: the most rule statements, and the most bytes of Markdown, in one part.
+
+   ```elixir
+   budget = [rules: 60, bytes: 24_000]
+   ```
+
+2. Call `EhosContract.GraphRenderer.Business.document/2` with the documents and the budget:
+
+   ```elixir
+   parts = EhosContract.GraphRenderer.Business.document(documents, budget)
+   ```
+
+3. Store or send each part. Its `id` names it, and its `markdown` is the text.
+
+The result is a list of `EhosContract.GraphRenderer.Business.Part`, in this order:
+
+1. the overview of the application;
+2. each bounded context, in the order of the domain document;
+3. each process module.
+
+Each part starts with the heading of its scope and one sentence, so it reads alone. A scope over
+the budget is cut into parts, in order, each as full as the budget allows. A statement is never
+cut. A single statement over the budget is a part of its own, with `over_budget: true`.
+
+## Ids that stay the same
+
+A part's id is the first 16 hexadecimal characters of the SHA-256 of its Markdown. The same text
+always has the same id, whatever the order of the documents. When a scope changes, the parts before
+the first statement that changed keep their ids.
+
+The id holds no position, so `index` and `count` are fields of the part, not part of its text.
+
+## Say what changed
+
+Call `EhosContract.GraphRenderer.Business.diff/3` with the documents you described last, the
+documents of now, and the budget:
+
+```elixir
+changes = EhosContract.GraphRenderer.Business.diff(previous, documents, budget)
+```
+
+The result has parts of the same kind, under the heading of each scope followed by "what changed".
+It is `[]` when nothing changed for the business. The diff compares the documents by the ids of
+their nodes and writes:
+
+- the rules that are new, dropped or reworded;
+- the decisions that are new, dropped or changed, and what changed in each;
+- the states and the moves between them;
+- the other statements: words, values, roles, reactions, questions, calculations, stages,
+  promises, external systems and contexts;
+- the examples, last.
+
+A statement that names another one changes with it. When an actor gets a new label, every
+decision the actor makes changes too.
+
+These are not changes of the business, and give nothing:
+
+- a version or a digest;
+- a `source`;
+- the name or the type of a field;
+- delivery;
+- the order of the documents or of their keys;
+- an id renamed in the code, when the labels stay the same.
+
+## Documents of different shapes
+
+The shape of a document depends on the engine that wrote it, and on the schema it was cut to. The
+diff does not report a shape as a change of the business:
+
+- A node kind, a relation type or a scenario group that a document lacks is unknown in it, not
+  empty.
+- A key added to `graph.v1` after its first bundle, such as `description`, is unknown in a document
+  where no node of its kind has it.
+- A domain service can hold its functions, or they can be nodes of their own. Both shapes read the
+  same. When a schema that does not know those nodes removed them, the functions are unknown.
+- A contract or a process module that the domain document names, but that the set lacks, is
+  unknown.
+
+What is unknown in the later set is not reported. What was unknown in the earlier set, and is known
+in the later one, is written under "Newly described". That section says it need not be new. It
+comes once, after the earlier set gains what it lacked.
+
+## What it refuses
+
+Both functions raise `ArgumentError`, naming what is wrong, for:
+
+- no domain document, or two;
+- a document of another domain;
+- two documents of one contract or one process module;
+- a document of a schema other than `ehos_contract.graph.v1`;
+- a budget without a positive number of `rules` and of `bytes`.
+
+`diff/3` also refuses two sets of different domains.

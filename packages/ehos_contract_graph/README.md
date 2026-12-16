@@ -35,6 +35,10 @@ The package draws 7 pictures, which it calls *views*:
 - the system of a domain: its contracts in their contexts;
 - a landscape of several domains.
 
+The package also writes the documents of an application as a description of its business, in
+Markdown parts a person or a language model reads one at a time, and says what changed between two
+sets of them. [Describe the business](docs/describe-the-business.md) tells you how.
+
 An eighth view, `:all`, draws each node and relation of a document. It is the test bed of the
 drawing layer. `EhosContract.GraphRenderer.View` says what each view shows.
 
