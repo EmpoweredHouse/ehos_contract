@@ -34,8 +34,12 @@ defmodule EhosContract.EiExport.Door do
   # What a page carries, its rows as JSON, and always at least one.
   @budget 1_048_576
   # A page holds its subscription row while it reads; an inline rebuild waits for it
-  # holding the append lock, so a page that does not finish gives way.
-  @statement_timeout 15_000
+  # holding the append lock, so a page that does not finish gives way, and one that waits
+  # for a lock gives way sooner. Either answers `busy`. The statement's limit is below
+  # Ecto's default query timeout of 15 seconds, so that the database cancels it before
+  # the pool gives up on the connection.
+  @statement_timeout 10_000
+  @lock_timeout 2_000
 
   @type reason ::
           :no_actor
@@ -44,7 +48,7 @@ defmodule EhosContract.EiExport.Door do
           | :invalid_limit
           | :invalid_cursor
           | :format_changed
-          | {:not_ready, :rebuilding | :stale | :failing | :forgetting}
+          | {:not_ready, :rebuilding | :stale | :failing | :forgetting | :busy}
           | Authorizer.reason()
 
   @doc false
@@ -57,8 +61,8 @@ defmodule EhosContract.EiExport.Door do
          {:ok, kind} <- kind(input, view),
          {:ok, limit} <- limit(input),
          {:ok, cursor} <- cursor(input, view, model, consumer) do
-      targets = if kind == :documents, do: targets(actor, model, opts), else: %{}
-      page(view, model, consumer, limit, cursor, targets)
+      targets = if kind == :documents, do: targets(actor, view, model, opts), else: nil
+      page(view, model, consumer, limit, cursor, kind, targets)
     end
   end
 
@@ -141,22 +145,44 @@ defmodule EhosContract.EiExport.Door do
   # The document views whose titles a reference may show, by the referent they are
   # keyed by (one each, P9): of the domain, served and configured as the view is, and
   # among the views the reader may read, so that a title never shows it a view it may not.
-  defp targets(actor, model, opts) do
+  defp targets(actor, page_view, model, opts) do
     configured = Registry.contracts()
     served = Keyword.get(opts, :contracts, configured)
     siblings = for m <- siblings(model, configured), m.module in served, do: m
     granted = Authorizer.granted(actor, EhosContract.EiExport.capability(), "view")
+    named = referents(page_view)
 
+    # Each view the page takes titles from is read for the actor as the page is, so the
+    # host's Authorizer decides on it and records it.
     for view <- Fields.views(Model.fetch(model.domain), siblings),
         view.document and view.exportable and view.name in granted,
         referent = Fields.keyed_by(view),
-        referent != nil,
+        referent in named,
         owner = Enum.find(siblings, &(&1.id == view.contract)),
         consumer = Implementations.consumer("#{owner.id}:read_model:#{view.read_model}"),
         consumer != nil,
+        Authorizer.run(actor, request(view, owner)) == :ok,
         into: %{},
         do: {referent, %{view: view, model: owner, consumer: consumer}}
   end
+
+  # What the references a view sends unchanged, outside its key, refer to: the views
+  # whose titles its documents can show.
+  defp referents(view) do
+    view.fields
+    |> Enum.filter(&(&1.tree != nil and &1.name not in view.key))
+    |> Enum.reduce(MapSet.new(), &MapSet.union(&2, referents_of(&1.tree)))
+  end
+
+  defp referents_of(%{kind: :leaf, refers_to: referent, pseudonym: nil}) when referent != nil,
+    do: MapSet.new([referent])
+
+  defp referents_of(%{kind: :list, items: items}), do: referents_of(items)
+
+  defp referents_of(%{kind: :composite, members: members}),
+    do: Enum.reduce(members, MapSet.new(), &MapSet.union(&2, referents_of(&1.tree)))
+
+  defp referents_of(_tree), do: MapSet.new()
 
   defp limit(input) do
     case Map.get(input, "limit") do
@@ -228,17 +254,15 @@ defmodule EhosContract.EiExport.Door do
 
   defp read_model(view, model), do: Enum.find(model.read_models, &(&1.name == view.read_model))
 
-  defp page(view, model, consumer, limit, cursor, targets) do
+  defp page(view, model, consumer, limit, cursor, kind, targets) do
     repo = EhosContract.Config.fetch!(:repo)
     read_model = read_model(view, model)
     row = row_module(model, read_model)
 
     read =
-      repo.transaction(fn ->
-        repo.query!("SET LOCAL statement_timeout = #{@statement_timeout}", [], log: false)
-
+      transaction(repo, fn ->
         with :ok <- ready(repo, view, consumer),
-             rows = repo.all(rows(row, view.key, cursor, limit + 1)),
+             rows = repo.all(rows(repo, row, view.key, cursor, limit + 1)),
              {:ok, titles} <- titles(repo, view, model, read_model, rows, targets) do
           {rows, titles}
         else
@@ -247,8 +271,23 @@ defmodule EhosContract.EiExport.Door do
       end)
 
     with {:ok, {rows, titles}} <- read do
-      {:ok, answer(view, model, read_model, consumer, rows, limit, titles)}
+      {:ok, answer(view, model, read_model, consumer, rows, limit, kind, titles)}
     end
+  end
+
+  # The page's transaction, bounded: a statement past its timeout, or a lock not had in
+  # time, is a read model busy now, which the reader asks again later.
+  defp transaction(repo, fun) do
+    repo.transaction(fn ->
+      repo.query!("SET LOCAL statement_timeout = #{@statement_timeout}", [], log: false)
+      repo.query!("SET LOCAL lock_timeout = #{@lock_timeout}", [], log: false)
+      fun.()
+    end)
+  rescue
+    error in Postgrex.Error ->
+      if error.postgres[:code] in [:query_canceled, :lock_not_available],
+        do: {:error, {:not_ready, :busy}},
+        else: reraise(error, __STACKTRACE__)
   end
 
   defp row_module(model, read_model),
@@ -272,8 +311,12 @@ defmodule EhosContract.EiExport.Door do
   defp forgetting?(_repo, _view, %{delivery: :in_transaction}, _record), do: false
   defp forgetting?(_repo, _view, _consumer, nil), do: false
 
-  defp forgetting?(repo, view, _consumer, record) do
-    if Enum.any?(view.fields, &(&1.tree != nil and &1.personal)) do
+  # One that takes no erasure, since its events carry no personal data, has none to wait
+  # for, and its position never passes one.
+  defp forgetting?(repo, view, consumer, record) do
+    takes? = Map.has_key?(consumer.callbacks, Personal.erased_type())
+
+    if takes? and Enum.any?(view.fields, &(&1.tree != nil and &1.personal)) do
       erased =
         repo.one(
           from(e in Event, where: e.type == ^Personal.erased_type(), select: max(e.position)),
@@ -287,30 +330,86 @@ defmodule EhosContract.EiExport.Door do
   end
 
   # The rows after `cursor` in the key's order. The key's fields are never `NULL` (P6).
-  defp rows(row, key, cursor, limit) do
+  defp rows(repo, row, key, cursor, limit) do
     query = from(r in row, order_by: ^Enum.map(key, &{:asc, &1}), limit: ^limit)
-    if cursor == nil, do: query, else: where(query, ^after_key(Enum.zip(key, cursor)))
+
+    if cursor == nil,
+      do: query,
+      else: where(query, ^after_key(repo, row, Enum.zip(key, cursor)))
   end
 
-  # `(k1, …, kn) > (v1, …, vn)`, written out: k1 > v1, or k1 = v1 and k2 > v2, and so on.
-  defp after_key(pairs) do
-    pairs
-    |> Enum.with_index()
-    |> Enum.map(fn {{name, value}, i} ->
+  # `(k1, …, kn) > (v1, …, vn)`: a row comparison, which an index on the key reads as a
+  # range, so that a late page does not read the table from its start. A fragment casts
+  # nothing, so its values are dumped as the table holds them. A key of more than four
+  # fields is written out, k1 > v1, or k1 = v1 and k2 > v2, and so on, behind k1 >= v1.
+  defp after_key(_repo, _row, [{k, v}]), do: dynamic([r], field(r, ^k) > ^v)
+
+  defp after_key(repo, row, pairs) when length(pairs) <= 4 do
+    case Enum.map(pairs, fn {name, value} -> {name, dump(repo, row, name, value)} end) do
+      [{k1, v1}, {k2, v2}] ->
+        dynamic([r], fragment("(?, ?) > (?, ?)", field(r, ^k1), field(r, ^k2), ^v1, ^v2))
+
+      [{k1, v1}, {k2, v2}, {k3, v3}] ->
+        dynamic(
+          [r],
+          fragment(
+            "(?, ?, ?) > (?, ?, ?)",
+            field(r, ^k1),
+            field(r, ^k2),
+            field(r, ^k3),
+            ^v1,
+            ^v2,
+            ^v3
+          )
+        )
+
+      [{k1, v1}, {k2, v2}, {k3, v3}, {k4, v4}] ->
+        dynamic(
+          [r],
+          fragment(
+            "(?, ?, ?, ?) > (?, ?, ?, ?)",
+            field(r, ^k1),
+            field(r, ^k2),
+            field(r, ^k3),
+            field(r, ^k4),
+            ^v1,
+            ^v2,
+            ^v3,
+            ^v4
+          )
+        )
+    end
+  end
+
+  defp after_key(_repo, _row, [{k1, v1} | _] = pairs) do
+    written_out =
       pairs
-      |> Enum.take(i)
-      |> Enum.reduce(dynamic([r], field(r, ^name) > ^value), fn {equal, v}, acc ->
-        dynamic([r], field(r, ^equal) == ^v and ^acc)
+      |> Enum.with_index()
+      |> Enum.map(fn {{name, value}, i} ->
+        pairs
+        |> Enum.take(i)
+        |> Enum.reduce(dynamic([r], field(r, ^name) > ^value), fn {equal, v}, acc ->
+          dynamic([r], field(r, ^equal) == ^v and ^acc)
+        end)
       end)
-    end)
-    |> Enum.reduce(fn condition, acc -> dynamic(^acc or ^condition) end)
+      |> Enum.reduce(fn condition, acc -> dynamic(^acc or ^condition) end)
+
+    dynamic([r], field(r, ^k1) >= ^v1 and ^written_out)
+  end
+
+  defp dump(repo, row, name, value) do
+    {:ok, dumped} = Ecto.Type.adapter_dump(repo.__adapter__(), row.__schema__(:type, name), value)
+    dumped
   end
 
   # --- the titles a page of documents shows ----------------------------------------
 
-  # Rows only: no reference is shown as a title.
+  # Rows: nothing is shown as a title. Documents with no view to take titles from: every
+  # reference stays the id.
+  defp titles(_repo, _view, _model, _read_model, _rows, nil), do: {:ok, nil}
+
   defp titles(_repo, _view, _model, _read_model, _rows, targets) when targets == %{},
-    do: {:ok, nil}
+    do: {:ok, %{}}
 
   # For each document view a reference of these rows names, in the order of their names,
   # its subscription row locked as the page's own, the title of each row referred to.
@@ -391,7 +490,7 @@ defmodule EhosContract.EiExport.Door do
 
   # --- the answer -----------------------------------------------------------------
 
-  defp answer(view, model, read_model, consumer, rows, limit, titles) do
+  defp answer(view, model, read_model, consumer, rows, limit, kind, titles) do
     values = Codec.values(model.domain)
     exported = Enum.filter(view.fields, &(&1.tree != nil))
     key_fields = key_fields(view, model)
@@ -402,9 +501,10 @@ defmodule EhosContract.EiExport.Door do
         key = for f <- key_fields, do: Map.fetch!(log, Atom.to_string(f.name))
 
         out =
-          if titles == nil,
-            do: row(key, exported, log),
-            else: document(view, key, exported, log, titles)
+          case kind do
+            :rows -> row(key, exported, log)
+            :documents -> document(view, key, exported, log, titles)
+          end
 
         {out, key, IO.iodata_length(Jason.encode_to_iodata!(out))}
       end
@@ -422,7 +522,7 @@ defmodule EhosContract.EiExport.Door do
 
     %{
       :format => format,
-      if(titles == nil, do: :rows, else: :documents) => Enum.map(kept, &elem(&1, 0)),
+      kind => Enum.map(kept, &elem(&1, 0)),
       :next =>
         if(more?, do: next_cursor(format, consumer.version, kept |> List.last() |> elem(1)))
     }

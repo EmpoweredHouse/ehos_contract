@@ -81,8 +81,9 @@ a pseudonym. An enum is shown as the label of its member.
 
 The reader gets `503 not_ready` when the read model does not hold its log: it is rebuilt, stale or
 failing. An ordered read model with a personal field that leaves gets it too until it has taken
-each erasure of the log. The reader starts its scan again later. EI deletes nothing until a scan
-ends.
+each erasure of the log. A page that waits more than 2 seconds for a lock, or whose query runs past
+10 seconds, gets it as `busy`, so that it never holds up a rebuild. The reader starts its scan again
+later. EI deletes nothing until a scan ends.
 
 ## What does the export document say?
 

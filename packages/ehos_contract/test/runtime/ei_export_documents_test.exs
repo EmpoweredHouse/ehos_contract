@@ -12,12 +12,13 @@ defmodule EhosContract.EiExportDocumentsTest do
 
   import Ecto.Query
 
-  alias EhosContract.{Actor, Implementations, Subscription, SubscriptionRecord}
+  alias EhosContract.{Actor, Implementations, Subscription, SubscriptionRecord, Testing}
   alias ExportRig.Loans
   alias ExportRig.Loans.Commands.Lend
 
   @clerk Actor.credential("u-clerk", ["export_rig.lend"])
   @branches "export_rig.loans:read_model:branches"
+  @borrowers "export_rig.loans:read_model:borrowers"
 
   defp reader(views \\ ["export_rig_loan_cards", "export_rig_branches"]),
     do: Actor.credential("recipient-1", ["ehos_export"], %{"ehos_export" => %{"view" => views}})
@@ -114,6 +115,30 @@ defmodule EhosContract.EiExportDocumentsTest do
     assert Enum.map(cards, &attribute(&1, "branch_id")["value"]) == ["br-1", "br-2", nil]
   end
 
+  defmodule RefusesBranches do
+    @moduledoc false
+    @behaviour EhosContract.Authorizer
+
+    @impl true
+    def authorize(_actor, %{scope: {"view", "export_rig_branches"}}), do: {:error, :suspended}
+    def authorize(actor, request), do: EhosContract.Authorizer.check(actor, request)
+  end
+
+  test "a reference stays the id where the host's Authorizer refuses the view that holds it" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    previous = Application.get_env(:ehos_contract, :authorizer)
+    Application.put_env(:ehos_contract, :authorizer, RefusesBranches)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ehos_contract, :authorizer, previous),
+        else: Application.delete_env(:ehos_contract, :authorizer)
+    end)
+
+    assert {:ok, %{documents: [card]}} = documents("export_rig_loan_cards")
+    assert attribute(card, "branch_id")["value"] == "br-1"
+  end
+
   test "documents are read page by page, as rows are" do
     for i <- 1..5, do: lend("loan-#{i}", "b-#{i}", "br-1", "North branch")
 
@@ -139,6 +164,20 @@ defmodule EhosContract.EiExportDocumentsTest do
                %{"view" => "export_rig_loan_cards"},
                actor: reader()
              )
+  end
+
+  test "documents with no view to take titles from are documents still" do
+    Subscription.register!(Repo, [Implementations.consumer(@borrowers)])
+    lend("loan-1", "anna", "br-1", "North branch")
+    Testing.drain(only: @borrowers)
+
+    assert {:ok, %{documents: [document]} = page} =
+             documents("export_rig_borrowers", reader(["export_rig_borrowers"]))
+
+    refute Map.has_key?(page, :rows)
+
+    assert %{"key" => ["loan-1"], "title" => nil, "label" => "Borrowers"} = document
+    assert Enum.map(document["attributes"], & &1["field"]) == ["loan_id", "borrower_id", "name"]
   end
 
   test "a page of documents waits for a document view its references name" do

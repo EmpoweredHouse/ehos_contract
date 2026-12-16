@@ -98,4 +98,16 @@ defmodule EhosContract.EiExportCommitsTest do
     assert_received {:page, reading}
     assert Task.await(reading) == {:error, {:not_ready, :rebuilding}}
   end
+
+  test "a page that cannot have the row in time gives way, and answers busy" do
+    {:ok, :done} =
+      Repo.transaction(fn ->
+        Repo.one(from(s in SubscriptionRecord, where: s.name == @shelf, lock: "FOR UPDATE"))
+
+        assert Task.await(Task.async(&page/0), 5_000) == {:error, {:not_ready, :busy}}
+        :done
+      end)
+
+    assert {:ok, %{rows: [_, _, _]}} = page()
+  end
 end

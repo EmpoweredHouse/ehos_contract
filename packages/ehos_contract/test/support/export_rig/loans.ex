@@ -5,9 +5,10 @@ defmodule ExportRig.Loans do
   A loan of a book from a shelf to a borrower, at a branch. Its read models are EHOS's
   reader's: the shelf list, projected in the dispatch transaction and keyed by the shelf
   and the loan, and the borrowers, projected after it, each sending the borrower's name
-  because each says so and forgetting it when the borrower is erased; and two read as
-  documents, the branches, titled by their names, and the loan cards, whose branch is
-  shown by its title and whose borrower leaves as a pseudonym.
+  because each says so and forgetting it when the borrower is erased; and three read as
+  documents: the borrowers, untitled and keyed by an id that refers to nothing, the
+  branches, titled by their names, and the loan cards, whose branch is shown by its title
+  and whose borrower leaves as a pseudonym.
   """
 
   use EhosContract.Contract, domain: ExportRig.Domain, context: :desk, id: "export_rig.loans"
@@ -46,7 +47,8 @@ defmodule ExportRig.Loans do
     projects: :lent,
     delivery: :at_least_once,
     table: "export_rig_borrowers",
-    key: :loan_id do
+    key: :loan_id,
+    ei: :document do
     field :loan_id, :id, label: "Loan"
     field :borrower_id, :id, subject: :borrower, label: "Borrower"
     field :name, :string, personal: :borrower_id, ei: :allowed, label: "Name"
