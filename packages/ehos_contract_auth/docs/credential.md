@@ -33,6 +33,7 @@ The claims that EHOS writes:
 | `scp` | for each scoped capability, the values that it grants, by field | a map of capability to `%{field => [value]}`, all strings, or no claim |
 | `client_id` | the client that EHOS issued the credential to | a string of 255 bytes or fewer that is not blank and has no NUL, or no claim |
 | `act` | the party that acts for the subject: its `sub`, and its `client_id` and `act` if it has them | an object with a `sub` at each level, at most 4 levels, each `sub` and `client_id` held to the rule of `client_id`, or no claim |
+| `ehos_subject_kind` | what the subject is; `"recipient"` for the reader of EHOS | a recipient's credential holds the export alone: [What does the reader's credential hold?](#what-does-the-readers-credential-hold) |
 
 Example claims, with `iss`, `iat`, `exp` and `jti` left out:
 
@@ -73,6 +74,30 @@ tells where the engine writes them.
 | `:audience` | `config :ehos_contract_auth, :audience` |
 | `:keys` | `EhosContract.Auth.Keys`, the name of the key process |
 
+## What does the reader's credential hold?
+
+The reader of EHOS reads the read models that the application exports to EI, through the query
+`ehos_export` of the engine. EHOS issues the reader a credential of its own, a *recipient's*
+credential, for one application and one scan. It holds one capability and nothing else:
+
+| Claim | Value |
+| --- | --- |
+| `ehos_subject_kind` | `"recipient"` |
+| `cap` | exactly `["ehos_export"]` |
+| `scp` | `{"ehos_export": {"view": ["<table>", …]}}`: only that capability, only the field `view`, at least one table |
+| `client_id`, `act` | optional, as for every credential, such as `"recipient:<uuid>"` and `{"sub": "ei"}` |
+
+`verify/2` refuses with `:bad_recipient` a recipient's credential in any other form, an empty
+`cap` included. It also refuses a credential that holds `ehos_export` and is not a recipient's: no
+person and no system holds the export. An accepted recipient is an ordinary actor of kind
+`:credential`. Each command, query and recording answers it `:missing_capability`, because no
+declaration has the capability `ehos_export`.
+
+A route of the host outside the engine checks a capability of the actor. It never checks only
+that an actor exists, because the recipient is an actor too.
+
+`EhosContract.Auth.Testing.recipient_credential/2` makes a recipient's credential for a test.
+
 ## When does `verify/2` refuse a credential?
 
 `verify/2` makes its checks in this order, and returns the first refusal:
@@ -91,6 +116,7 @@ tells where the engine writes them.
 | 8 | `cap` is not a list of strings, or `scp` has another form | `:bad_signature` |
 | 8 | `client_id` is not a string, is blank, has a NUL or is longer than 255 bytes | `:bad_signature` |
 | 8 | `act` is not an object with a `sub` at each level, has more than 4 levels, or has a `sub` or `client_id` that `client_id` would fail | `:bad_signature` |
+| 9 | a recipient's credential has another `cap` or `scp`, or a credential that holds `ehos_export` is not a recipient's | `:bad_recipient` |
 
 - **An unknown `kid` starts an early fetch of the keys**, at most one time in 30 seconds. Then
   `verify/2` looks for the key again. A credential that EHOS signed with a new key thus gets in

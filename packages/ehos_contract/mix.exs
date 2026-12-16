@@ -247,6 +247,7 @@ defmodule EhosContract.MixProject do
           EhosContract.OpenAPI,
           EhosContract.AsyncAPI,
           EhosContract.Assistant.Document,
+          EhosContract.EiExport,
           EhosContract.EiExport.Document
         ],
         Testing: [

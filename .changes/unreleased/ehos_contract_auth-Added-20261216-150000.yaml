@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Added
+body: '`verify/2` accepts the credential of EHOS''s reader, a recipient''s (`ehos_subject_kind: "recipient"`), only with the capability `ehos_export` alone and an `scp` that names only its views, and refuses with `:bad_recipient` any other recipient, and any other credential that holds `ehos_export`. `EhosContract.Auth.Testing.recipient_credential/2` makes one for a test.'
+time: 2026-12-16T15:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

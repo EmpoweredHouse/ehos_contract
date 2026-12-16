@@ -47,6 +47,7 @@ defmodule EhosContract do
       EctoTypes.Value,
       Entities,
       Entities.UnfitRowError,
+      EiExport,
       EiExport.Document,
       Erased,
       Event,
