@@ -185,3 +185,233 @@ defmodule EhosContract.Auth.TestingSignInTest do
     )
   end
 end
+
+defmodule EhosContract.Auth.TestingBrowserTest do
+  @moduledoc """
+  `EhosContract.Auth.Testing.assert_every_entry_refuses/3` drives a page signed in through
+  EHOS (#815): an entry `{:browser, fn browser_token -> … end}` gets a browser `sign_in/3`
+  signed in without the capability, and a capability may take a list of entries, each with
+  a subject of its own. The page is `EhosContract.Auth.TestHost.VisitLive`, which issues
+  the command with the actor `EhosContract.Auth.Session.actor/2` gives it.
+
+  Not async: the key process reads and writes the table outside the test process.
+  """
+
+  use EhosContract.Auth.KeyCase, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  alias EhosContract.Auth.{Session, Testing}
+
+  @endpoint EhosContract.Auth.TestHost.Endpoint
+
+  defmodule Clinic do
+    @moduledoc false
+    use EhosContract.Domain, name: :clinic, language: :en
+
+    subdomain(:care, "Care", type: :core)
+    context(:visits, "Visits", subdomain: :care)
+    actor(:receptionist, :human, "Receptionist")
+  end
+
+  defmodule VisitSettlement do
+    @moduledoc false
+    use EhosContract.Contract, domain: Clinic, context: :visits, id: "clinic.visit_settlement"
+
+    aggregate :visit, "Visit" do
+      identity(:visit_id)
+      command(:record_payment, "Record a payment", by: :receptionist, emits: :payment_recorded)
+      command(:hand_over_visit, "Hand over a visit", by: :receptionist, emits: :visit_handed_over)
+      event(:payment_recorded, "Payment recorded")
+      event(:visit_handed_over, "Visit handed over")
+    end
+  end
+
+  setup do
+    keys = start_keys(ehos({:keys, [key_pair()]}))
+    %{keys: keys, sign_in: :"sign_in_#{System.unique_integer([:positive])}"}
+  end
+
+  test "a page that issues the command with the session's actor passes", context do
+    assert Testing.assert_every_entry_refuses(
+             VisitSettlement,
+             %{
+               "clinic.record_payment" => {:browser, &record_payment(context, &1, "/visits/7")},
+               "clinic.hand_over_visit" => &hand_over(context, &1)
+             },
+             opts(context)
+           ) == :ok
+  end
+
+  test "a page that never asks fails, naming what stops a browser's event", context do
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        Testing.assert_every_entry_refuses(
+          VisitSettlement,
+          %{
+            "clinic.record_payment" =>
+              {:browser, &record_payment(context, &1, "/visits/7/silent")},
+            "clinic.hand_over_visit" => &hand_over(context, &1)
+          },
+          opts(context)
+        )
+      end
+
+    assert error.message =~ "the browser entry for clinic.record_payment"
+    assert error.message =~ "redirect"
+    assert error.message =~ "render_hook/3"
+    assert error.message =~ "changeset"
+  end
+
+  test "a bearer entry that never asks fails with the bearer door's causes", context do
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        Testing.assert_every_entry_refuses(
+          VisitSettlement,
+          %{
+            "clinic.record_payment" => fn _token -> :ok end,
+            "clinic.hand_over_visit" => &hand_over(context, &1)
+          },
+          opts(context)
+        )
+      end
+
+    assert error.message =~ "the entry point for clinic.record_payment"
+    refute error.message =~ "render_hook/3"
+  end
+
+  test "a list checks each of its entries, each with a subject of its own", context do
+    test = self()
+
+    bearer = fn token ->
+      {:ok, actor} = EhosContract.Auth.verify(token, keys: context.keys)
+      send(test, {:called, :bearer, actor.subject})
+      issue(actor, "clinic.record_payment")
+    end
+
+    browser = fn browser_token ->
+      {:ok, actor} = Session.actor(%{Session.session_key() => browser_token}, session(context))
+      send(test, {:called, :browser, actor.subject})
+      record_payment(context, browser_token, "/visits/7")
+    end
+
+    assert Testing.assert_every_entry_refuses(
+             VisitSettlement,
+             %{
+               "clinic.record_payment" => [bearer, {:browser, browser}],
+               "clinic.hand_over_visit" => &hand_over(context, &1)
+             },
+             opts(context)
+           ) == :ok
+
+    assert_received {:called, :bearer, bearer_subject}
+    assert_received {:called, :browser, browser_subject}
+    assert bearer_subject != browser_subject
+
+    # And an entry of the list that does not refuse fails the check.
+    assert_raise ExUnit.AssertionError, ~r/browser entry for clinic.record_payment/, fn ->
+      Testing.assert_every_entry_refuses(
+        VisitSettlement,
+        %{
+          "clinic.record_payment" => [
+            bearer,
+            {:browser, &record_payment(context, &1, "/visits/7/silent")}
+          ],
+          "clinic.hand_over_visit" => &hand_over(context, &1)
+        },
+        opts(context)
+      )
+    end
+  end
+
+  test "a page whose mount asks for the capability, twice under live/2, passes", context do
+    assert Testing.assert_every_entry_refuses(
+             VisitSettlement,
+             %{
+               "clinic.record_payment" =>
+                 {:browser, &record_payment(context, &1, "/visits/7/guarded")},
+               "clinic.hand_over_visit" => &hand_over(context, &1)
+             },
+             opts(context)
+           ) == :ok
+  end
+
+  test "scopes reach the bearer credential and the browser's", context do
+    scopes = %{"clinic.hand_over_visit" => %{"clinic_id" => ["north"]}}
+    test = self()
+
+    browser = fn browser_token ->
+      {:ok, actor} = Session.actor(%{Session.session_key() => browser_token}, session(context))
+      send(test, {:scopes, :browser, actor.scopes})
+      record_payment(context, browser_token, "/visits/7")
+    end
+
+    bearer = fn token ->
+      {:ok, actor} = EhosContract.Auth.verify(token, keys: context.keys)
+      send(test, {:scopes, :bearer, actor.scopes})
+      issue(actor, "clinic.record_payment")
+    end
+
+    assert Testing.assert_every_entry_refuses(
+             VisitSettlement,
+             %{
+               "clinic.record_payment" => [bearer, {:browser, browser}],
+               "clinic.hand_over_visit" => &hand_over(context, &1)
+             },
+             opts(context) ++ [scopes: scopes]
+           ) == :ok
+
+    assert_received {:scopes, :bearer, ^scopes}
+    assert_received {:scopes, :browser, ^scopes}
+  end
+
+  test "an option it does not take, and an entry of another shape, raise", context do
+    assert_raise ArgumentError, ~r/unknown keys \[:sign_on\]/, fn ->
+      Testing.assert_every_entry_refuses(VisitSettlement, %{}, sign_on: context.sign_in)
+    end
+
+    for entry <- [{:bearer, fn _token -> :ok end}, [], :page] do
+      assert_raise ArgumentError, ~r/clinic.record_payment/, fn ->
+        Testing.assert_every_entry_refuses(
+          VisitSettlement,
+          %{
+            "clinic.record_payment" => entry,
+            "clinic.hand_over_visit" => &hand_over(context, &1)
+          },
+          opts(context)
+        )
+      end
+    end
+  end
+
+  defp opts(context), do: [keys: context.keys, sign_in: context.sign_in]
+  defp session(context), do: [sign_in: context.sign_in, keys: context.keys]
+
+  # The page's entry: the browser signed in, the page opened, and its event sent whether
+  # the page offers the button or not, as a person without the capability could.
+  defp record_payment(context, browser_token, path) do
+    {:ok, view, _html} =
+      build_conn()
+      |> Plug.Test.init_test_session(%{
+        Session.session_key() => browser_token,
+        "test_host" => %{session: session(context), contracts: [VisitSettlement]}
+      })
+      |> live(path)
+
+    render_hook(view, "record_payment", %{})
+  end
+
+  # A bearer door without HTTP: the credential verified, and the command issued with it.
+  defp hand_over(context, token) do
+    {:ok, actor} = EhosContract.Auth.verify(token, keys: context.keys)
+    issue(actor, "clinic.hand_over_visit")
+  end
+
+  defp issue(actor, capability) do
+    EhosContract.call({:command, capability}, %{"visit_id" => "visit-7"},
+      actor: actor,
+      contracts: [VisitSettlement]
+    )
+  end
+end

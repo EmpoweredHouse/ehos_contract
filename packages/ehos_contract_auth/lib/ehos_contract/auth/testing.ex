@@ -8,13 +8,24 @@ defmodule EhosContract.Auth.Testing do
 
       test "every entry point refuses a credential without the capability" do
         assert_every_entry_refuses([Clinic.Contracts.VisitSettlement], %{
-          "clinic.record_payment" => fn token ->
-            build_conn()
-            |> put_req_header("authorization", "Bearer " <> token)
-            |> put_req_header("content-type", "application/json")
-            |> post("/api/commands/clinic.record_payment", ~s({"visit_id": "visit-anna"}))
-          end,
-          # … one entry per capability the contracts declare
+          "clinic.record_payment" => [
+            fn token ->
+              build_conn()
+              |> put_req_header("authorization", "Bearer " <> token)
+              |> put_req_header("content-type", "application/json")
+              |> post("/api/commands/clinic.record_payment", ~s({"visit_id": "visit-anna"}))
+            end,
+            {:browser,
+             fn browser_token ->
+               {:ok, view, _html} =
+                 build_conn()
+                 |> init_test_session(%{EhosContract.Auth.Session.session_key() => browser_token})
+                 |> live("/visits/visit-anna")
+
+               render_hook(view, "record_payment", %{"amount" => "120.00"})
+             end}
+          ],
+          # … one entry, or a list of them, per capability the contracts declare
         })
       end
 
@@ -26,16 +37,26 @@ defmodule EhosContract.Auth.Testing do
   **Why a map from every capability to an entry point.** The engine cannot drive a
   host's door, which it does not know: an HTTP route, a LiveView event, a job that
   arrives with a credential. The host names, for each capability its contracts
-  declare, a function that calls its own door with a token. The check then calls
-  each one with a credential that grants every other capability and not this one,
-  and asserts the door refused it where it should: a `refused` row with
+  declare, a function that calls its own door with a token, or a list of them. The
+  check then calls each one with a credential that grants every other capability and
+  not this one, and asserts the door refused it where it should: a `refused` row with
   `missing_capability` in `ehos_contract_auth_decisions`, and nothing new in the
   engine's log or in `ehos_contract_commands`. A capability the contracts declare
   and the map does not name fails the check, and so does a key the contracts do not
-  declare, so a new command cannot be added unchecked. `<name>.subscribe`, which a
-  contract derives for each event it consumes from another application, is not a
-  person's and has no door: it needs no entry, and takes none. It proves that each door
-  refuses, not that every path into the domain passes through one.
+  declare, so a new command cannot be added unchecked.
+
+  **A page signed in through EHOS** takes no bearer token: it reads the browser's
+  session. Its entry is `{:browser, fn browser_token -> … end}`: the check signs a browser
+  in without the capability (`sign_in/3`), and the entry puts the token in the test's
+  session, opens the page and sends its event, with `render_hook/3` or a valid submit. A
+  page may hide its form from a person without the capability; the engine must refuse
+  the event anyway, so the entry sends it all the same. The check counts capabilities,
+  not pages: a capability whose page the map does not list passes on its other entry.
+
+  `<name>.subscribe`, which a contract derives for each event it consumes from another
+  application, is not a person's and has no door: it needs no entry, and takes none.
+  The check proves that each door refuses, not that every path into the domain passes
+  through one.
 
   **The test key.** `credential/3` signs with an Ed25519 key made once per test run
   and pinned in the running `EhosContract.Auth.Keys` (`EhosContract.Auth.Keys.pin/2`):
@@ -190,17 +211,42 @@ defmodule EhosContract.Auth.Testing do
   def sign_out(browser_token), do: EhosContract.Auth.SignIn.Sessions.delete(browser_token)
 
   @doc """
-  Calls each entry point in `entries` — `%{capability => fn token -> … end}` — with a
-  credential that grants every capability `contracts` declare but that one, and
-  asserts the refusal and its row, and that the engine wrote nothing. See the
-  module's doc. `opts` may name the key process (`keys:`).
+  Calls each entry point in `entries` with a credential that grants every capability
+  `contracts` declare but one, and asserts the refusal and its row, and that the engine
+  wrote nothing. See the module's doc.
+
+  `entries` maps each capability to its door, or to a list of its doors:
+
+    * `fn token -> … end`, a door that takes a bearer credential: an HTTP route, a
+      controller, a job that carries one. It gets the token `credential/3` signs.
+    * `{:browser, fn browser_token -> … end}`, a page signed in through EHOS. It gets the
+      token of a browser `sign_in/3` signed in, to put in the test's session under
+      `EhosContract.Auth.Session.session_key/0`; it opens the page and sends its event.
+
+  Each entry runs with a subject of its own. It passes when the decisions hold at least
+  one `refused` row with `missing_capability` for that subject and capability — a page's
+  mount that asks as well writes more, once for each time `live/2` mounts it — and the
+  engine's log and `ehos_contract_commands` are as they were.
+
+      assert_every_entry_refuses([Clinic.Contracts.VisitSettlement], %{
+        "clinic.record_payment" => [
+          &post_command(&1, "clinic.record_payment"),
+          {:browser, &record_payment_on_page/1}
+        ],
+        "clinic.hand_over_visit" => &post_command(&1, "clinic.hand_over_visit")
+      })
+
+  `opts`: `scopes:`, the scopes every credential and browser carries, as `credential/3`
+  takes them, so that a page whose mount reads a scoped query for another capability
+  gets past it; `keys:`, the key process; `sign_in:`, the sign-in child the browsers are
+  signed in through, as `sign_in/3` takes it. Raises `ArgumentError` on another option,
+  and on an entry of another shape.
   """
-  @spec assert_every_entry_refuses(
-          [module()] | module(),
-          %{String.t() => (String.t() -> any())},
-          keyword()
-        ) :: :ok
+  @spec assert_every_entry_refuses([module()] | module(), %{String.t() => entries()}, keyword()) ::
+          :ok
   def assert_every_entry_refuses(contracts, entries, opts \\ []) when is_map(entries) do
+    opts = Keyword.validate!(opts, scopes: %{}, keys: Keys, sign_in: SignIn)
+
     # `<name>.subscribe` is the application's, granted to it and never in a person's
     # credential, and no door of the host takes it.
     declared =
@@ -225,33 +271,93 @@ defmodule EhosContract.Auth.Testing do
 
     repo = EhosContract.Config.fetch!(:repo)
 
-    for capability <- declared do
-      subject = "ehos-contract-auth-test-#{System.unique_integer([:positive])}"
-      token = credential(subject, declared -- [capability], %{}, opts)
-      before = engine_rows(repo)
-
-      Map.fetch!(entries, capability).(token)
-
-      decisions =
-        repo.query!(
-          "SELECT outcome, reason FROM ehos_contract_auth_decisions " <>
-            "WHERE subject = $1 AND capability = $2",
-          [subject, capability]
-        ).rows
-
-      assert decisions == [["refused", "missing_capability"]],
-             "the entry point for #{capability} did not ask EhosContract.Auth, or it did not " <>
-               "refuse: expected one refused row for a credential without the capability, and " <>
-               "found #{inspect(decisions)}. Is `config :ehos_contract, authorizer: " <>
-               "EhosContract.Auth` set, and does the entry go through EhosContract.dispatch/3 " <>
-               "or EhosContract.query/3?"
-
-      assert engine_rows(repo) == before,
-             "the entry point for #{capability} wrote to the engine's log or to " <>
-               "ehos_contract_commands with a credential that does not grant it"
+    for capability <- declared,
+        entry <- doors!(capability, Map.fetch!(entries, capability)) do
+      refused!(repo, capability, entry, declared -- [capability], opts)
     end
 
     :ok
+  end
+
+  @typedoc "A capability's door, or its doors: see `assert_every_entry_refuses/3`."
+  @type entries :: entry() | [entry(), ...]
+
+  @typedoc "A door that takes a bearer credential, or a page signed in through EHOS."
+  @type entry :: (String.t() -> any()) | {:browser, (String.t() -> any())}
+
+  defp doors!(capability, entries) do
+    entries = if is_list(entries), do: entries, else: [entries]
+
+    valid? =
+      entries != [] and
+        Enum.all?(entries, fn
+          fun when is_function(fun, 1) -> true
+          {:browser, fun} when is_function(fun, 1) -> true
+          _other -> false
+        end)
+
+    unless valid? do
+      raise ArgumentError,
+            "the entry for #{capability} is #{inspect(entries)}: give fn token -> … end, " <>
+              "{:browser, fn browser_token -> … end}, or a list of them"
+    end
+
+    entries
+  end
+
+  defp refused!(repo, capability, entry, granted, opts) do
+    subject = "ehos-contract-auth-test-#{System.unique_integer([:positive])}"
+    scopes = Map.delete(opts[:scopes], capability)
+    before = engine_rows(repo)
+
+    door =
+      case entry do
+        {:browser, fun} ->
+          fun.(sign_in(subject, granted, Keyword.put(opts, :scopes, scopes)))
+          "the browser entry for #{capability}"
+
+        fun ->
+          fun.(credential(subject, granted, scopes, keys: opts[:keys]))
+          "the entry point for #{capability}"
+      end
+
+    decisions =
+      repo.query!(
+        "SELECT outcome, reason FROM ehos_contract_auth_decisions " <>
+          "WHERE subject = $1 AND capability = $2",
+        [subject, capability]
+      ).rows
+
+    if decisions == [], do: flunk(never_asked(door, entry))
+
+    assert ["refused", "missing_capability"] in decisions,
+           "#{door} did not refuse: expected a refused row with missing_capability for a " <>
+             "credential without the capability, and found #{inspect(decisions)}"
+
+    assert engine_rows(repo) == before,
+           "#{door} wrote to the engine's log or to ehos_contract_commands with a " <>
+             "credential that does not grant it"
+  end
+
+  defp never_asked(door, {:browser, _fun}) do
+    "#{door} never asked EhosContract.Auth: no decision was recorded for a browser signed " <>
+      "in without the capability. Is `config :ehos_contract, authorizer: EhosContract.Auth` " <>
+      "set? Then one of these stopped the event before dispatch:\n" <>
+      "  - no session: the page answered 401 or a redirect to sign in, because the test's " <>
+      "session does not hold the token under EhosContract.Auth.Session.session_key/0, or the " <>
+      "page reads another sign-in child than `sign_in:` names\n" <>
+      "  - the event never reached dispatch: the page hides its form from a person without " <>
+      "the capability, so send the event with render_hook/3; or its handle_event/3 does not " <>
+      "go through EhosContract.dispatch/3 or EhosContract.call/3\n" <>
+      "  - an invalid changeset: a submit whose values do not validate stops before dispatch, " <>
+      "so send values that would be valid"
+  end
+
+  defp never_asked(door, _fun) do
+    "#{door} did not ask EhosContract.Auth: no decision was recorded for a credential " <>
+      "without the capability. Is `config :ehos_contract, authorizer: EhosContract.Auth` " <>
+      "set, and does the entry go through EhosContract.dispatch/3, EhosContract.call/3 or " <>
+      "EhosContract.query/3?"
   end
 
   defp signed(subject, capabilities, scopes, opts, claims \\ %{}) do

@@ -105,8 +105,8 @@ end
 For each capability, the check calls its function with a credential that grants each other
 capability. Then it asserts two things:
 
-- `ehos_contract_auth_decisions` has one `refused` row with `missing_capability` for that
-  credential;
+- `ehos_contract_auth_decisions` has at least one `refused` row with `missing_capability` for that
+  credential and that capability;
 - the number of rows in the log of the engine and in `ehos_contract_commands` did not change. The
   check counts the rows: it does not compare their content.
 
@@ -123,6 +123,52 @@ the application, not of a person.
 
 The check proves that each entry point refuses. It does not prove that each path into the domain
 goes through an entry point.
+
+### A page signed in through EHOS
+
+A page behind `EhosContract.Auth.Session` takes no bearer token. It reads the session of the
+browser. Give its entry as `{:browser, fn browser_token -> ... end}`. A capability can take a list
+of entries, such as its route and its page:
+
+```elixir
+"clinic.record_payment" => [
+  fn token -> post_command(token, "clinic.record_payment") end,
+  {:browser,
+   fn browser_token ->
+     {:ok, view, _html} =
+       build_conn()
+       |> Plug.Test.init_test_session(%{EhosContract.Auth.Session.session_key() => browser_token})
+       |> live("/visits/7")
+
+     render_hook(view, "record_payment", %{"amount" => "120.00"})
+   end}
+]
+```
+
+For a browser entry, the check signs a browser in with `sign_in/3`, without the capability. The
+function puts the token in the session of the test, opens the page and sends the event. Each entry
+of a list gets a subject of its own.
+
+Send the event with `render_hook/3`, or submit the form with values that are valid. A page can hide
+its form from a person without the capability. The engine must refuse the event all the same, so
+the test sends it.
+
+A page can also ask for the capability when it mounts, for example to hide a button. `live/2`
+mounts the page two times, so the check finds more than one `refused` row. That is not an error.
+
+If the page reads a scoped query for another capability when it mounts, give the scopes as
+`scopes:`. The check gives them to each credential and each browser. Without them, the query is
+refused with `unscoped_grant` before the test sends the event.
+
+```elixir
+assert_every_entry_refuses(contracts, entries,
+  scopes: %{"clinic.open_visits" => %{"clinic_id" => ["7"]}}
+)
+```
+
+**Result:** the test passes when the page refuses the event. The check counts capabilities, not
+pages. A capability whose page has no entry passes on its other entry, so add an entry for each
+page that issues the command.
 
 ## 4. Sign a browser in
 
@@ -206,7 +252,8 @@ that it ships to those types.
 | `ArgumentError` that tells you to set `pin_keys: true` | `config/test.exs` does not have the line of step 1. Add it. |
 | `ArgumentError`: `pin_keys: true is set where no test runs` | The line of step 1 is in a file that another environment or a release reads. Move it to `config/test.exs`. If the message names `RELEASE_NAME`, `RELEASE_ROOT`, `EHOS_ISSUER` or `EHOS_AUDIENCE`, remove that variable from the environment of `mix test`. |
 | `ArgumentError`: the key process is not running | `EhosContract.Auth` is not in the supervision tree of the test environment. Add it after the repo. |
-| `assert_every_entry_refuses/3` finds no `refused` row | The entry point does not call `EhosContract.dispatch/3` or `EhosContract.query/3`, or the authorizer is not `EhosContract.Auth`. |
+| `assert_every_entry_refuses/3` finds no `refused` row | The entry point does not call `EhosContract.dispatch/3`, `EhosContract.call/3` or `EhosContract.query/3`, or the authorizer is not `EhosContract.Auth`. |
+| `assert_every_entry_refuses/3` finds no row for a browser entry | The page answered 401 or redirected to the sign-in: the token is not in the session under `session_key/0`, or the page reads another sign-in child than `sign_in:` names. Or the event did not reach the engine: send it with `render_hook/3`, and with values that are valid. |
 | A stub has no effect | The stub was made in `setup_all`, which runs in another process. Make it in the test or in `setup`. |
 | `:ehos_unavailable`, or the session plug answers 503 | The stand-in of the sign-in cannot renew. The test moved `EhosContract.Clock` past the 10 minutes of the credential, or asked `Session.credential/3` for another application. |
 
