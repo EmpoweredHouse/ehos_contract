@@ -228,6 +228,7 @@ defmodule EhosContract.Auth.Testing do
   mount that asks as well writes more, once for each time `live/2` mounts it — and the
   engine's log and `ehos_contract_commands` are as they were.
 
+      # post_command/2 and record_payment_on_page/1 are the host's own test helpers.
       assert_every_entry_refuses([Clinic.Contracts.VisitSettlement], %{
         "clinic.record_payment" => [
           &post_command(&1, "clinic.record_payment"),
@@ -343,9 +344,10 @@ defmodule EhosContract.Auth.Testing do
     "#{door} never asked EhosContract.Auth: no decision was recorded for a browser signed " <>
       "in without the capability. Is `config :ehos_contract, authorizer: EhosContract.Auth` " <>
       "set? Then one of these stopped the event before dispatch:\n" <>
-      "  - no session: the page answered 401 or a redirect to sign in, because the test's " <>
-      "session does not hold the token under EhosContract.Auth.Session.session_key/0, or the " <>
-      "page reads another sign-in child than `sign_in:` names\n" <>
+      "  - no session: the page answered 401 or a redirect to sign in, which the entry did " <>
+      "not stop at, because the test's session does not hold the token under " <>
+      "EhosContract.Auth.Session.session_key/0, or the page reads another sign-in child than " <>
+      "`sign_in:` names\n" <>
       "  - the event never reached dispatch: the page hides its form from a person without " <>
       "the capability, so send the event with render_hook/3; or its handle_event/3 does not " <>
       "go through EhosContract.dispatch/3 or EhosContract.call/3\n" <>

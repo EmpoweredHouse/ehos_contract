@@ -102,8 +102,8 @@ test "every entry point refuses a credential without the capability" do
 end
 ```
 
-For each capability, the check calls its function with a credential that grants each other
-capability. Then it asserts two things:
+For each capability, the check calls each of its functions with a credential that grants each
+other capability. Then it asserts two things:
 
 - `ehos_contract_auth_decisions` has at least one `refused` row with `missing_capability` for that
   credential and that capability;
@@ -131,6 +131,7 @@ browser. Give its entry as `{:browser, fn browser_token -> ... end}`. A capabili
 of entries, such as its route and its page:
 
 ```elixir
+# post_command/2 is a helper of your tests, which posts the command as step 3 does
 "clinic.record_payment" => [
   fn token -> post_command(token, "clinic.record_payment") end,
   {:browser,
@@ -253,7 +254,8 @@ that it ships to those types.
 | `ArgumentError`: `pin_keys: true is set where no test runs` | The line of step 1 is in a file that another environment or a release reads. Move it to `config/test.exs`. If the message names `RELEASE_NAME`, `RELEASE_ROOT`, `EHOS_ISSUER` or `EHOS_AUDIENCE`, remove that variable from the environment of `mix test`. |
 | `ArgumentError`: the key process is not running | `EhosContract.Auth` is not in the supervision tree of the test environment. Add it after the repo. |
 | `assert_every_entry_refuses/3` finds no `refused` row | The entry point does not call `EhosContract.dispatch/3`, `EhosContract.call/3` or `EhosContract.query/3`, or the authorizer is not `EhosContract.Auth`. |
-| `assert_every_entry_refuses/3` finds no row for a browser entry | The page answered 401 or redirected to the sign-in: the token is not in the session under `session_key/0`, or the page reads another sign-in child than `sign_in:` names. Or the event did not reach the engine: send it with `render_hook/3`, and with values that are valid. |
+| A browser entry fails with `MatchError` on `{:error, {:redirect, ...}}`, or `live/2` raises on a 401 | The page has no session, and `live/2` failed in the entry before the check could look. The token is not in the session under `session_key/0`, or the page reads another sign-in child than `sign_in:` names. |
+| `assert_every_entry_refuses/3` finds no row for a browser entry | The event did not reach the engine: send it with `render_hook/3`, and with values that are valid. Or an entry that does not stop at a failed `live/2` met a page with no session (the row above). |
 | A stub has no effect | The stub was made in `setup_all`, which runs in another process. Make it in the test or in `setup`. |
 | `:ehos_unavailable`, or the session plug answers 503 | The stand-in of the sign-in cannot renew. The test moved `EhosContract.Clock` past the 10 minutes of the credential, or asked `Session.credential/3` for another application. |
 
