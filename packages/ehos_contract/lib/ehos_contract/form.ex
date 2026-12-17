@@ -27,7 +27,7 @@ defmodule EhosContract.Form do
           ...
 
         {:error, reason} ->
-          changeset = EhosContract.Form.refused(changeset, reason, at: [period_open: :period])
+          changeset = EhosContract.Form.refused(changeset, reason, at: [issued_once: :period])
           assign(socket, :form, to_form(changeset))
       end
 
@@ -386,10 +386,12 @@ defmodule EhosContract.Form do
       field of rows, which `inputs_for` shows nothing at, goes on `:base` with `field:`
       naming it, so it is never shown at an input that is not there;
     * an `EhosContract.Rejection`, a rule of the unit or a constraint of the command that
-      refused it: `{"was refused", validation: :rejected, invariant: name}`, at the field
-      `at:` names for the rule, or at `:base`, the whole form's, when it names none. A
-      rule names no field, and the rejection carries none of the values, so which field
-      it is about is the application's to say;
+      refused it: `{"was refused", validation: :rejected, invariant: name, label: label}`,
+      at the field `at:` names for the rule, or at `:base`, the whole form's, when it names
+      none. `label` is the rule as the contract states it, `label/3`'s answer: the page may
+      show it where it writes no message of its own. A rule names no field, and the
+      rejection carries none of the values, so which field it is about is the
+      application's to say;
     * anything else, a capability the person lacks, an idempotency key, the host failing
       to supply a field, a unit not created yet (`:not_created`), a credential missing
       (`:no_actor`), a capability no contract declares (`:not_found`): the changeset
@@ -399,13 +401,14 @@ defmodule EhosContract.Form do
   `opts`:
 
     * `at:`, a keyword list from a rule's name to the field a rejection on it is shown
-      at: `at: [period_open: :period]`.
+      at: `at: [issued_once: :period]`.
 
   ```elixir
-  {:error, %EhosContract.Rejection{invariant: :period_open}} = EhosContract.call(...)
-  changeset = EhosContract.Form.refused(changeset, reason, at: [period_open: :period])
+  {:error, %EhosContract.Rejection{invariant: :issued_once}} = EhosContract.call(...)
+  changeset = EhosContract.Form.refused(changeset, reason, at: [issued_once: :period])
   changeset.errors
-  #=> [period: {"was refused", [validation: :rejected, invariant: :period_open]}]
+  #=> [period: {"was refused",
+  #=>   [validation: :rejected, invariant: :issued_once, label: "An invoice is issued once"]}]
   ```
 
   Raises `ArgumentError` when `at:` names a field the command does not have.
@@ -417,7 +420,7 @@ defmodule EhosContract.Form do
     # An error the changeset already holds is not put twice: `call/3` reads the params as the
     # changeset does, so a field's problem comes back from it as the changeset found it.
     reason
-    |> refusal_errors(at, shown(changeset))
+    |> refusal_errors(at, shown(changeset), command)
     |> Enum.reject(&(&1 in changeset.errors))
     |> Enum.reduce(%{changeset | action: :insert}, fn {field, {message, keys}}, changeset ->
       Ecto.Changeset.add_error(changeset, field, message, keys)
@@ -433,7 +436,7 @@ defmodule EhosContract.Form do
         do: name
   end
 
-  defp refusal_errors({:invalid, problems}, _at, sent) when is_list(problems) do
+  defp refusal_errors({:invalid, problems}, _at, sent, _command) when is_list(problems) do
     for {field, problem} <- Enum.reverse(problems) do
       {message, keys} = error(problem)
 
@@ -443,13 +446,109 @@ defmodule EhosContract.Form do
     end
   end
 
-  defp refusal_errors(%Rejection{invariant: name}, at, _sent),
+  defp refusal_errors(%Rejection{invariant: name}, at, _sent, command),
     do: [
       {Keyword.get(at, name, @form_error),
-       {"was refused", validation: :rejected, invariant: name}}
+       {"was refused",
+        validation: :rejected, invariant: name, label: refused_label(command, name)}}
     ]
 
-  defp refusal_errors(_not_a_field, _at, _sent), do: []
+  defp refusal_errors(_not_a_field, _at, _sent, _command), do: []
+
+  # The rule's label for a changeset's struct: a command's struct is its contract's
+  # `Commands.X`, so the contract is read off the module. A recorded event's or a query's
+  # struct is refused on no rule, and has none.
+  defp refused_label(command, name) do
+    with [_ | _] = parts <- Module.split(command),
+         ["Commands", _] <- Enum.take(parts, -2),
+         contract = Module.concat(Enum.drop(parts, -2)),
+         true <- Code.ensure_loaded?(contract),
+         true <- function_exported?(contract, :__ehos_contract_model__, 0),
+         %{kind: :contract} = model <- Model.fetch(contract),
+         %{} = declaration <- command_declaration(model, command) do
+      rule_label(model, declaration, name)
+    else
+      _not_a_command -> nil
+    end
+  end
+
+  @doc """
+  The label of the rule `rule`, as the contract states it, when the command refuses on
+  it: an invariant of its unit, among them the one an `actor_is` or a lifecycle's `from:`
+  refuses on, or a constraint of the command. `nil` for a name that is not among the
+  command's `rejects:`.
+
+  The command is given by its contract and its module, as `changeset/4` takes them, or
+  by the capability `EhosContract.call/3` was given, with `contracts:` as `changeset/3`
+  takes it. A page shows the label where it writes no message of its own for a
+  rejection: it is the rule in the context's language, not a message written for the
+  person refused. `refused/3` puts it on the error.
+
+      EhosContract.Form.label(Billing.Contracts.Invoicing, Billing.Contracts.Invoicing.Commands.IssueInvoice, :issued_once)
+      #=> "An invoice is issued once"
+
+      EhosContract.Form.label({:command, "billing.issue_invoice"}, :issued_once)
+      #=> "An invoice is issued once"
+
+  Raises `ArgumentError` for a module that is not a command of the contract, a
+  capability none of the contracts declares as a command, and a capability of another
+  kind: only a command is refused on a rule.
+  """
+  @spec label({:command, String.t()}, atom()) :: String.t() | nil
+  def label(capability, rule), do: label(capability, rule, [])
+
+  @doc """
+  `label/2`'s capability with `contracts:`, or the command by its contract and module.
+  See `label/2`.
+  """
+  @spec label(module(), module(), atom()) :: String.t() | nil
+  @spec label({:command, String.t()}, atom(), keyword()) :: String.t() | nil
+  def label({:command, name}, rule, opts) when is_binary(name) and is_atom(rule) do
+    contracts = Keyword.get_lazy(opts, :contracts, &EhosContract.Registry.contracts/0)
+
+    case Dispatcher.route(contracts, :command, name) do
+      {:ok, model, declaration} ->
+        rule_label(model, declaration, rule)
+
+      {:error, :not_found} ->
+        raise ArgumentError, "no contract among those given declares command #{inspect(name)}"
+    end
+  end
+
+  def label({kind, name}, _rule, _opts) when is_binary(name) do
+    raise ArgumentError,
+          "only a command is refused on a rule, and #{inspect({kind, name})} is not one"
+  end
+
+  def label(contract, command, rule) when is_atom(contract) and is_atom(rule) do
+    model = contract!(contract)
+
+    declaration =
+      command_declaration(model, command) ||
+        raise ArgumentError,
+              "#{inspect(command)} is not a command of #{inspect(model.module)}"
+
+    rule_label(model, declaration, rule)
+  end
+
+  defp command_declaration(model, module),
+    do: Enum.find(model.commands, &(Model.module_for(model, :command, &1.name) == module))
+
+  # A name is unique among what a command rejects on: its unit's invariants, and its own
+  # constraints, which never take an invariant's name (A3, A7).
+  defp rule_label(model, declaration, rule) do
+    if rule in declaration.rejects do
+      unit = Enum.find(model.units, &(&1.name == declaration.unit))
+
+      # The model leaves out an empty list of either.
+      rules = Map.get(declaration, :constraints, []) ++ Map.get(unit, :invariants, [])
+
+      Enum.find_value(rules, fn
+        %{name: ^rule, label: label} -> label
+        _other -> nil
+      end)
+    end
+  end
 
   defp at!(command, at) do
     known = command |> struct() |> Map.keys()

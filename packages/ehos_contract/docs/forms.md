@@ -269,7 +269,8 @@ A rule of a unit names no field. So `refused/3` puts a rejection on `:base`, the
 form. To show it at a field, name the field:
 `refused(changeset, reason, at: [issued_once: :period])`.
 
-**Result:** if the invoice was issued before, the page shows the rejection `issued_once`.
+**Result:** if the invoice was issued before, the form holds the rejection `issued_once`, with the
+label of its rule: "An invoice is issued once".
 
 ## Write the messages from the reasons
 
@@ -278,6 +279,14 @@ not from the text of the error.
 
 `<.input>` shows the errors of its field through `translate_error/1` of `CoreComponents`. Write the
 messages in that function. Then `<.input>` and the errors on `:base` show the same words.
+
+A rejection also holds `label:`, the rule as the contract states it, in the language of the
+context. Show the label when you write no message for the rule. The label states the rule. It is
+not a message to the person, so write a message where the person needs other words.
+`EhosContract.Form.label/3` gives the same label for a page that shows a rejection without a form.
+
+An invariant of a domain value has no label on its error. Two values can have invariants with the
+same name, so write the message for each invariant of a value.
 
 `translate_error/1` shows the errors of each form of the application. So match only the reasons of
 the engine. Rename the generated function, and call it for each other error:
@@ -289,6 +298,7 @@ def translate_error({_message, opts} = error) do
     {:type, _} -> "This is not a valid value"
     {:invariant, :written_as_month} -> "Write the month as YYYY-MM"
     {:rejected, :issued_once} -> "This invoice was already issued"
+    {:rejected, _} -> opts[:label] || generated_translate_error(error)
     {:unknown, _} -> "Nothing of that name exists"
     _other -> generated_translate_error(error)
   end
@@ -331,7 +341,7 @@ defp notice(socket, _other), do: put_flash(socket, :error, "The invoice was not 
 | `{"is invalid", validation: :type}` | A value does not have its declared type, or is not a member of its enum. |
 | `{"is invalid", validation: :invariant, invariant: name}` | A domain value breaks its invariant `name`. For a value with fields as a whole, the error is on the `:base` of its row. |
 | `{"does not exist", validation: :unknown}` | Dispatch found no entity that the field names. `refused/3` puts this error. |
-| `{"was refused", validation: :rejected, invariant: name}` | Dispatch rejected the command on the invariant of the unit, or on the constraint of the command, `name`. The error is at the field that `at:` names, or at `:base`. `refused/3` puts this error. |
+| `{"was refused", validation: :rejected, invariant: name, label: label}` | Dispatch rejected the command on the invariant of the unit, or on the constraint of the command, `name`. `label` is the rule as the contract states it. The error is at the field that `at:` names, or at `:base`. `refused/3` puts this error. |
 | `{"is invalid", validation: :generated \| :supplied}` | The command carried a field that dispatch generates or the host supplies. This is a mistake of the page, not of the person. `refused/3` puts this error. |
 
 **Result:** the person reads each error in the language of the application.
