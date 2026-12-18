@@ -228,6 +228,9 @@ defmodule EhosContract.Auth.Testing do
   mount that asks as well writes more, once for each time `live/2` mounts it — and the
   engine's log and `ehos_contract_commands` are as they were.
 
+  A row from the mount counts the same as one from the event: on a page that asks at mount,
+  the check passes even if the entry never sends its event. The entry has to send it.
+
       # post_command/2 and record_payment_on_page/1 are the host's own test helpers.
       assert_every_entry_refuses([Clinic.Contracts.VisitSettlement], %{
         "clinic.record_payment" => [

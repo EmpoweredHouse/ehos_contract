@@ -157,6 +157,10 @@ the test sends it.
 A page can also ask for the capability when it mounts, for example to hide a button. `live/2`
 mounts the page two times, so the check finds more than one `refused` row. That is not an error.
 
+The check cannot tell the rows of the mount from the row of the event. On such a page it passes
+even when the test never sends the event, or when the event's handler stops before it asks. So
+the test must send the event: the check does not catch a test that forgets to.
+
 If the page reads a scoped query for another capability when it mounts, give the scopes as
 `scopes:`. The check gives them to each credential and each browser. Without them, the query is
 refused with `unscoped_grant` before the test sends the event.
