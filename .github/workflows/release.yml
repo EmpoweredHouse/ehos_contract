@@ -67,7 +67,7 @@ jobs:
       # On a push, the commit the run was started for, which is checked against what the tag names
       # now; by hand, the commit asked for. All of history, to check that it is on main. No token
       # is left in .git/config: the dependencies' code runs while they compile.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'push' && github.sha || inputs.ref }}
           fetch-depth: 0
@@ -115,7 +115,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: parse-changelog@0.6.17
 
@@ -229,7 +229,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: ${{ runner.temp }}/release/
@@ -264,12 +264,12 @@ jobs:
     permissions:
       contents: write # creates the release
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
           path: ${{ runner.temp }}/release
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.docs.outputs.name }}
           path: ${{ runner.temp }}/docs
