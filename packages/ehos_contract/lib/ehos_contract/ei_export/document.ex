@@ -61,7 +61,8 @@ defmodule EhosContract.EiExport.Document do
   `ei: :ehos_person`).
 
   **Format.** A hash of what a row of the view is: its fields' names, types, referents,
-  pseudonym domains, enum members and nullability, its key and its document form. A
+  pseudonym domains, enum members, nullability and whether each is personal, its key and
+  its document form. A
   label does not move it. Each page the export serves carries it, and a cursor of another
   format is refused, so EHOS compares the two and never computes it.
 
@@ -199,6 +200,7 @@ defmodule EhosContract.EiExport.Document do
     %{
       "name" => Atom.to_string(field.name),
       "nullable" => field.optional or field.personal,
+      "personal" => field.personal,
       "tree" => shape(field.tree)
     }
   end

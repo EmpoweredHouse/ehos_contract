@@ -222,7 +222,7 @@ defmodule EhosContract.EiExportDocumentTest do
     assert build([blocked])["untyped_ids"] == []
   end
 
-  test "a label moves no format; a type, a referent, a mark or nullability does" do
+  test "a label moves no format; a type, a referent, a mark, nullability or personal data does" do
     base = Document.build(@domain, [contract([read_model(fields())])])
     format = fn document -> hd(document["views"])["format"] end
 
@@ -242,6 +242,13 @@ defmodule EhosContract.EiExportDocumentTest do
     ]
 
     for fields <- changed, do: refute(format.(build([read_model(fields)])) == format.(base))
+
+    # An optional field that leaves and becomes personal: nullable before and after, so
+    # only the field's being personal tells an approval apart.
+    note = &List.replace_at(fields(), 4, member(:note, :note_text, [ei: :allowed] ++ &1))
+    optional = build([read_model(note.(optional: true))])
+    personal = build([read_model(note.(optional: true, personal: :member_id))])
+    refute format.(personal) == format.(optional)
   end
 
   test "a label with a control or invisible character is refused" do
