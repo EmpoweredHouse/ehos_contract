@@ -129,14 +129,14 @@ defmodule EhosContract.Subscription do
         %{version: version} = row when version == consumer.version ->
           row
 
-        # A read model replays with the code that registered it: one whose replay a
-        # version change interrupts is rebuilt with the new code, or it would go on from
-        # where the old code stopped and miss what the new code takes before it (#808).
+        # A read model of another version is rebuilt with the new code, also one whose
+        # replay a deploy interrupts: going on from where the old code stopped, it would
+        # miss what the new code takes before that position (#808).
         row when consumer.kind == :read_model ->
           repo.update!(SubscriptionRecord.changeset(row, %{status: "stale", resume_status: nil}))
 
         %{status: status} = row
-        when consumer.kind in [:read_model, :process_manager] and status != "rebuilding" ->
+        when consumer.kind == :process_manager and status != "rebuilding" ->
           repo.update!(SubscriptionRecord.changeset(row, %{status: "stale", resume_status: nil}))
 
         row ->
