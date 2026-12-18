@@ -66,6 +66,11 @@ In a read model that leaves, the compiler refuses
 - a field of the key that does not leave. The reader could not tell the rows apart;
 - a field with `ei: :ehos_person` that holds anything but an `:id` or a `:string`.
 
+The compiler `:ehos_contract` makes these checks, and the checks of a document below. An
+application can compile without that compiler. The export then applies the same rules when it
+serves a page. A read model that the compiler would refuse does not leave, and the export document
+gives `"refused"` as the reason. A title that the compiler would refuse is not shown.
+
 ## How is a read model read as documents?
 
 A read model with `ei: :document` is also read as documents. A document is a row with its title,
