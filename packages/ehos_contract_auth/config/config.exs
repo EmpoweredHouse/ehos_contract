@@ -8,7 +8,9 @@ import Config
 # `EhosContract.Auth.child_spec/1` compares the audience with their domains at boot.
 config :ehos_contract,
   repo: EhosContract.Auth.TestRepo,
-  applications: [:ehos_contract_auth]
+  applications: [:ehos_contract_auth],
+  # The suite's page dispatches with a credential (`EhosContract.Auth.TestHost`).
+  authorizer: EhosContract.Auth
 
 config :ehos_contract_auth,
   ecto_repos: [EhosContract.Auth.TestRepo, EhosContract.Auth.CommitRepo]
@@ -40,5 +42,14 @@ config :ehos_contract_auth, EhosContract.Auth.CommitRepo,
   database: "ehos_contract_auth_test_commits",
   priv: "priv/test_repo",
   pool_size: 10
+
+# The page `EhosContract.Auth.Testing.assert_every_entry_refuses/3`'s browser entries drive.
+config :ehos_contract_auth, EhosContract.Auth.TestHost.Endpoint,
+  url: [host: "localhost"],
+  secret_key_base: String.duplicate("a", 64),
+  live_view: [signing_salt: "ehos-contract-auth-test-salt"],
+  server: false
+
+config :phoenix, :json_library, Jason
 
 config :logger, level: :warning
