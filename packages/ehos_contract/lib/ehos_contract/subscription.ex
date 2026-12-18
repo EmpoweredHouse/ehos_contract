@@ -129,9 +129,10 @@ defmodule EhosContract.Subscription do
         %{version: version} = row when version == consumer.version ->
           row
 
-        # An ordered read model replays with the code that registered it: one whose
-        # replay a version change interrupts is rebuilt with the new code (#808).
-        row when consumer.kind == :read_model and consumer.delivery == :at_least_once ->
+        # A read model replays with the code that registered it: one whose replay a
+        # version change interrupts is rebuilt with the new code, or it would go on from
+        # where the old code stopped and miss what the new code takes before it (#808).
+        row when consumer.kind == :read_model ->
           repo.update!(SubscriptionRecord.changeset(row, %{status: "stale", resume_status: nil}))
 
         %{status: status} = row

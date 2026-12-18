@@ -158,6 +158,16 @@ defmodule EhosContract.ReadModelStateTest do
       register(@lines)
       assert %SubscriptionRecord{status: "stale", version: "another"} = row(@lines)
     end
+
+    test "an inline read model's replay a deploy interrupts is stale, to be redone" do
+      open()
+      register(@balances)
+      set(@balances, status: "rebuilding", version: "another")
+
+      register(@balances)
+      assert %SubscriptionRecord{status: "stale", version: "another"} = row(@balances)
+      assert state(@balances) == :stale
+    end
   end
 
   describe "the first drain of a test" do
