@@ -235,14 +235,14 @@ defmodule EhosContract.EiExportFieldsTest do
       assert v.untyped_ids == [] and v.unit_ids == []
     end
 
-    test "an id nobody typed is a pseudonym of its own, listed with its path" do
+    test "an id nobody typed is a pseudonym in the one domain of untyped ids, listed with its path" do
       card = value(:card, nil, fields: [member(:serial, :plain_id)])
       v = view([{:membership_id, :id, []}, {:card, :card, []}], [], [card])
 
-      assert [{[], %{pseudonym: "untyped:member_directory.membership_id"}}] =
+      assert [{[], %{pseudonym: "untyped:id"}}] =
                Fields.leaves(field(v, :membership_id).tree)
 
-      assert [{[:serial], %{pseudonym: "untyped:member_directory.card"}}] =
+      assert [{[:serial], %{pseudonym: "untyped:id"}}] =
                Fields.leaves(field(v, :card).tree)
 
       assert v.untyped_ids == [

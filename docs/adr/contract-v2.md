@@ -1906,6 +1906,14 @@ the person's.
 > computes the pseudonym. An identifier nobody typed leaves as a pseudonym of its own, unless the field says
 > `ei: :allowed`. See #808.
 
+> **18 December 2026 — two corrections to the note above (#808).** An identifier nobody typed leaves as a
+> pseudonym in one domain for the whole application, `untyped:id`, not in one per read model and field: with one
+> per field the same id had a different pseudonym in each read model, so the read models did not join in EI. The
+> price is accepted: equal values of two untyped identifiers link across read models, also where one holds a
+> person's identifier nobody typed. And EI erases nothing: its tables and what it derives have no erasure path,
+> and the design accepts that. What the application erases stops leaving, since the export serves no page of a
+> read model that has not yet forgotten an erased subject; what EI took before stays in EI. See #808.
+
 ## 15. Integration hooks — designed, not built
 
 - `public: true` marks an event as published language: a stable subject such as

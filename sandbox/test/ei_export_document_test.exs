@@ -20,7 +20,7 @@ defmodule EhosContractHost.EiExportDocumentTest do
 
     assert for(f <- view["fields"], do: {f["name"], f["exit"], f["schema"]["x-ehos-pseudonym"]}) ==
              [
-               {"membership_id", "pseudonym", "untyped:lending_member_directory.membership_id"},
+               {"membership_id", "pseudonym", "untyped:id"},
                {"member_id", "pseudonym", "member"}
              ]
 

@@ -32,15 +32,18 @@ defmodule EhosContract.EiExport.Fields do
   # - of the subject its referent's entity identifies (an entity's `subject:`);
   # - not at all, when its referent is a unit of the domain's contracts: listed in
   #   `unit_ids` for the review;
-  # - of `untyped:<view>.<field>`, when it is an id with none of these, so that nobody's
-  #   id leaves in clear because nobody typed it; plain under `ei: :allowed`. Either way
-  #   listed in `untyped_ids`.
+  # - of `untyped:id`, when it is an id with none of these, so that nobody's id leaves in
+  #   clear because nobody typed it; plain under `ei: :allowed`. Either way listed in
+  #   `untyped_ids`. One domain for the application, so that equal ids in two views have
+  #   equal pseudonyms and the views join: equal values of two untyped ids link, even
+  #   where one of them holds a person's id nobody typed.
   #
   # Anything else leaves plain.
   @moduledoc false
 
   @built_in EhosContract.Domain.Rules.built_in_types()
   @person "ehos.person"
+  @untyped "untyped:id"
 
   @typedoc "A node of what a field sends: a leaf, a list of one, or a value of members."
   @type tree :: leaf() | %{kind: :list, items: tree()} | composite()
@@ -137,7 +140,7 @@ defmodule EhosContract.EiExport.Fields do
       end
 
     called = name || Atom.to_string(read_model.name)
-    fields = Enum.map(read_model.fields, &field(&1, called, scope))
+    fields = Enum.map(read_model.fields, &field(&1, scope))
 
     %{
       contract: contract.id,
@@ -232,7 +235,7 @@ defmodule EhosContract.EiExport.Fields do
 
   # --- a field ----------------------------------------------------------------------
 
-  defp field(field, view, scope) do
+  defp field(field, scope) do
     mark = Map.get(field, :ei)
     personal? = Map.get(field, :personal) != nil
 
@@ -254,7 +257,7 @@ defmodule EhosContract.EiExport.Fields do
         walked == :blocked -> {nil, :blocked}
         personal? and mark not in [:allowed, :ehos_person] -> {nil, :personal}
         walked == :absent -> {nil, :absent}
-        true -> {exits(walked, mark, scope, "untyped:#{view}.#{field.name}"), nil}
+        true -> {exits(walked, mark, scope), nil}
       end
 
     Map.merge(resolved, %{tree: tree, because: because})
@@ -337,7 +340,7 @@ defmodule EhosContract.EiExport.Fields do
 
   # --- how each leaf leaves ---------------------------------------------------------
 
-  defp exits(%{kind: :leaf} = leaf, mark, scope, untyped) do
+  defp exits(%{kind: :leaf} = leaf, mark, scope) do
     entity_subject =
       with name when name != nil <- leaf.refers_to,
            %{} = entity <- Map.get(scope.entities, name),
@@ -350,18 +353,18 @@ defmodule EhosContract.EiExport.Fields do
         entity_subject != nil -> {Atom.to_string(entity_subject), nil}
         leaf.refers_to != nil and MapSet.member?(scope.units, leaf.refers_to) -> {nil, :unit}
         leaf.type == :id and leaf.refers_to == nil and mark == :allowed -> {nil, :untyped}
-        leaf.type == :id and leaf.refers_to == nil -> {untyped, :untyped}
+        leaf.type == :id and leaf.refers_to == nil -> {@untyped, :untyped}
         true -> {nil, nil}
       end
 
     Map.merge(leaf, %{pseudonym: pseudonym, listed: listed})
   end
 
-  defp exits(%{kind: :list, items: items} = list, mark, scope, untyped),
-    do: %{list | items: exits(items, mark, scope, untyped)}
+  defp exits(%{kind: :list, items: items} = list, mark, scope),
+    do: %{list | items: exits(items, mark, scope)}
 
-  defp exits(%{kind: :composite, members: members} = composite, mark, scope, untyped) do
-    members = Enum.map(members, &%{&1 | tree: exits(&1.tree, mark, scope, untyped)})
+  defp exits(%{kind: :composite, members: members} = composite, mark, scope) do
+    members = Enum.map(members, &%{&1 | tree: exits(&1.tree, mark, scope)})
     %{composite | members: members}
   end
 

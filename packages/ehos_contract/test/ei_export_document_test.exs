@@ -162,7 +162,7 @@ defmodule EhosContract.EiExportDocumentTest do
     assert schema["member_id"]["x-ehos-pseudonym"] == "member"
     assert schema["member_id"]["x-ehos-contract-refers-to"] == "member"
     assert schema["handled_by"]["x-ehos-pseudonym"] == "ehos.person"
-    assert schema["membership_id"]["x-ehos-pseudonym"] == "untyped:member_directory.membership_id"
+    assert schema["membership_id"]["x-ehos-pseudonym"] == "untyped:id"
     assert schema["loan_id"]["x-ehos-contract-refers-to"] == "loan"
     refute Map.has_key?(schema["loan_id"], "x-ehos-pseudonym")
 

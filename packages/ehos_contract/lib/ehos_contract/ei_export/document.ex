@@ -52,8 +52,8 @@ defmodule EhosContract.EiExport.Document do
   **Fields.** Only what leaves, in declaration order. `schema` is the field's JSON Schema
   as EHOS takes it, in the keywords its reader accepts: a leaf that carries
   `x-ehos-pseudonym` leaves as a pseudonym in that domain, which is an application's
-  subject, `ehos.person` for an EHOS person's `sub`, or `untyped:<view>.<field>` for an
-  identifier nobody typed; a leaf without one leaves as it is. `exit` is `"pseudonym"`
+  subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
+  nobody typed, one domain for the whole application; a leaf without one leaves as it is. `exit` is `"pseudonym"`
   when a leaf of the field carries the marker, `"plain"` otherwise. `personal_allowed`
   says a personal field leaves because the field says so (`ei: :allowed` or
   `ei: :ehos_person`).

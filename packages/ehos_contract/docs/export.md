@@ -46,8 +46,11 @@ entity :customer, "Customer", context: :rentals, identity: :customer_id, subject
 ```
 
 - its field has `ei: :ehos_person`;
-- it is an `:id` that refers to nothing. Nobody said whose id it is, so it leaves as a pseudonym of
-  its own. Give it a referent, or `ei: :allowed` to let it leave as it is.
+- it is an `:id` that refers to nothing. Nobody said whose id it is, so it leaves as a pseudonym in
+  `untyped:id`, one domain for the whole application. The same id has the same pseudonym in every
+  read model, so the read models join in EI. Two untyped ids with equal values link too, even when
+  one of them holds a person's id that nobody typed. Give it a referent, or `ei: :allowed` to let it
+  leave as it is.
 
 An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one, so
 that the person who approves the export sees it.
@@ -83,7 +86,10 @@ The reader gets `503 not_ready` when the read model does not hold its log: it is
 failing. An ordered read model with a personal field that leaves gets it too until it has taken
 each erasure of the log. A page that waits more than 2 seconds for a lock, or whose query runs past
 10 seconds, gets it as `busy`, so that it never holds up a rebuild. The reader starts its scan again
-later. EI deletes nothing until a scan ends.
+later.
+
+What the application erases stops leaving: a page shows a row as its read model holds it after
+`forget/2`. What EI took before stays in EI, which erases nothing.
 
 ## What does the export document say?
 

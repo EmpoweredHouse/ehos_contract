@@ -185,14 +185,16 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
   person's `sub`. Ask whoever answers for the data; do not pick `ei: :allowed` to make it compile.
 - Every key field leaves, or the read model does not compile (`P8`): EI tells rows apart by it.
 - Give an id a referent. `{:id, :entity}` of an entity whose `subject:` names a subject leaves as
-  that subject's pseudonym; a bare `:id` leaves as a pseudonym of its own, and the export document
-  lists it for the person who approves the export.
+  that subject's pseudonym. A bare `:id` leaves as a pseudonym in `untyped:id`, one domain for the
+  whole application, so equal ids join across read models, a person's id among them; the export
+  document lists it for the person who approves the export.
 - `ei: :document`, with a `title:` that leaves as one plain value and a `label:` on each field that
   leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
   the same referent are refused.
 - No mark moves the contract's version, so none rebuilds the read model.
 - An ordered read model that sends a personal field is not served to the reader until it has taken
-  each erasure in the log; its `forget/2` is what it takes it with.
+  each erasure in the log; its `forget/2` is what it takes it with. What EI took before stays in
+  EI, which erases nothing.
 
 `mix ehos_contract.ei_export --domain <name>` writes what leaves. Read the read model's entry before
 the pull request, and say in it what now leaves that did not.

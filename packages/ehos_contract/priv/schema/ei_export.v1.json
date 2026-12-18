@@ -324,9 +324,9 @@
           }
         },
         "x-ehos-pseudonym": {
-          "description": "The domain EHOS hashes the value in: an application's subject, ehos.person for an EHOS person's sub, or untyped:<view>.<field> for an identifier nobody typed.",
+          "description": "The domain EHOS hashes the value in: an application's subject, ehos.person for an EHOS person's sub, or untyped:id for an identifier nobody typed, one domain for the whole application.",
           "type": "string",
-          "pattern": "^([a-z][a-z0-9_]*|ehos\\.person|untyped:[A-Za-z_][A-Za-z0-9_]*\\.[a-z][a-z0-9_]*)$"
+          "pattern": "^([a-z][a-z0-9_]*|ehos\\.person|untyped:id)$"
         }
       }
     },
