@@ -399,9 +399,13 @@ defmodule EhosContract do
   the contracts declares as that kind, `{:error, :no_actor}` without a credential,
   and, once the caller may, `{:error, :not_an_object}` and
   `{:error, :correlation_id_is_not_a_uuid}`.
+
+  `{:query, "ehos_export"}` is a query that no contract declares. EHOS's reader asks it
+  for a page of a read model that the application exports. The answer is `{:ok, page}`,
+  a map, or `{:error, reason}` with a reason that `EhosContract.EiExport` lists.
   """
   @spec call(call(), term(), keyword() | map()) ::
-          {:ok, EhosContract.Receipt.t() | [struct()] | struct() | nil}
+          {:ok, EhosContract.Receipt.t() | [struct()] | struct() | map() | nil}
           | {:error,
              EhosContract.Rejection.t()
              | refusal()
@@ -409,7 +413,8 @@ defmodule EhosContract do
              | :not_found
              | :no_actor
              | :not_an_object
-             | :correlation_id_is_not_a_uuid}
+             | :correlation_id_is_not_a_uuid
+             | EhosContract.EiExport.reason()}
   defdelegate call(call, input, opts), to: EhosContract.Dispatcher
 
   @doc """

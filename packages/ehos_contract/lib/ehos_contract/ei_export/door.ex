@@ -42,18 +42,8 @@ defmodule EhosContract.EiExport.Door do
   @page_timeout 10_000
   @lock_timeout 2_000
 
-  @type reason ::
-          :no_actor
-          | :not_found
-          | :invalid_kind
-          | :invalid_limit
-          | :invalid_cursor
-          | :format_changed
-          | {:not_ready, :rebuilding | :stale | :failing | :forgetting | :busy}
-          | Authorizer.reason()
-
   @doc false
-  @spec call(term(), keyword()) :: {:ok, map()} | {:error, reason()}
+  @spec call(term(), keyword()) :: {:ok, map()} | {:error, EhosContract.EiExport.reason()}
   def call(input, opts) do
     with {:ok, actor} <- credential(Keyword.get(opts, :actor)),
          :ok <- holds(actor),

@@ -58,6 +58,17 @@ defmodule EhosContract.EiExport do
 
   @capability "ehos_export"
 
+  @typedoc "Why the export answers no page: the table above."
+  @type reason ::
+          :no_actor
+          | :not_found
+          | :invalid_kind
+          | :invalid_limit
+          | :invalid_cursor
+          | :format_changed
+          | {:not_ready, :rebuilding | :stale | :failing | :forgetting | :busy}
+          | EhosContract.Authorizer.reason()
+
   @doc """
   The capability of EHOS's reader, `"ehos_export"`. No declaration has it: it has no dot,
   so no capability a contract derives can equal it, and no role of a domain grants it.
