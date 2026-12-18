@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Added
-body: 'EHOS''s reader can also read a read model marked `ei: :document` as documents (`"kind" => "documents"` of `ehos_export`). Each row has its `title:` and its label. Each field that it sends has its `label:`. An enum shows the label of its member. A reference shows the title of the document that it names. The compiler refuses a document view that EHOS cannot show as a document (P9).'
+body: 'EHOS''s reader can also read a read model marked `ei: :document` as documents (`"kind" => "documents"` of `ehos_export`). Each row has its `title:` and its label. Each field that it sends has its `label:`. An enum shows the label of its member. A reference shows the title of the document that it names. The `Authorizer` makes one more decision for each view that a page takes titles from. The compiler refuses a document view that EHOS cannot show as a document (P9).'
 time: 2026-12-16T17:00:00.000000+01:00
 custom:
     Breaking: "No"

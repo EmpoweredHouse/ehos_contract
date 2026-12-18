@@ -90,9 +90,10 @@ the call is on:
 
 ## What does it cost?
 
-Each call that gets to the package writes 1 row: 1 `INSERT`. For a query, it is the only write that
-the package and the engine make. The code of the query can write more.
-Plan for 1 more write for each call.
+Each call that gets to the package writes 1 row: 1 `INSERT`. A page of documents for EHOS's reader
+writes 1 more row for each view that it takes titles from. For a query, these rows are the only writes
+that the package and the engine make. The code of the query can write more. Plan for 1 more write
+for each call.
 
 The table has the index of its primary key, and 2 other indexes: on `decided_at`, and on `subject`
 and `decided_at`.
