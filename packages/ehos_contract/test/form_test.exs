@@ -432,15 +432,30 @@ defmodule EhosContract.FormTest do
     end
 
     test "puts a rejection at the field at: names for its rule, or on the whole form" do
-      rejection = %EhosContract.Rejection{invariant: :period_open}
+      rejection = %EhosContract.Rejection{invariant: :issued_once}
+      label = "An invoice is issued once"
 
-      assert Form.refused(changeset(@sent), rejection, at: [period_open: :period]).errors == [
-               period: {"was refused", [validation: :rejected, invariant: :period_open]}
+      assert Form.refused(changeset(@sent), rejection, at: [issued_once: :period]).errors == [
+               period:
+                 {"was refused", [validation: :rejected, invariant: :issued_once, label: label]}
              ]
 
       assert Form.refused(changeset(@sent), rejection).errors == [
-               base: {"was refused", [validation: :rejected, invariant: :period_open]}
+               base:
+                 {"was refused", [validation: :rejected, invariant: :issued_once, label: label]}
              ]
+    end
+
+    test "gives a rejection the label of the rule it names: the unit's invariant or the command's constraint" do
+      on = &Form.refused(changeset(@sent), %EhosContract.Rejection{invariant: &1}).errors
+
+      assert [base: {"was refused", keys}] = on.(:due_after_period)
+      assert keys[:label] == "An invoice falls due after its period"
+
+      # A rule the command does not reject on has no label to give: the rejection was
+      # built by hand, since dispatch refuses a decision on such a rule.
+      assert [base: {"was refused", keys}] = on.(:x)
+      assert keys[:label] == nil
     end
 
     test "leaves what is no field's to the page, the action set so the form shows it" do
@@ -455,7 +470,7 @@ defmodule EhosContract.FormTest do
     test "keeps the errors the changeset already holds" do
       changeset =
         changeset(%{@sent | "lines" => "two"})
-        |> Form.refused(%EhosContract.Rejection{invariant: :period_open})
+        |> Form.refused(%EhosContract.Rejection{invariant: :issued_once})
 
       assert Keyword.keys(changeset.errors) == [:base, :lines]
     end
@@ -463,6 +478,60 @@ defmodule EhosContract.FormTest do
     test "raises when at: names a field the command does not have" do
       assert_raise ArgumentError, ~r/at: takes a keyword list/, fn ->
         Form.refused(changeset(@sent), %EhosContract.Rejection{invariant: :x}, at: [x: :customer])
+      end
+    end
+  end
+
+  describe "label/3" do
+    test "is the label of the rule a command is refused on, by its contract and module" do
+      assert Form.label(Invoicing, IssueInvoice, :issued_once) ==
+               "An invoice is issued once"
+
+      assert Form.label(Invoicing, IssueInvoice, :due_after_period) ==
+               "An invoice falls due after its period"
+    end
+
+    test "is the same by the capability call/3 was given" do
+      assert Form.label({:command, "form_rig.issue_invoice"}, :due_after_period,
+               contracts: @contracts
+             ) == "An invoice falls due after its period"
+    end
+
+    test "is the invariant an actor_is or a lifecycle refuses on" do
+      assert Form.label(
+               PersonRig.Desk,
+               PersonRig.Desk.Commands.ResolveTicket,
+               :only_its_assignee_resolves
+             ) == "A ticket is resolved by the clerk it is assigned to"
+
+      assert Form.label(
+               LifecycleRig.Visits,
+               LifecycleRig.Visits.Commands.CloseVisit,
+               :only_an_open_visit
+             ) == "Only a visit in progress is closed"
+    end
+
+    test "is nil for a rule the command does not reject on, though its unit declares it" do
+      assert Form.label(Invoicing, IssueInvoice, :no_such_rule) == nil
+
+      assert Form.label(
+               LifecycleRig.Visits,
+               LifecycleRig.Visits.Commands.CloseVisit,
+               :only_a_booked_visit
+             ) == nil
+    end
+
+    test "refuses what is not a command of the contract" do
+      assert_raise ArgumentError, ~r/is not a command of/, fn ->
+        Form.label(Invoicing, FormRig.Invoicing.Events.InvoiceIssued, :issued_once)
+      end
+
+      assert_raise ArgumentError, ~r/no contract among those given declares command/, fn ->
+        Form.label({:command, "nobody.nothing"}, :issued_once, contracts: @contracts)
+      end
+
+      assert_raise ArgumentError, ~r/only a command is refused on a rule/, fn ->
+        Form.label({:query, "form_rig.anything"}, :issued_once, contracts: @contracts)
       end
     end
   end

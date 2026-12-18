@@ -17,24 +17,40 @@ defmodule FormRig.Line do
 end
 
 defmodule FormRig.InvoiceDecider do
-  @moduledoc "**Invented.** The decider of `FormRig.Invoicing`'s invoice: it issues what it is asked."
+  @moduledoc """
+  **Invented.** The decider of `FormRig.Invoicing`'s invoice: it issues what it is asked,
+  once, and not when it falls due before its period is over.
+  """
 
   use FormRig.Invoicing, aggregate: :invoice
 
   @impl true
-  def issue_invoice(%IssueInvoice{} = c, _state),
-    do:
-      emit(%InvoiceIssued{
-        invoice_id: c.invoice_id,
-        period: c.period,
-        amount: c.amount,
-        lines: c.lines,
-        method: c.method,
-        due_on: c.due_on,
-        paid: c.paid,
-        sent_at: c.sent_at,
-        note: c.note,
-        items: c.items,
-        billing_address: c.billing_address
-      })
+  def issue_invoice(%IssueInvoice{}, %State{issued: true}), do: reject(:issued_once)
+
+  def issue_invoice(%IssueInvoice{} = c, _state) do
+    if Date.compare(c.due_on, period_end(c.period)) != :gt,
+      do: reject(:due_after_period),
+      else:
+        emit(%InvoiceIssued{
+          invoice_id: c.invoice_id,
+          period: c.period,
+          amount: c.amount,
+          lines: c.lines,
+          method: c.method,
+          due_on: c.due_on,
+          paid: c.paid,
+          sent_at: c.sent_at,
+          note: c.note,
+          items: c.items,
+          billing_address: c.billing_address
+        })
+  end
+
+  @impl true
+  def evolve(state, %InvoiceIssued{}), do: %{state | issued: true}
+
+  defp period_end(period) do
+    [year, month] = period |> String.split("-") |> Enum.map(&String.to_integer/1)
+    Date.new!(year, month, 1) |> Date.end_of_month()
+  end
 end
