@@ -126,7 +126,7 @@ defmodule EhosContract.EiExport.Fields do
 
     for contract <- Enum.sort_by(contracts, & &1.id),
         read_model <- Enum.sort_by(contract.read_models, & &1.name),
-        do: served(view(contract, read_model, scope))
+        do: served(view(contract, read_model, scope), contracts)
   end
 
   @doc """
@@ -136,7 +136,8 @@ defmodule EhosContract.EiExport.Fields do
   string (`problems/2`); and a title that is not one plain value of no one's personal
   data (`title_problem/1`). A host may compile without that check, so what it would
   refuse does not leave here either: such a view is not exportable, `because: :refused`,
-  and such a title is not shown.
+  and such a title is not shown. The compiler's other checks of a document, a label on
+  each field and one document view for each referent, are not held here.
   """
   @spec served(view()) :: view()
   def served(%{exportable: true} = view) do
@@ -153,6 +154,31 @@ defmodule EhosContract.EiExport.Fields do
   end
 
   def served(view), do: view
+
+  @doc """
+  `view` as `served/1` gives it, and not exportable either when another read model of
+  `contracts`, the application's, keeps its rows in the same table, compared without
+  case, which the compiler also refuses: the table would not say whose rows it holds.
+  """
+  @spec served(view(), [map()]) :: view()
+  def served(view, contracts) do
+    served = served(view)
+
+    if served.exportable and shared?(view.name, contracts),
+      do: %{served | exportable: false, because: :refused},
+      else: served
+  end
+
+  defp shared?(table, contracts) do
+    owners =
+      for c <- contracts,
+          r <- c.read_models,
+          is_binary(Map.get(r, :table)),
+          String.downcase(r.table) == String.downcase(table),
+          do: r
+
+    length(owners) > 1
+  end
 
   @doc """
   What the compiler refuses in `field` of `view`, a view that leaves: `{:free_text,

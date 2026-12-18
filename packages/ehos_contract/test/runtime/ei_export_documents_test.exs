@@ -44,6 +44,21 @@ defmodule EhosContract.EiExportDocumentsTest do
   defp attribute(document, field),
     do: Enum.find(document["attributes"], &(&1["field"] == field))
 
+  # ExportRig.Loans as an application compiled without the compiler :ehos_contract has
+  # it, with `change` made to its read model `name`, which that compiler would refuse.
+  # A model given as it is stands for its contract.
+  defp uncompiled(name, change) do
+    model = EhosContract.Model.fetch(Loans)
+
+    %{
+      model
+      | read_models: Enum.map(model.read_models, &if(&1.name == name, do: change.(&1), else: &1))
+    }
+  end
+
+  defp served(model, input, actor \\ reader()),
+    do: EhosContract.call({:query, "ehos_export"}, input, actor: actor, contracts: [model])
+
   test "a document: its title, its label, and each field it sends with its label and type" do
     lend("loan-1", "anna", "br-1", "North branch")
 
@@ -247,6 +262,49 @@ defmodule EhosContract.EiExportDocumentsTest do
 
     assert documents("export_rig_loan_cards", reader(), %{"limit" => "1", "cursor" => next}) ==
              {:error, {:not_ready, :rebuilding}}
+  end
+
+  describe "an application compiled without the compiler :ehos_contract" do
+    test "does not export a read model that the compiler would refuse" do
+      lend("loan-1", "anna")
+      input = %{"view" => "export_rig_shelf_list"}
+      actor = reader(["export_rig_shelf_list"])
+
+      # The note, free text, is no longer blocked.
+      unmarked = fn read_model ->
+        fields =
+          Enum.map(read_model.fields, &if(&1.name == :note, do: Map.put(&1, :ei, nil), else: &1))
+
+        %{read_model | fields: fields}
+      end
+
+      assert served(uncompiled(:shelf_list, unmarked), input, actor) == {:error, :not_found}
+      assert {:ok, %{rows: [_row]}} = served(Loans, input, actor)
+    end
+
+    test "shows no title that the compiler would refuse" do
+      lend("loan-1", "anna")
+      model = uncompiled(:loan_cards, &%{&1 | title: :borrower_id})
+      input = %{"view" => "export_rig_loan_cards", "kind" => "documents"}
+
+      assert {:ok, %{documents: [card]}} = served(model, input)
+      assert card["title"] == nil
+    end
+
+    test "waits for no document view whose title it would not show" do
+      lend("loan-1", "anna", "br-1", "North branch")
+      Subscription.register!(Repo, [Implementations.consumer(@branches)])
+
+      Repo.update_all(from(s in SubscriptionRecord, where: s.name == @branches),
+        set: [status: "rebuilding"]
+      )
+
+      model = uncompiled(:branches, &%{&1 | title: :nowhere})
+      input = %{"view" => "export_rig_loan_cards", "kind" => "documents"}
+
+      assert {:ok, %{documents: [card]}} = served(model, input)
+      assert attribute(card, "branch_id")["value"] == "br-1"
+    end
   end
 
   test "a page of documents waits for a document view its references name" do

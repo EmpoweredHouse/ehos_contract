@@ -117,7 +117,7 @@ defmodule EhosContract.EiExport.Door do
   # title it would refuse is not shown, since a host may compile without that check.
   defp view_of(model, read_model, configured) do
     scope = Fields.scope(Model.fetch(model.domain), siblings(model, configured))
-    Fields.served(Fields.view(model, read_model, scope))
+    Fields.served(Fields.view(model, read_model, scope), Enum.map(configured, &Model.fetch/1))
   end
 
   defp siblings(model, configured),
@@ -138,14 +138,22 @@ defmodule EhosContract.EiExport.Door do
   defp targets(actor, page_view, model, opts) do
     configured = Registry.contracts()
     served = Keyword.get(opts, :contracts, configured)
-    siblings = for m <- siblings(model, configured), m.module in served, do: m
+
+    siblings =
+      for c <- served,
+          m = Model.fetch(c),
+          c in configured or m.module in configured,
+          m.domain == model.domain,
+          do: m
+
     granted = Authorizer.granted(actor, EhosContract.EiExport.capability(), "view")
     named = referents(page_view)
 
     # Each view the page takes titles from is read for the actor as the page is, so the
-    # host's Authorizer decides on it and records it.
+    # host's Authorizer decides on it and records it. A view with no title to show is
+    # not one.
     for view <- Fields.views(Model.fetch(model.domain), siblings),
-        view.document and view.exportable and view.name in granted,
+        view.document and view.exportable and view.title != nil and view.name in granted,
         referent = Fields.keyed_by(view),
         referent in named,
         owner = Enum.find(siblings, &(&1.id == view.contract)),

@@ -297,6 +297,32 @@ defmodule EhosContract.EiExportFieldsTest do
       assert Fields.served(v) == v
     end
 
+    test "is not exportable when another read model keeps its rows in the same table" do
+      read_model = fn name, table ->
+        %{
+          name: name,
+          label: "Member directory",
+          delivery: :in_transaction,
+          table: table,
+          key: [:membership_id],
+          fields: [member(:membership_id, :id)]
+        }
+      end
+
+      one = %{@contract | read_models: [read_model.(:member_directory, "member_directory")]}
+
+      other = %{
+        @contract
+        | id: "club.other",
+          read_models: [read_model.(:directory, "Member_Directory")]
+      }
+
+      assert [%{exportable: true}] = Fields.views(domain([]), [one])
+
+      assert [%{exportable: false, because: :refused}, %{exportable: false, because: :refused}] =
+               Fields.views(domain([]), [one, other])
+    end
+
     test "is what every view of a domain is" do
       read_model = %{
         name: :member_directory,
