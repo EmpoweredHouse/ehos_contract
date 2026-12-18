@@ -233,6 +233,22 @@ defmodule EhosContract.EiExportDocumentsTest do
     end)
   end
 
+  test "a page waits for no document view that only a row after it names" do
+    lend("loan-1", "anna")
+    lend("loan-2", "bob", "br-1", "North branch")
+    Subscription.register!(Repo, [Implementations.consumer(@branches)])
+
+    Repo.update_all(from(s in SubscriptionRecord, where: s.name == @branches),
+      set: [status: "rebuilding"]
+    )
+
+    assert {:ok, %{documents: [%{"key" => ["loan-1"]}], next: next}} =
+             documents("export_rig_loan_cards", reader(), %{"limit" => "1"})
+
+    assert documents("export_rig_loan_cards", reader(), %{"limit" => "1", "cursor" => next}) ==
+             {:error, {:not_ready, :rebuilding}}
+  end
+
   test "a page of documents waits for a document view its references name" do
     lend("loan-1", "anna", "br-1", "North branch")
     Subscription.register!(Repo, [Implementations.consumer(@branches)])

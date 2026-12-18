@@ -54,6 +54,31 @@ defmodule EhosContract.EiExportTest do
 
   defp register(key), do: Subscription.register!(Repo, [Implementations.consumer(key)])
 
+  test "a page reads no field that does not leave" do
+    lend("loan-1", 1, "anna")
+    test = self()
+    id = "page-columns-#{inspect(test)}"
+
+    :telemetry.attach(
+      id,
+      Repo.config()[:telemetry_prefix] ++ [:query],
+      fn _event, _measurements, %{source: source, query: query}, _config ->
+        if source == "export_rig_shelf_list", do: send(test, {:read, query})
+      end,
+      nil
+    )
+
+    try do
+      assert {:ok, %{rows: [_row]}} = export(%{"view" => "export_rig_shelf_list"})
+    after
+      :telemetry.detach(id)
+    end
+
+    assert_received {:read, query}
+    assert query =~ ~s("name")
+    refute query =~ ~s("note")
+  end
+
   describe "a call is refused, in this order" do
     test "without a credential" do
       assert export(%{"view" => "export_rig_shelf_list"}, nil) == {:error, :no_actor}

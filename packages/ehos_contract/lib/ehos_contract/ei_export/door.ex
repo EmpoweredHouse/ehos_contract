@@ -254,25 +254,31 @@ defmodule EhosContract.EiExport.Door do
 
   defp read_model(view, model), do: Enum.find(model.read_models, &(&1.name == view.read_model))
 
+  # A page reads of each row only the fields that leave, and of one row more than it
+  # serves only whether it is there.
   defp page(view, model, consumer, limit, cursor, kind, targets) do
     repo = EhosContract.Config.fetch!(:repo)
     read_model = read_model(view, model)
     row = row_module(model, read_model)
+    leaving = for f <- view.fields, f.tree != nil, do: f.name
+    fields = Enum.filter(read_model.fields, &(&1.name in leaving))
+    values = Codec.values(model.domain)
 
     read =
       transaction(repo, fn deadline ->
         with :ok <- ready(repo, view, consumer, deadline),
              :ok <- left(repo, deadline),
-             rows = repo.all(rows(repo, row, view.key, cursor, limit + 1)),
-             {:ok, titles} <- titles(repo, view, model, read_model, rows, targets, deadline) do
-          {rows, titles}
+             rows = repo.all(rows(repo, row, view.key, cursor, limit + 1, leaving)),
+             logs = for(r <- Enum.take(rows, limit), do: Codec.encode(fields, r, values)),
+             {:ok, titles} <- titles(repo, view, logs, targets, deadline) do
+          {logs, length(rows) > limit, titles}
         else
           {:error, reason} -> repo.rollback(reason)
         end
       end)
 
-    with {:ok, {rows, titles}} <- read do
-      {:ok, answer(view, model, read_model, consumer, rows, limit, kind, titles)}
+    with {:ok, {logs, more?, titles}} <- read do
+      {:ok, answer(view, model, consumer, logs, more?, kind, titles)}
     end
   end
 
@@ -356,8 +362,13 @@ defmodule EhosContract.EiExport.Door do
   end
 
   # The rows after `cursor` in the key's order. The key's fields are never `NULL` (P6).
-  defp rows(repo, row, key, cursor, limit) do
-    query = from(r in row, order_by: ^Enum.map(key, &{:asc, &1}), limit: ^limit)
+  defp rows(repo, row, key, cursor, limit, leaving) do
+    query =
+      from(r in row,
+        order_by: ^Enum.map(key, &{:asc, &1}),
+        limit: ^limit,
+        select: struct(r, ^leaving)
+      )
 
     if cursor == nil,
       do: query,
@@ -432,21 +443,17 @@ defmodule EhosContract.EiExport.Door do
 
   # Rows: nothing is shown as a title. Documents with no view to take titles from: every
   # reference stays the id.
-  defp titles(_repo, _view, _model, _read_model, _rows, nil, _deadline), do: {:ok, nil}
+  defp titles(_repo, _view, _logs, nil, _deadline), do: {:ok, nil}
+  defp titles(_repo, _view, _logs, targets, _deadline) when targets == %{}, do: {:ok, %{}}
 
-  defp titles(_repo, _view, _model, _read_model, _rows, targets, _deadline)
-       when targets == %{},
-       do: {:ok, %{}}
-
-  # For each document view a reference of these rows names, in the order of their names,
-  # its subscription row locked as the page's own, the title of each row referred to.
-  defp titles(repo, view, model, read_model, rows, targets, deadline) do
-    values = Codec.values(model.domain)
+  # For each document view a reference of the page's rows names, in the order of their
+  # names, its subscription row locked as the page's own, the title of each row referred
+  # to.
+  defp titles(repo, view, logs, targets, deadline) do
     exported = Enum.filter(view.fields, &(&1.tree != nil))
 
     wanted =
-      for r <- rows,
-          log = Codec.encode(read_model.fields, r, values),
+      for log <- logs,
           f <- exported,
           f.name not in view.key,
           {referent, id} <- references(f.tree, Map.fetch!(log, Atom.to_string(f.name))),
@@ -502,11 +509,17 @@ defmodule EhosContract.EiExport.Door do
         else
           :ok = left(repo, deadline)
 
+          names = Enum.uniq([key.name, title.name])
+          fields = Enum.filter(read_model.fields, &(&1.name in names))
+
           for r <-
                 repo.all(
-                  from(r in row_module(model, read_model), where: field(r, ^key.name) in ^decoded)
+                  from(r in row_module(model, read_model),
+                    where: field(r, ^key.name) in ^decoded,
+                    select: struct(r, ^names)
+                  )
                 ),
-              log = Codec.encode(read_model.fields, r, values),
+              log = Codec.encode(fields, r, values),
               shown = shown(title.tree, Map.get(log, Atom.to_string(title.name)), nil),
               shown != nil,
               into: %{},
@@ -519,14 +532,13 @@ defmodule EhosContract.EiExport.Door do
 
   # --- the answer -----------------------------------------------------------------
 
-  defp answer(view, model, read_model, consumer, rows, limit, kind, titles) do
-    values = Codec.values(model.domain)
+  # Rows are put in the page one at a time, until the next would pass the budget.
+  defp answer(view, model, consumer, logs, more?, kind, titles) do
     exported = Enum.filter(view.fields, &(&1.tree != nil))
     key_fields = key_fields(view, model)
 
-    encoded =
-      for r <- Enum.take(rows, limit) do
-        log = Codec.encode(read_model.fields, r, values)
+    {kept, _bytes} =
+      Enum.reduce_while(logs, {[], 0}, fn log, {kept, bytes} ->
         key = for f <- key_fields, do: Map.fetch!(log, Atom.to_string(f.name))
 
         out =
@@ -535,18 +547,15 @@ defmodule EhosContract.EiExport.Door do
             :documents -> document(view, key, exported, log, titles)
           end
 
-        {out, key, IO.iodata_length(Jason.encode_to_iodata!(out))}
-      end
+        size = IO.iodata_length(Jason.encode_to_iodata!(out))
 
-    {kept, _bytes} =
-      Enum.reduce_while(encoded, {[], 0}, fn {out, key, size}, {kept, bytes} ->
         if kept != [] and bytes + size > @budget,
           do: {:halt, {kept, bytes}},
           else: {:cont, {[{out, key} | kept], bytes + size}}
       end)
 
     kept = Enum.reverse(kept)
-    more? = length(rows) > limit or length(kept) < length(encoded)
+    more? = more? or length(kept) < length(logs)
     format = Document.format(view)
 
     %{

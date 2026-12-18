@@ -41,6 +41,7 @@ defmodule ExportRig.Loans do
     field :loan_id, :id, label: "Loan"
     field :borrower_id, :id, subject: :borrower, label: "Borrower"
     field :name, :string, personal: :borrower_id, ei: :allowed, label: "Name"
+    field :note, :string, optional: true, ei: :blocked, label: "Note"
   end
 
   read_model :borrowers, "Borrowers",

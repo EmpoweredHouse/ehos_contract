@@ -1,9 +1,9 @@
 defmodule EhosContract.TestRepo.Migrations.CreateExportRig do
   @moduledoc """
   The tables of `ExportRig`'s read models (#808): the shelf list, projected in the
-  dispatch transaction and keyed by two fields, and the borrowers, projected after it,
-  both keeping a borrower's name in the clear; and the branches and the loan cards,
-  which EHOS's reader takes as documents.
+  dispatch transaction and keyed by two fields, with a note that does not leave, and the
+  borrowers, projected after it, both keeping a borrower's name in the clear; and the
+  branches and the loan cards, which EHOS's reader takes as documents.
   """
 
   use Ecto.Migration
@@ -14,6 +14,7 @@ defmodule EhosContract.TestRepo.Migrations.CreateExportRig do
       add :loan_id, :text, primary_key: true
       add :borrower_id, :text, null: false
       add :name, :text
+      add :note, :text
     end
 
     create index(:export_rig_shelf_list, [:borrower_id])
