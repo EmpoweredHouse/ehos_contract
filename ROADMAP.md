@@ -72,6 +72,7 @@ applications moved to them.
 | --- | --- | --- | --- |
 | Docs by the writing rules | Each hand-written page rewritten by `ehos-dev:voice` and `ehos-dev:diagrams`, `contract.md` first | #517 | ☑ #523, #532, #535, #538, #540, #545, #546, #554, #556, #564, #574, #577, #585, #588, #590 |
 | What a contract opens to an AI assistant | A contract and its domain say which commands, queries and recordings an assistant sees, with guidance and confirmation, and a task writes it down for the platform (label `assistants`) | #713 | ☑ #716, #720, #721, #722, #723, #725; released in v0.20.0 |
+| A business description from the graph | The graph package writes an application's graph documents as a description of its business, in parts within a budget and with ids that stay the same for the same text, and what changed between two sets of them | #807 | ◐ |
 
 ## Earlier programmes
 

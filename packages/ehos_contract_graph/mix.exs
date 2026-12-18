@@ -9,9 +9,10 @@ defmodule EhosContract.GraphRenderer.MixProject do
     "docs/explore-a-domain.md",
     "docs/draw-a-document.md",
     "docs/join-applications.md",
+    "docs/describe-the-business.md",
     "CHANGELOG.md"
   ]
-  @description "Draws EhosContract's graph.v1 documents in a LiveView: cards, arrows, panels."
+  @description "Draws EhosContract's graph.v1 documents in a LiveView, and writes them as a business description."
 
   @moduledoc """
   The renderer beside the engine and the dashboard (plan E13b): a `graph.v1` document
@@ -70,7 +71,7 @@ defmodule EhosContract.GraphRenderer.MixProject do
   def cli, do: [preferred_envs: [check: :test]]
 
   def application do
-    [extra_applications: [:logger]]
+    [extra_applications: [:logger, :crypto]]
   end
 
   # The endpoint the LiveView tests drive the component through.
