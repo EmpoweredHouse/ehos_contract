@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Fixed
+body: 'A read model delivered `:in_transaction` can be in a rebuild when a new version of its code deploys. The new code went on from the position of the old one. So it never read the earlier events of a type that only the new code projects, and it said it was complete. The read model is now `stale`, and the boot rebuilds it from the start through its `reset/0`.'
+time: 2026-12-18T12:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"
