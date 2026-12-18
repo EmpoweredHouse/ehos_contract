@@ -33,12 +33,13 @@ defmodule EhosContract.EiExport.Door do
   @max_limit 1000
   # What a page carries, its rows as JSON, and always at least one.
   @budget 1_048_576
-  # A page holds its subscription row while it reads; an inline rebuild waits for it
-  # holding the append lock, so a page that does not finish gives way, and one that waits
-  # for a lock gives way sooner. Either answers `busy`. The statement's limit is below
-  # Ecto's default query timeout of 15 seconds, so that the database cancels it before
-  # the pool gives up on the connection.
-  @statement_timeout 10_000
+  # A page holds its subscription rows while it reads; an inline rebuild waits for them
+  # holding the append lock, so a page that has not finished its reads in its time gives
+  # way, and one that waits for a lock gives way sooner. Either answers `busy`. Each
+  # statement gets what is left of the page's time, below Ecto's default query timeout of
+  # 15 seconds, so that the database cancels it before the pool gives up on the
+  # connection.
+  @page_timeout 10_000
   @lock_timeout 2_000
 
   @type reason ::
@@ -259,10 +260,11 @@ defmodule EhosContract.EiExport.Door do
     row = row_module(model, read_model)
 
     read =
-      transaction(repo, fn ->
-        with :ok <- ready(repo, view, consumer),
+      transaction(repo, fn deadline ->
+        with :ok <- ready(repo, view, consumer, deadline),
+             :ok <- left(repo, deadline),
              rows = repo.all(rows(repo, row, view.key, cursor, limit + 1)),
-             {:ok, titles} <- titles(repo, view, model, read_model, rows, targets) do
+             {:ok, titles} <- titles(repo, view, model, read_model, rows, targets, deadline) do
           {rows, titles}
         else
           {:error, reason} -> repo.rollback(reason)
@@ -274,13 +276,23 @@ defmodule EhosContract.EiExport.Door do
     end
   end
 
-  # The page's transaction, bounded: a statement past its timeout, or a lock not had in
-  # time, is a read model busy now, which the reader asks again later.
+  # The page's transaction, bounded as a whole: a page past its time, or a lock not had
+  # in time, is a read model busy now, which the reader asks again later. Called in a
+  # caller's transaction, it runs in that one, so it sets back the caller's limits.
   defp transaction(repo, fun) do
     repo.transaction(fn ->
-      repo.query!("SET LOCAL statement_timeout = #{@statement_timeout}", [], log: false)
-      repo.query!("SET LOCAL lock_timeout = #{@lock_timeout}", [], log: false)
-      fun.()
+      %{rows: [[statement, lock]]} =
+        repo.query!(
+          "SELECT current_setting('statement_timeout'), current_setting('lock_timeout')",
+          [],
+          log: false
+        )
+
+      :ok = configure(repo, "lock_timeout", Integer.to_string(@lock_timeout))
+      result = fun.(System.monotonic_time(:millisecond) + @page_timeout)
+      :ok = configure(repo, "statement_timeout", statement)
+      :ok = configure(repo, "lock_timeout", lock)
+      result
     end)
   rescue
     error in Postgrex.Error ->
@@ -289,13 +301,26 @@ defmodule EhosContract.EiExport.Door do
         else: reraise(error, __STACKTRACE__)
   end
 
+  # Before each statement of a page: what is left of the page's time.
+  defp left(repo, deadline) do
+    left = max(deadline - System.monotonic_time(:millisecond), 1)
+    configure(repo, "statement_timeout", Integer.to_string(left))
+  end
+
+  defp configure(repo, setting, value) do
+    repo.query!("SELECT set_config($1, $2, true)", [setting, value], log: false)
+    :ok
+  end
+
   defp row_module(model, read_model),
     do: Module.concat(Model.module_for(model, :read_model, read_model.name), Row)
 
-  defp ready(repo, view, consumer) do
+  defp ready(repo, view, consumer, deadline) do
+    :ok = left(repo, deadline)
+
     case Subscription.state(repo, consumer, lock: :key_share) do
       {:ready, record} ->
-        if forgetting?(repo, view, consumer, record),
+        if forgetting?(repo, view, consumer, record, deadline),
           do: {:error, {:not_ready, :forgetting}},
           else: :ok
 
@@ -307,15 +332,17 @@ defmodule EhosContract.EiExport.Door do
   # An ordered read model takes an erasure after the log holds it. Until it has, a row
   # can still hold what the erasure removes; an inline one takes it in the transaction
   # that appends it.
-  defp forgetting?(_repo, _view, %{delivery: :in_transaction}, _record), do: false
-  defp forgetting?(_repo, _view, _consumer, nil), do: false
+  defp forgetting?(_repo, _view, %{delivery: :in_transaction}, _record, _deadline), do: false
+  defp forgetting?(_repo, _view, _consumer, nil, _deadline), do: false
 
   # One that takes no erasure, since its events carry no personal data, has none to wait
   # for, and its position never passes one.
-  defp forgetting?(repo, view, consumer, record) do
+  defp forgetting?(repo, view, consumer, record, deadline) do
     takes? = Map.has_key?(consumer.callbacks, Personal.erased_type())
 
     if takes? and Enum.any?(view.fields, &(&1.tree != nil and &1.personal)) do
+      :ok = left(repo, deadline)
+
       erased =
         repo.one(
           from(e in Event, where: e.type == ^Personal.erased_type(), select: max(e.position)),
@@ -405,14 +432,15 @@ defmodule EhosContract.EiExport.Door do
 
   # Rows: nothing is shown as a title. Documents with no view to take titles from: every
   # reference stays the id.
-  defp titles(_repo, _view, _model, _read_model, _rows, nil), do: {:ok, nil}
+  defp titles(_repo, _view, _model, _read_model, _rows, nil, _deadline), do: {:ok, nil}
 
-  defp titles(_repo, _view, _model, _read_model, _rows, targets) when targets == %{},
-    do: {:ok, %{}}
+  defp titles(_repo, _view, _model, _read_model, _rows, targets, _deadline)
+       when targets == %{},
+       do: {:ok, %{}}
 
   # For each document view a reference of these rows names, in the order of their names,
   # its subscription row locked as the page's own, the title of each row referred to.
-  defp titles(repo, view, model, read_model, rows, targets) do
+  defp titles(repo, view, model, read_model, rows, targets, deadline) do
     values = Codec.values(model.domain)
     exported = Enum.filter(view.fields, &(&1.tree != nil))
 
@@ -430,7 +458,7 @@ defmodule EhosContract.EiExport.Door do
     wanted
     |> Enum.sort_by(fn {referent, _ids} -> targets[referent].view.name end)
     |> Enum.reduce_while({:ok, %{}}, fn {referent, ids}, {:ok, acc} ->
-      case target_titles(repo, targets[referent], MapSet.to_list(ids)) do
+      case target_titles(repo, targets[referent], MapSet.to_list(ids), deadline) do
         {:ok, found} -> {:cont, {:ok, Map.put(acc, referent, found)}}
         {:error, _reason} = error -> {:halt, error}
       end
@@ -454,8 +482,8 @@ defmodule EhosContract.EiExport.Door do
   defp references(_tree, _value), do: []
 
   # The titles of a document view's rows by their key, in the log's form.
-  defp target_titles(repo, %{view: view, model: model, consumer: consumer}, ids) do
-    with :ok <- ready(repo, view, consumer) do
+  defp target_titles(repo, %{view: view, model: model, consumer: consumer}, ids, deadline) do
+    with :ok <- ready(repo, view, consumer, deadline) do
       read_model = read_model(view, model)
       [key] = key_fields(view, model)
       values = Codec.values(model.domain)
@@ -472,6 +500,8 @@ defmodule EhosContract.EiExport.Door do
         if title == nil or decoded == [] do
           %{}
         else
+          :ok = left(repo, deadline)
+
           for r <-
                 repo.all(
                   from(r in row_module(model, read_model), where: field(r, ^key.name) in ^decoded)

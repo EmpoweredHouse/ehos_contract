@@ -180,6 +180,59 @@ defmodule EhosContract.EiExportDocumentsTest do
     assert Enum.map(document["attributes"], & &1["field"]) == ["loan_id", "borrower_id", "name"]
   end
 
+  test "a page's reads share one time limit, each with what is left of it" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    test = self()
+    event = Repo.config()[:telemetry_prefix] ++ [:query]
+    id = "page-limits-#{inspect(test)}"
+
+    :telemetry.attach(
+      id,
+      event,
+      fn _event, _measurements, %{params: params}, _config ->
+        with ["statement_timeout", limit] <- params, do: send(test, {:limit, limit})
+      end,
+      nil
+    )
+
+    try do
+      assert {:ok, %{documents: [_card]}} = documents("export_rig_loan_cards")
+    after
+      :telemetry.detach(id)
+    end
+
+    limits = collect([])
+    # The page's subscription row, its rows, the titles' subscription row and the titles,
+    # and the caller's own limit set back.
+    {page, [_caller]} = Enum.split(limits, -1)
+    assert length(page) >= 4
+    assert Enum.all?(page, &(String.to_integer(&1) in 1..10_000))
+    assert page == Enum.sort_by(page, &String.to_integer/1, :desc)
+  end
+
+  defp collect(limits) do
+    receive do
+      {:limit, limit} -> collect(limits ++ [limit])
+    after
+      0 -> limits
+    end
+  end
+
+  test "a page run in a caller's transaction sets the caller's limits back" do
+    lend("loan-1", "anna", "br-1", "North branch")
+
+    Repo.transaction(fn ->
+      Repo.query!("SET LOCAL statement_timeout = 30000")
+      Repo.query!("SET LOCAL lock_timeout = 7000")
+      assert {:ok, %{documents: [_card]}} = documents("export_rig_loan_cards")
+
+      assert %{rows: [["30s", "7s"]]} =
+               Repo.query!(
+                 "SELECT current_setting('statement_timeout'), current_setting('lock_timeout')"
+               )
+    end)
+  end
+
   test "a page of documents waits for a document view its references name" do
     lend("loan-1", "anna", "br-1", "North branch")
     Subscription.register!(Repo, [Implementations.consumer(@branches)])

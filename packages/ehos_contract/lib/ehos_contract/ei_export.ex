@@ -51,7 +51,7 @@ defmodule EhosContract.EiExport do
   | `:not_found` | 404 | no read model of the application that leaves has that table |
   | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | a kind other than `rows` or `documents`, or documents of a read model that is not `ei: :document`; a limit or a cursor it cannot read |
   | `:format_changed` | 409 | the cursor is of another format or version of the read model: start over |
-  | `{:not_ready, state}` | 503 | the read model, or a document view whose titles a page of documents shows, does not hold its log now: `:rebuilding`, `:stale`, `:failing`, `:forgetting` while an erasure has not reached it, or `:busy` when a page could not have its lock in 2 seconds or a statement ran past 10 |
+  | `{:not_ready, state}` | 503 | the read model, or a document view whose titles a page of documents shows, does not hold its log now: `:rebuilding`, `:stale`, `:failing`, `:forgetting` while an erasure has not reached it, or `:busy` when a page could not have a lock in 2 seconds, or did not finish its reads in 10 seconds |
 
   Every page is checked, so a reader that meets a 503 or a 409 starts its scan over.
   """
