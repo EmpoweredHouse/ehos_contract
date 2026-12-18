@@ -199,6 +199,9 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
 `mix ehos_contract.ei_export --domain <name>` writes what leaves. Read the read model's entry before
 the pull request, and say in it what now leaves that did not.
 
+An engine of 0.23.0 or older has no `ei:` and no export: no read model leaves, and this section does
+not apply.
+
 ## A process manager, in particular
 
 - `correlate` names the run. An event it takes that lacks those fields joins no run and is passed
