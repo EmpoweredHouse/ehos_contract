@@ -216,7 +216,7 @@ defmodule EhosContract.Dispatcher do
   # Documented on `EhosContract.call/3`, which delegates here.
   @doc false
   @spec call(call(), term(), keyword() | map()) ::
-          {:ok, Receipt.t() | [struct()] | struct() | nil}
+          {:ok, Receipt.t() | [struct()] | struct() | map() | nil}
           | {:error,
              Rejection.t()
              | refusal()
@@ -224,7 +224,8 @@ defmodule EhosContract.Dispatcher do
              | :not_found
              | :no_actor
              | :not_an_object
-             | :correlation_id_is_not_a_uuid}
+             | :correlation_id_is_not_a_uuid
+             | EhosContract.EiExport.reason()}
   # #808: the export's door, a query every application serves and no contract declares.
   def call({:query, "ehos_export"}, input, opts),
     do: EhosContract.EiExport.Door.call(input, Enum.to_list(opts))
