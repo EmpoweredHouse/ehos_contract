@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Changed
-body: 'A read model with a `table:` is one EHOS''s reader may take, unless it says `ei: :blocked`. In one, a row field that sends free text (a `:string`, in a list or a value too, that is not a `code: true` value) and is not personal does not compile until it says what the text is: `ei: :blocked`, `personal:`, `ei: :allowed` or `ei: :ehos_person`. A key field that does not leave, and `ei: :ehos_person` on anything but an `:id` or a `:string`, do not compile either (P8). Mark each such field, or the read model `ei: :blocked`; no mark moves a version or rebuilds a read model.'
+body: 'EHOS''s reader may take a read model with a `table:`, unless the read model says `ei: :blocked`. In such a read model, a row field with free text must say what the text is. Free text is a `:string`, also in a list or a value, that is not a `code: true` value. The field says `ei: :blocked`, `personal:`, `ei: :allowed` or `ei: :ehos_person`, or it does not compile. A key field that does not leave does not compile either. Nor does `ei: :ehos_person` on a field that is not an `:id` or a `:string` (P8). Mark each such field, or mark the read model `ei: :blocked`. No mark moves a version or rebuilds a read model.'
 time: 2026-12-16T13:00:00.000000+01:00
 custom:
     Breaking: "Yes"

@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Changed
-body: 'A read model delivered `:at_least_once` is `rebuilding`, not `running`, from when it is added or reset until it reaches the head of the log, and a query with `min_position:` waits for that.'
+body: 'A read model delivered `:at_least_once` is `rebuilding`, not `running`, until it reaches the head of the log. This starts when the read model is added or reset. A query with `min_position:` waits for it.'
 time: 2026-12-16T09:46:39.000000+01:00
 custom:
     Breaking: "No"

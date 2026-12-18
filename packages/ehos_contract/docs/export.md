@@ -84,8 +84,8 @@ a pseudonym. An enum is shown as the label of its member.
 
 The reader gets `503 not_ready` when the read model does not hold its log: it is rebuilt, stale or
 failing. An ordered read model with a personal field that leaves gets it too until it has taken
-each erasure of the log. A page that waits more than 2 seconds for a lock, or whose query runs past
-10 seconds, gets it as `busy`, so that it never holds up a rebuild. The reader starts its scan again
+each erasure of the log. A page gets it as `busy` when it waits more than 2 seconds for a lock, or
+when its query runs past 10 seconds. So a page does not hold up a rebuild. The reader starts its scan again
 later.
 
 What the application erases stops leaving: a page shows a row as its read model holds it after
@@ -93,9 +93,9 @@ What the application erases stops leaving: a page shows a row as its read model 
 
 ## What does the export document say?
 
-`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`: each read model of the
-domain, whether it leaves and why not, the schema of each field that leaves, and the pseudonym of
-each id. EHOS reads it when a person approves the export.
+`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
+domain, it says whether the read model leaves and why not. It gives the schema of each field that
+leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
 
 ```bash
 mix ehos_contract.ei_export --domain export_page
@@ -104,8 +104,8 @@ mix ehos_contract.ei_export --domain export_page
 ## An example
 
 A tool rental keeps its rentals by depot, with the customer who referred the renter. The
-customer's name is personal, the note is free text that the shop keeps, and a depot is read as a
-document titled by its name:
+customer's name is personal. The note is free text that the shop keeps. A depot is read as a
+document, with its name as the title:
 
 ```elixir
 defmodule Concepts.Export.Domain do
