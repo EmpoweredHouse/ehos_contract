@@ -216,7 +216,7 @@ defmodule EhosContract.Dispatcher do
   # Documented on `EhosContract.call/3`, which delegates here.
   @doc false
   @spec call(call(), term(), keyword() | map()) ::
-          {:ok, Receipt.t() | [struct()] | struct() | nil}
+          {:ok, Receipt.t() | [struct()] | struct() | map() | nil}
           | {:error,
              Rejection.t()
              | refusal()
@@ -224,7 +224,12 @@ defmodule EhosContract.Dispatcher do
              | :not_found
              | :no_actor
              | :not_an_object
-             | :correlation_id_is_not_a_uuid}
+             | :correlation_id_is_not_a_uuid
+             | EhosContract.EiExport.reason()}
+  # #808: the export's door, a query every application serves and no contract declares.
+  def call({:query, "ehos_export"}, input, opts),
+    do: EhosContract.EiExport.Door.call(input, Enum.to_list(opts))
+
   def call({kind, capability}, input, opts)
       when kind in [:command, :record, :query] and is_binary(capability) do
     opts = Enum.to_list(opts)
@@ -1072,22 +1077,52 @@ defmodule EhosContract.Dispatcher do
   # and a read model without a row, one no boot registered, projects as before. A
   # failing one failed while it was rebuilt, and a skip hands it back to the runner,
   # which takes what dispatch appended meanwhile (issue #550).
+  #
+  # A `running` row that another version of the declaration registered is not this
+  # node's to project into: in a rolling deploy it is the table the new code has
+  # rebuilt, and the old code would write rows the new declaration does not say. This
+  # dispatch projects nothing into it and hands it to the runner, `rebuilding` from its
+  # position, so a node of its version takes the event with its own code (#808). A
+  # `stale` row says it is not what the code declares, and every node projects it.
   defp projecting(repo, consumers) do
-    keys = for {%{kind: :read_model, key: key}, _, _} <- consumers, uniq: true, do: key
+    versions =
+      for {%{kind: :read_model, key: key, version: version}, _, _} <- consumers,
+          into: %{},
+          do: {key, version}
 
-    if keys == [] do
+    if versions == %{} do
       %{}
     else
       repo.all(
         from(s in SubscriptionRecord,
-          where: s.name in ^keys,
-          select: {s.name, s.status}
+          where: s.name in ^Map.keys(versions),
+          select: {s.name, s.status, s.version}
         )
       )
-      |> Map.new(fn {name, status} ->
-        {name, if(status in SubscriptionRecord.behind(), do: :rebuilding, else: :running)}
+      |> Map.new(fn {name, status, version} ->
+        cond do
+          status in SubscriptionRecord.behind() ->
+            {name, :rebuilding}
+
+          status == "running" and version != Map.fetch!(versions, name) ->
+            hand_over!(repo, name, version)
+            {name, :rebuilding}
+
+          true ->
+            {name, :running}
+        end
       end)
     end
+  end
+
+  # The row stays at its position, which the code of its version projected up to.
+  defp hand_over!(repo, key, version) do
+    repo.update_all(
+      from(s in SubscriptionRecord,
+        where: s.name == ^key and s.status == "running" and s.version == ^version
+      ),
+      set: [status: "rebuilding", updated_at: DateTime.utc_now()]
+    )
   end
 
   defp advance!(repo, key, position) do

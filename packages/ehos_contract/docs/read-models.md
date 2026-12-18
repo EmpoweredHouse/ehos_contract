@@ -303,6 +303,8 @@ move it: [Move a subscription past an event that fails](subscriptions.md#move-a-
 ## Next steps
 
 - [Repair or replay a subscription](subscriptions.md): rebuild the read model after a change.
+- [What of a read model leaves for EHOS's reader?](export.md): what EHOS's reader takes of a read
+  model with a table, and the marks that decide it.
 - [What is a scenario?](scenarios.md): how a scenario of a query runs.
 - [How is a call authorized?](authorization.md): the capabilities that a query asks for.
 - [Narrow a call to the values of a grant](scope.md): the scope of a query.

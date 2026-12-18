@@ -320,8 +320,13 @@ defmodule EhosContract.Domain.Build do
 
   defp built(:relation, relation), do: pairs(relation)
   defp built(:entity, entity), do: identified(entity)
-  # `code:` is in the model only where a value is one, so no other value's digest moves.
-  defp built(:value, %{code: false} = value), do: Map.delete(value, :code)
+  # `code:` is in the model only where a value is one, so no other value's digest moves;
+  # `ei:` only where it is written (#808).
+  defp built(:value, value) do
+    value = if Map.get(value, :ei) == nil, do: Map.delete(value, :ei), else: value
+    if value.code, do: value, else: Map.delete(value, :code)
+  end
+
   defp built(_kind, declaration), do: declaration
 
   # Plan N1: an entity's identity is a field the library injects, as it injects a
@@ -346,6 +351,10 @@ defmodule EhosContract.Domain.Build do
         nil -> field
         issuer -> Map.put(field, :issued_by, issuer)
       end
+
+    # #808: the subject its identity identifies, only where it is written, so no entity
+    # written without one moves its domain's version.
+    entity = if Map.get(entity, :subject) == nil, do: Map.delete(entity, :subject), else: entity
 
     entity |> Map.delete(:issued_by) |> Map.update!(:fields, &[field | &1])
   end
@@ -379,6 +388,12 @@ defmodule EhosContract.Domain.Build do
   # Every list of declarations inside a declaration is a set: sorted here, and only
   # here. `between` is a pair without a direction, so it is sorted too.
   #
+  # What a value says EHOS's reader takes is no part of what the domain allows (#808):
+  # a value hashes as it would without `ei:`. By the value's shape, `unit:` and
+  # `invariants:`, which no other declaration has.
+  defp digest_form(%{ei: _, unit: _, invariants: _} = value),
+    do: value |> Map.delete(:ei) |> digest_form()
+
   # A value without invariants hashes as it did before values had them (plan EL2b), so
   # the key moves no domain's version until a value declares one.
   defp digest_form(%{invariants: []} = value),

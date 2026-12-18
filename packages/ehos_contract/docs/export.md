@@ -1,0 +1,205 @@
+# What of a read model leaves for EHOS's reader?
+
+<!-- covers: keys contract.read_model.ei, contract.read_model.title, contract.read_model.field.ei, domain.value.ei, domain.entity.subject -->
+
+EHOS, the platform that hosts the application, has a reader that takes the rows of the
+application's read models for EI. This page tells which read models and which fields leave, how
+a contract and a domain decide it, and what the compiler refuses. It is for a developer who writes
+a read model, and for a person who approves what leaves. [The glossary](glossary.md) defines the
+words of the contract.
+
+## What does the reader take?
+
+The reader takes the rows of each read model that has a `table:`, page by page, through the query
+`ehos_export` (`EhosContract.EiExport`). It takes nothing else: no event of the log, and no read
+model without a table.
+
+- A read model with a `table:` leaves. `ei: :blocked` keeps it in the application.
+- A field of a read model that leaves leaves too, unless a rule below keeps it.
+- No mark moves the version of a contract. A mark changes only what the reader takes.
+
+## How does a field decide what leaves?
+
+The first rule that applies decides:
+
+1. A field with `ei: :blocked` does not leave.
+2. A value of the domain with `ei: :blocked` does not leave, at any depth. A field or a member that
+   holds it does not leave.
+3. A member of a value with `personal:` does not leave. No mark of the field lets it leave.
+4. A field with `ei: :allowed` leaves as it is, also when it is personal.
+5. A field with `ei: :ehos_person` holds the id of a person of EHOS, an actor's `sub`. It leaves as a
+   pseudonym.
+6. A field with `personal:` does not leave.
+7. Any other field leaves.
+
+## Which ids leave as pseudonyms?
+
+The application sends each id as it is. EHOS replaces an id with a pseudonym when the export
+document marks it, so EI never holds an id of a person. An id leaves as a pseudonym when:
+
+- its field names a subject with `subject:`;
+- it refers to an entity whose `subject:` names a subject:
+
+<!-- in: Concepts.Export.Domain -->
+```elixir
+entity :customer, "Customer", context: :rentals, identity: :customer_id, subject: :customer
+```
+
+- its field has `ei: :ehos_person`;
+- it is an `:id` that refers to nothing. Nobody said whose id it is, so it leaves as a pseudonym in
+  `untyped:id`, one domain for the whole application. The same id has the same pseudonym in every
+  read model, so the read models join in EI. Two untyped ids with equal values link too, even when
+  one of them holds a person's id that nobody typed. Give it a referent, or `ei: :allowed` to let it
+  leave as it is.
+
+An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one, so
+that the person who approves the export sees it.
+
+## What does the compiler refuse?
+
+In a read model that leaves, the compiler refuses
+([`P8`](refusals.md#refusals-p)):
+
+- a field that holds free text, a `:string` that is not a code of the domain, without `ei:`. Text
+  that a person typed can hold anything. Say what it is: `ei: :blocked`, `personal:`,
+  `ei: :allowed` or `ei: :ehos_person`;
+- a field of the key that does not leave. The reader could not tell the rows apart;
+- a field with `ei: :ehos_person` that holds anything but an `:id` or a `:string`.
+
+The compiler `:ehos_contract` makes these checks. It also refuses 2 read models with one table, and
+a title that a document cannot show. An application can compile without that compiler. The export
+then applies these rules when it serves a page. A read model that they refuse does not leave, and the
+export document gives `"refused"` as the reason. A title that they refuse is not shown. The other
+checks of a document apply only when the compiler runs.
+
+## How is a read model read as documents?
+
+A read model with `ei: :document` is also read as documents. A document is a row with its title,
+the label of the read model, and each field that leaves with its label. EHOS shows a document to a
+person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
+
+- it has a `table:`;
+- `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
+- each field that leaves has a `label:`;
+- no other read model of the domain with `ei: :document` has a key that refers to the same thing.
+
+A reference to the key of another document is shown as that document's title, unless it leaves as
+a pseudonym. An enum is shown as the label of its member.
+
+## When does the reader get no page?
+
+The reader gets `503 not_ready` when the read model does not hold its log: it is rebuilt, stale or
+failing. An ordered read model with a personal field that leaves gets it too until it has taken each
+erasure of the log. A page gets it as `busy` when it waits more than 2 seconds for a lock, or when
+its reads take more than 10 seconds. A rebuild of the read model waits until no page reads it. The
+reader starts its scan again later.
+
+What the application erases stops leaving: a page shows a row as its read model holds it after
+`forget/2`. What EI took before stays in EI, which erases nothing.
+
+## What does the export document say?
+
+`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
+domain, it says whether the read model leaves and why not. It gives the schema of each field that
+leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
+
+```bash
+mix ehos_contract.ei_export --domain export_page
+```
+
+## An example
+
+A tool rental keeps its rentals by depot, with the customer who referred the renter. The
+customer's name is personal. The note is free text that the shop keeps. A depot is read as a
+document, with its name as the title:
+
+```elixir
+defmodule Concepts.Export.Domain do
+  use EhosContract.Domain, name: :export_page, language: :en
+
+  subdomain :core, "Core", type: :core
+  context :rentals, "Rentals", subdomain: :core
+  actor :clerk, :human, "Clerk"
+  subject :customer, "Customer"
+
+  value :shop_note, :string, ei: :blocked
+
+  entity :customer, "Customer", context: :rentals, identity: :customer_id, subject: :customer
+  entity :depot, "Depot", context: :rentals, identity: :depot_id
+end
+
+defmodule Concepts.Export.Contracts.Rentals do
+  use EhosContract.Contract,
+    domain: Concepts.Export.Domain,
+    context: :rentals,
+    id: "export_page.rentals"
+
+  aggregate :rental, "Rental of a tool" do
+    identity :rental_id
+
+    command :rent_tool, "Rent a tool", by: :clerk, emits: :tool_rented do
+      field :depot_id, {:id, :depot}
+      field :depot_name, :string
+      field :customer_id, :id, subject: :customer
+      field :customer_name, :string, personal: :customer_id
+      field :referred_by, {:id, :customer}, optional: true
+      field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :note, :shop_note
+    end
+
+    event :tool_rented, "Tool rented" do
+      field :depot_id, {:id, :depot}
+      field :depot_name, :string
+      field :customer_id, :id, subject: :customer
+      field :customer_name, :string, personal: :customer_id
+      field :referred_by, {:id, :customer}, optional: true
+      field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :note, :shop_note
+    end
+  end
+
+  read_model :rentals, "Rentals",
+    projects: :tool_rented,
+    table: "export_page_rentals",
+    key: :rental_id do
+    field :rental_id, {:id, :rental}
+    field :depot_id, {:id, :depot}
+    field :customer_id, :id, subject: :customer
+    field :customer_name, :string, personal: :customer_id
+    field :referred_by, {:id, :customer}, optional: true
+    field :tool, {:enum, [:drill, :saw, :ladder]}
+    field :note, :shop_note
+  end
+
+  read_model :depots, "Depots",
+    projects: :tool_rented,
+    table: "export_page_depots",
+    key: :depot_id,
+    ei: :document,
+    title: :name do
+    field :depot_id, {:id, :depot}, label: "Depot"
+    field :name, :string, ei: :allowed, label: "Name"
+  end
+end
+```
+
+The reader takes from `rentals`:
+
+| Field | Leaves |
+| --- | --- |
+| `rental_id` | as it is, listed as the id of a unit |
+| `depot_id` | as it is |
+| `customer_id` | as a pseudonym of the subject `customer`: its field names it |
+| `referred_by` | as a pseudonym of the subject `customer`: the entity `customer` names it |
+| `customer_name` | no: personal |
+| `tool` | as it is: an enum, not free text |
+| `note` | no: its value is `ei: :blocked` |
+
+A document of `depots` has the depot's name as its title. When a document of another read model
+refers to a depot, it shows the depot's name.
+
+## Next steps
+
+- [Write a read model and its query](read-models.md): the table and the module of a read model.
+- [How does the engine keep and erase personal data?](personal-data.md): subjects and erasure.
+- [What are actors, values, entities and external systems?](domain-data.md): values and entities.

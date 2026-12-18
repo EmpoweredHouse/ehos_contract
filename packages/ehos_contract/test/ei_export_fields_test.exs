@@ -1,0 +1,356 @@
+defmodule EhosContract.EiExportFieldsTest do
+  @moduledoc """
+  What of a read model leaves for EHOS's reader, as the one resolver decides it (#808):
+  each rule of precedence, the walk to a leaf's referent through aliases, lists and
+  members, and how each leaf leaves. Over models written by hand, since the resolver
+  reads only models.
+  """
+
+  use ExUnit.Case, async: true
+
+  alias EhosContract.EiExport.Fields
+
+  defp value(name, type, opts),
+    do: Map.merge(%{name: name, type: type, fields: []}, Map.new(opts))
+
+  defp member(name, type, opts \\ []),
+    do:
+      Map.merge(
+        %{name: name, type: type, optional: false, personal: nil, subject: nil},
+        Map.new(opts)
+      )
+
+  @domain %{
+    values: [
+      %{name: :note_text, type: :string, fields: []},
+      %{name: :tax_number, type: :string, code: true, fields: []},
+      %{name: :member_ref, type: :id, refers_to: :member, fields: []},
+      %{name: :member_alias, type: :member_ref, fields: []},
+      %{name: :member_refs, type: {:list, :member_ref}, fields: []},
+      %{name: :loan_ref, type: :id, refers_to: :loan, fields: []},
+      %{name: :plain_id, type: :id, fields: []},
+      %{name: :secret, type: :string, ei: :blocked, fields: []},
+      %{name: :secret_alias, type: :secret, fields: []},
+      %{name: :money, type: :integer, unit: :cents, fields: []},
+      %{name: :price, type: :money, fields: []}
+    ],
+    entities: [
+      %{name: :member, subject: :member, fields: []},
+      %{name: :branch, fields: []}
+    ]
+  }
+
+  @contract %{
+    id: "lending.membership",
+    module: Lending.Membership,
+    context: :membership,
+    units: [%{name: :loan}],
+    read_models: []
+  }
+
+  defp domain(values), do: %{@domain | values: @domain.values ++ values}
+
+  defp view(fields, opts \\ [], values \\ []) do
+    read_model =
+      Map.merge(
+        %{
+          name: :member_directory,
+          label: "Member directory",
+          delivery: :in_transaction,
+          table: "member_directory",
+          key: [:membership_id],
+          fields: Enum.map(fields, fn {name, type, o} -> member(name, type, o) end)
+        },
+        Map.new(opts)
+      )
+
+    contract = %{@contract | read_models: [read_model]}
+    Fields.view(contract, read_model, Fields.scope(domain(values), [contract]))
+  end
+
+  defp field(view, name), do: Enum.find(view.fields, &(&1.name == name))
+
+  describe "a read model" do
+    test "leaves with a table, and not when it is blocked or has none" do
+      fields = [{:membership_id, :id, []}]
+
+      assert %{exportable: true, because: nil, name: "member_directory"} = view(fields)
+      assert %{exportable: false, because: :blocked} = view(fields, ei: :blocked)
+      assert %{exportable: false, because: :no_table, name: nil} = view(fields, table: nil)
+
+      # Its fields are resolved for the review all the same.
+      assert [%{name: :membership_id, tree: %{kind: :leaf}}] = view(fields, ei: :blocked).fields
+    end
+
+    test "says whether it is read as documents, and by which title" do
+      assert %{document: true, title: :name} =
+               view([{:name, :string, []}], ei: :document, title: :name)
+
+      assert %{document: false, title: nil} = view([{:name, :string, []}])
+    end
+  end
+
+  describe "precedence" do
+    test "1: a field marked blocked leaves nothing, whatever else it is" do
+      v = view([{:member_id, :member_ref, ei: :blocked}, {:note, :string, ei: :blocked}])
+      assert %{tree: nil, because: :blocked} = field(v, :member_id)
+      assert %{tree: nil, because: :blocked} = field(v, :note)
+    end
+
+    test "2: a blocked value leaves nothing, through aliases and lists, even marked allowed" do
+      v =
+        view([
+          {:a, :secret, []},
+          {:b, :secret_alias, []},
+          {:c, {:list, :secret}, []},
+          {:d, :secret, ei: :allowed}
+        ])
+
+      for name <- [:a, :b, :c, :d], do: assert(%{tree: nil, because: :blocked} = field(v, name))
+    end
+
+    test "2: a member of a blocked value is pruned, and the rest of its value leaves" do
+      card =
+        value(:card, nil, fields: [member(:number, :secret), member(:holder, :member_ref)])
+
+      v = view([{:card, :card, []}], [], [card])
+      assert %{tree: %{kind: :composite, members: [%{name: :holder}]}} = field(v, :card)
+    end
+
+    test "3: a personal member is pruned, and nothing lifts it" do
+      card =
+        value(:card, nil,
+          fields: [
+            member(:holder, :member_ref, subject: :member),
+            member(:email, :string, personal: :holder),
+            member(:note, :note_text)
+          ]
+        )
+
+      for marks <- [[], [ei: :allowed], [ei: :ehos_person]] do
+        v = view([{:card, :card, marks}], [], [card])
+        names = for m <- field(v, :card).tree.members, do: m.name
+        assert names == [:holder, :note]
+      end
+    end
+
+    test "4: allowed lifts personal, and lets an untyped id leave plain" do
+      v =
+        view([
+          {:membership_id, :id, ei: :allowed},
+          {:email, :string, personal: :member_id, ei: :allowed}
+        ])
+
+      assert %{personal: true, because: nil, tree: %{type: :string, pseudonym: nil}} =
+               field(v, :email)
+
+      assert %{type: :id, pseudonym: nil, listed: :untyped} = field(v, :membership_id).tree
+
+      assert v.untyped_ids == [
+               %{view: "member_directory", field: :membership_id, path: [], exit: "plain"}
+             ]
+    end
+
+    test "4: ehos_person sends every leaf as an EHOS person, personal or not, over a referent" do
+      v =
+        view([
+          {:handled_by, :string, ei: :ehos_person},
+          {:approver, :member_ref, ei: :ehos_person, personal: :x},
+          {:reviewers, {:list, :id}, ei: :ehos_person}
+        ])
+
+      for name <- [:handled_by, :approver, :reviewers] do
+        assert [{[], %{pseudonym: "ehos.person"}}] = Fields.leaves(field(v, name).tree)
+      end
+
+      assert v.untyped_ids == []
+    end
+
+    test "5: a personal field leaves nothing" do
+      v = view([{:email, :string, personal: :member_id}])
+      assert %{tree: nil, because: :personal} = field(v, :email)
+    end
+
+    test "6: a value whose members are all pruned is absent, and so is its field" do
+      contact = value(:contact, nil, fields: [member(:email, :string, personal: :x)])
+      v = view([{:contact, :contact, []}, {:contacts, {:list, :contact}, []}], [], [contact])
+      assert %{tree: nil, because: :absent} = field(v, :contact)
+      assert %{tree: nil, because: :absent} = field(v, :contacts)
+    end
+  end
+
+  describe "a leaf's referent" do
+    test "is the field's own, or the first a value along the aliases names, into lists" do
+      v =
+        view([
+          {:own, :id, refers_to: :member},
+          {:alias, :member_ref, []},
+          {:alias_of_alias, :member_alias, []},
+          {:list_of_alias, {:list, :member_ref}, []},
+          {:alias_of_list, :member_refs, []},
+          {:lists, {:list, {:list, {:id, :member}}}, []}
+        ])
+
+      for name <- [:own, :alias, :alias_of_alias, :list_of_alias, :alias_of_list, :lists] do
+        assert [{[], %{type: :id, refers_to: :member, pseudonym: "member"}}] =
+                 Fields.leaves(field(v, name).tree),
+               "#{name}"
+      end
+    end
+
+    test "a member starts from its own" do
+      card = value(:card, nil, fields: [member(:holder, :member_ref), member(:loan, :loan_ref)])
+      v = view([{:card, :card, refers_to: :branch}], [], [card])
+
+      assert [{[:holder], %{refers_to: :member}}, {[:loan], %{refers_to: :loan}}] =
+               Fields.leaves(field(v, :card).tree)
+    end
+  end
+
+  describe "how a leaf leaves" do
+    test "the subject its field says wins over its referent's" do
+      v = view([{:member_id, :member_ref, subject: :borrower}])
+      assert [{[], %{pseudonym: "borrower"}}] = Fields.leaves(field(v, :member_id).tree)
+    end
+
+    test "an id of a person's entity is a pseudonym of the entity's subject" do
+      v = view([{:member_id, :member_ref, []}])
+
+      assert [{[], %{pseudonym: "member", listed: nil}}] =
+               Fields.leaves(field(v, :member_id).tree)
+    end
+
+    test "an id of a unit leaves plain, and is listed for the review" do
+      v = view([{:loan_id, :loan_ref, []}])
+      assert [{[], %{pseudonym: nil, listed: :unit}}] = Fields.leaves(field(v, :loan_id).tree)
+
+      assert v.unit_ids == [
+               %{view: "member_directory", field: :loan_id, path: [], refers_to: :loan}
+             ]
+    end
+
+    test "an id of an entity that is no person's leaves plain, and is not listed" do
+      v = view([{:branch_id, :id, refers_to: :branch}])
+      assert [{[], %{pseudonym: nil, listed: nil}}] = Fields.leaves(field(v, :branch_id).tree)
+      assert v.untyped_ids == [] and v.unit_ids == []
+    end
+
+    test "an id nobody typed is a pseudonym in the one domain of untyped ids, listed with its path" do
+      card = value(:card, nil, fields: [member(:serial, :plain_id)])
+      v = view([{:membership_id, :id, []}, {:card, :card, []}], [], [card])
+
+      assert [{[], %{pseudonym: "untyped:id"}}] =
+               Fields.leaves(field(v, :membership_id).tree)
+
+      assert [{[:serial], %{pseudonym: "untyped:id"}}] =
+               Fields.leaves(field(v, :card).tree)
+
+      assert v.untyped_ids == [
+               %{view: "member_directory", field: :membership_id, path: [], exit: "pseudonym"},
+               %{view: "member_directory", field: :card, path: [:serial], exit: "pseudonym"}
+             ]
+    end
+
+    test "anything else leaves plain, with the values and the unit on its way" do
+      v = view([{:price, :price, []}, {:status, {:enum, [:open, :closed]}, []}])
+
+      assert [{[], %{type: :integer, values: [:price, :money], unit: :cents, pseudonym: nil}}] =
+               Fields.leaves(field(v, :price).tree)
+
+      assert [{[], %{type: {:enum, [:open, :closed]}, pseudonym: nil}}] =
+               Fields.leaves(field(v, :status).tree)
+    end
+  end
+
+  describe "a view as it is served" do
+    test "is not exportable where the compiler's check would refuse a field of it" do
+      # Free text nobody decided on, a key field that does not leave, and a field marked
+      # ei: :ehos_person that holds what is not an id or a string.
+      for {fields, key} <- [
+            {[{:membership_id, :id, []}, {:remark, :string, []}], [:membership_id]},
+            {[{:membership_id, :id, ei: :blocked}], [:membership_id]},
+            {[{:membership_id, :id, []}, {:visits, :integer, ei: :ehos_person}], [:membership_id]}
+          ] do
+        v = view(fields, key: key)
+        assert v.exportable
+        assert %{exportable: false, because: :refused} = Fields.served(v)
+      end
+
+      ok = view([{:membership_id, :id, []}, {:remark, :string, ei: :blocked}])
+      assert Fields.served(ok) == ok
+    end
+
+    test "shows no title the compiler's check would refuse, and keeps one it would not" do
+      fields = [
+        {:membership_id, :id, []},
+        {:holder, :member_ref, subject: :member},
+        {:name, :string, personal: :holder, ei: :allowed, label: "Name"},
+        {:card_name, :string, ei: :allowed}
+      ]
+
+      for title <- [:name, :holder, :nowhere] do
+        v = view(fields, ei: :document, title: title)
+        assert %{exportable: true, title: nil} = Fields.served(v)
+      end
+
+      v = view(fields, ei: :document, title: :card_name)
+      assert Fields.served(v) == v
+    end
+
+    test "is not exportable when another read model keeps its rows in the same table" do
+      read_model = fn name, table ->
+        %{
+          name: name,
+          label: "Member directory",
+          delivery: :in_transaction,
+          table: table,
+          key: [:membership_id],
+          fields: [member(:membership_id, :id)]
+        }
+      end
+
+      one = %{@contract | read_models: [read_model.(:member_directory, "member_directory")]}
+
+      other = %{
+        @contract
+        | id: "club.other",
+          read_models: [read_model.(:directory, "Member_Directory")]
+      }
+
+      assert [%{exportable: true}] = Fields.views(domain([]), [one])
+
+      assert [%{exportable: false, because: :refused}, %{exportable: false, because: :refused}] =
+               Fields.views(domain([]), [one, other])
+    end
+
+    test "is what every view of a domain is" do
+      read_model = %{
+        name: :member_directory,
+        label: "Member directory",
+        delivery: :in_transaction,
+        table: "member_directory",
+        key: [:membership_id],
+        fields: [member(:membership_id, :id), member(:remark, :string)]
+      }
+
+      contract = %{@contract | read_models: [read_model]}
+      assert [%{exportable: false, because: :refused}] = Fields.views(domain([]), [contract])
+    end
+  end
+
+  describe "text" do
+    test "is a string leaf, not a code, not sent as a pseudonym" do
+      v =
+        view([
+          {:note, :note_text, []},
+          {:tax, :tax_number, []},
+          {:handled_by, :string, ei: :ehos_person}
+        ])
+
+      text = fn name -> v |> field(name) |> Map.fetch!(:tree) |> Fields.text?() end
+      assert text.(:note)
+      refute text.(:tax)
+      refute text.(:handled_by)
+    end
+  end
+end

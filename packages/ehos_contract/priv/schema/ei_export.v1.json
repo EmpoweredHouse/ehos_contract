@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/priv/schema/ei_export.v1.json",
+  "title": "ehos.ei_export/v1",
+  "description": "What of an application's read models leaves for EHOS's reader, and how, as the read models' and the domain's ei: marks decide it (EhosContract.EiExport.Document), written by `mix ehos_contract.ei_export`. A released version is frozen: any change is a new version, except a correction that refuses only what the library never writes. A field's schema is held to the keywords EHOS's reader accepts, so that no place in it can hold an identifier no x-ehos-pseudonym covers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "application",
+    "entities",
+    "views",
+    "untyped_ids",
+    "unit_ids"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The version of this format.",
+      "const": "ehos.ei_export/v1"
+    },
+    "application": {
+      "description": "The domain's name:, as the application manifest names the application.",
+      "$ref": "#/$defs/name"
+    },
+    "entities": {
+      "description": "Every entity of the domain, by name. A person's names the subject its identity identifies.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "views": {
+      "description": "Every read model of the domain's contracts, by contract and read model.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/view"
+      }
+    },
+    "untyped_ids": {
+      "description": "Every identifier with no referent in an exportable view, and how it leaves.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/untyped_id"
+      }
+    },
+    "unit_ids": {
+      "description": "Every identifier of a unit in an exportable view: it leaves as it is.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit_id"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "maxLength": 255
+    },
+    "label": {
+      "description": "A word a person reads, in the client's language.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1000
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "label",
+        "person",
+        "subject"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "person": {
+          "description": "Whether its identity identifies a person: true exactly when subject names one.",
+          "type": "boolean"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "contract",
+        "read_model",
+        "label",
+        "context",
+        "exportable",
+        "because",
+        "document",
+        "title",
+        "key",
+        "format",
+        "fields"
+      ],
+      "properties": {
+        "name": {
+          "description": "The read model's table, which the export's query takes as view; null without one.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "maxLength": 63
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "maxLength": 255
+        },
+        "read_model": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "context": {
+          "$ref": "#/$defs/name"
+        },
+        "exportable": {
+          "type": "boolean"
+        },
+        "because": {
+          "description": "Why a view does not leave: it is ei: :blocked, it has no table, or the compiler's check between modules refuses it. null for one that leaves.",
+          "enum": [
+            "blocked",
+            "no_table",
+            "refused",
+            null
+          ]
+        },
+        "document": {
+          "description": "Whether the view is read as documents (ei: :document) as well as rows.",
+          "type": "boolean"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key": {
+          "description": "The row fields that make a row unique, in declaration order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "format": {
+          "description": "An opaque hash of what a row is. Each page carries it; EHOS compares the two and never computes it. null for a view that does not leave.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "description": "What leaves, in declaration order; empty for a view that does not leave.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "label",
+        "exit",
+        "personal_allowed",
+        "schema"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "exit": {
+          "description": "pseudonym when a leaf of schema carries x-ehos-pseudonym, plain otherwise.",
+          "enum": [
+            "plain",
+            "pseudonym"
+          ]
+        },
+        "personal_allowed": {
+          "description": "Whether the field is personal and leaves because it says so.",
+          "type": "boolean"
+        },
+        "schema": {
+          "$ref": "#/$defs/node"
+        }
+      }
+    },
+    "node": {
+      "description": "A field's JSON Schema, in the keywords EHOS's reader accepts. A leaf has x-ehos-contract-type and no properties or items.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/json_type"
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/json_type"
+                },
+                {
+                  "const": "null"
+                }
+              ],
+              "items": false,
+              "minItems": 2
+            }
+          ]
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "format": {
+          "enum": [
+            "int64",
+            "date",
+            "date-time"
+          ]
+        },
+        "minLength": {
+          "type": "integer"
+        },
+        "maxLength": {
+          "type": "integer"
+        },
+        "minimum": {
+          "type": "integer"
+        },
+        "maximum": {
+          "type": "integer"
+        },
+        "items": {
+          "$ref": "#/$defs/node"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "x-ehos-contract-type": {
+          "enum": [
+            "id",
+            "string",
+            "integer",
+            "decimal",
+            "boolean",
+            "date",
+            "timestamp",
+            "enum"
+          ]
+        },
+        "x-ehos-contract-refers-to": {
+          "$ref": "#/$defs/name"
+        },
+        "x-ehos-contract-enum-labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "x-ehos-pseudonym": {
+          "description": "The domain EHOS hashes the value in: an application's subject, ehos.person for an EHOS person's sub, or untyped:id for an identifier nobody typed, one domain for the whole application.",
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9_]*|ehos\\.person|untyped:id)$"
+        }
+      }
+    },
+    "json_type": {
+      "enum": [
+        "string",
+        "integer",
+        "boolean",
+        "array",
+        "object"
+      ]
+    },
+    "untyped_id": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "field",
+        "path",
+        "exit"
+      ],
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "field": {
+          "$ref": "#/$defs/name"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "exit": {
+          "enum": [
+            "plain",
+            "pseudonym"
+          ]
+        }
+      }
+    },
+    "unit_id": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "field",
+        "path",
+        "refers_to"
+      ],
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "field": {
+          "$ref": "#/$defs/name"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "refers_to": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    }
+  }
+}

@@ -28,6 +28,9 @@ defmodule EhosContract.SubscriptionsTaskTest do
     Mix.shell(Mix.Shell.Process)
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
 
+    # The deploy, then the deposits: the ledger lines fail on 31 while running, not in
+    # the replay of a new read model.
+    Testing.drain()
     dispatch(%OpenAccount{account_id: "a-1", branch_id: "b-7"})
     for amount <- [10, 31, 20], do: dispatch(%Deposit{account_id: "a-1", amount: amount})
     Testing.drain()

@@ -10,7 +10,8 @@ Checked on 30 September 2026 (plan E11e) against
 engine's source (`EhosContract.Consumer`, `EhosContract.Dispatcher`, `EhosContract.Subscription`,
 `EhosContract.EffectJob`, `EhosContract.ProcessManager`, `EhosContract.Testing`). The reasons are in
 `docs/adr/contract-v2.md` §12. Not yet run on a real change: read what it says against those before
-trusting it.
+trusting it. "A read model EHOS's reader takes" was checked on 16 December 2026 (#808) against
+`packages/ehos_contract/docs/export.md` and `EhosContract.EiExport`.
 
 **In an application.** This skill is also the `ehos-contract` Claude Code plugin's, which an
 application built on EHOS enables. There, the engine's paths below are under `deps/ehos_contract/`,
@@ -155,8 +156,9 @@ history by itself (`EhosContract.Subscription`, "Where a new consumer starts"):
   that year;
 - a new process manager replays with its reactions suppressed: it learns the runs already there and
   steers none; a timer of theirs already due is dropped;
-- an ordered read model starts at position 0; an inline one at the head, and one added to a log
-  that already has its events is rebuilt by hand;
+- an ordered read model starts at position 0, `rebuilding` until it reaches the head; an inline
+  one at the head, and one added to a log that already has events of its types is `stale`, and is
+  rebuilt at boot through its `reset/0`, or stays `stale` without one;
 - a read model whose declaration or events change is `stale` until rebuilt (a label or a `source:`
   alone changes neither), and rebuilding needs its
   optional `reset/0`; without it, it stays stale. A process manager that changes is `stale` too, and
@@ -171,6 +173,34 @@ Another application's history does not come over the bus at all: an inbox's cons
 published once the transport delivers to it — between nodes, from EHOS's grant of `<name>.subscribe`
 on — and the engine starts every inbox before any relay, so in one node nothing is published past
 it. What was published before is asked of its owner, the application that published it.
+
+## A read model EHOS's reader takes
+
+A read model with a `table:` leaves for EHOS's reader, which takes its rows for EI, unless it says
+`ei: :blocked` (`packages/ehos_contract/docs/export.md`). Decide what leaves when you declare it:
+
+- Free text, a `:string` that is not a code of the domain, fails the compile (`P8`) until it says
+  what it is: `ei: :blocked` keeps it in the application, `personal:` when it is someone's data,
+  `ei: :allowed` when the team decided it may leave, `ei: :ehos_person` when it holds an EHOS
+  person's `sub`. Ask whoever answers for the data; do not pick `ei: :allowed` to make it compile.
+- Every key field leaves, or the read model does not compile (`P8`): EI tells rows apart by it.
+- Give an id a referent. `{:id, :entity}` of an entity whose `subject:` names a subject leaves as
+  that subject's pseudonym. A bare `:id` leaves as a pseudonym in `untyped:id`, one domain for the
+  whole application, so equal ids join across read models, a person's id among them; the export
+  document lists it for the person who approves the export.
+- `ei: :document`, with a `title:` that leaves as one plain value and a `label:` on each field that
+  leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
+  the same referent are refused.
+- No mark moves the contract's version, so none rebuilds the read model.
+- An ordered read model that sends a personal field is not served to the reader until it has taken
+  each erasure in the log; its `forget/2` is what it takes it with. What EI took before stays in
+  EI, which erases nothing.
+
+`mix ehos_contract.ei_export --domain <name>` writes what leaves. Read the read model's entry before
+the pull request, and say in it what now leaves that did not.
+
+An engine of 0.23.0 or older has no `ei:` and no export: no read model leaves, and this section does
+not apply.
 
 ## A process manager, in particular
 
@@ -199,7 +229,8 @@ it. What was published before is asked of its owner, the application that publis
    one line, so the next reader does not re-derive it.
 3. If `:at_least_once`, name `idempotency`, and make the effect's or projection's own writes keyed by
    the event.
-4. Declare it in the contract, then a scenario for it: an `on` event with the `issues` it expects
+4. Declare it in the contract, a read model with a `table:` with what of it leaves for EHOS's
+   reader decided ("A read model EHOS's reader takes"), then a scenario for it: an `on` event with the `issues` it expects
    for a policy or a process manager — and for a process manager whose `evolve/2` decides something
    no command shows, the `state` its run holds after the event, one scenario per branch, as
    `monthly_billing` has for a date moved on and a date left be — a `query` with `answers`

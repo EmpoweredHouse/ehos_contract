@@ -30,7 +30,10 @@ defmodule EhosContract.SubscriptionCommitsTest do
     consumer = Implementations.consumer(@lines)
     Subscription.register!(Repo, [consumer])
     head = Repo.one(from(e in EhosContract.Event, select: coalesce(max(e.position), 0)))
-    Repo.update_all(from(s in SubscriptionRecord, where: s.name == @lines), set: [position: head])
+    # At the head, and caught up: a new ordered read model replays the log, `rebuilding`.
+    Repo.update_all(from(s in SubscriptionRecord, where: s.name == @lines),
+      set: [position: head, status: "running"]
+    )
 
     %{consumer: consumer, account: "commits-#{System.unique_integer([:positive])}"}
   end

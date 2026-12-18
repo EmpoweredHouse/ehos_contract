@@ -354,5 +354,7 @@ Before you split a person into two subjects, read these rules:
 - [What are actors, values, entities and external systems?](domain-data.md): the other declarations
   of a domain.
 - [Write a read model and its query](read-models.md): a read model, and its `forget/2`.
+- [What of a read model leaves for EHOS's reader?](export.md): which personal fields and ids leave,
+  and as what.
 - [The compile refusals](refusals.md#refusals-f): each refusal of a field, personal fields
   included.

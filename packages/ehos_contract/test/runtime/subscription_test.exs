@@ -402,13 +402,19 @@ defmodule EhosContract.SubscriptionTest do
       Testing.drain(only: @lines)
       assert amounts() == [10]
 
-      # A rebuild clears it, with the version the declaration has now.
+      # A rebuild clears it, with the version the declaration has now, and reads the log
+      # again: `rebuilding` until it reaches the head.
       assert :ok = Subscription.rebuild(Repo, @lines)
-      assert %SubscriptionRecord{status: "running", version: version} = row(@lines)
+      assert %SubscriptionRecord{status: "rebuilding", version: version} = row(@lines)
       assert version == Implementations.consumer(@lines).version
+
+      Testing.drain(only: @lines)
+      assert %SubscriptionRecord{status: "running"} = row(@lines)
+      assert amounts() == [10]
     end
 
     test "a failing read model whose declaration changed is stale, and keeps no status to resume" do
+      Testing.drain(only: @lines)
       deposit(31)
       Testing.drain(only: @lines)
       assert %SubscriptionRecord{status: "failing", resume_status: "running"} = row(@lines)

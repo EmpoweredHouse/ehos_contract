@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: '`mix ehos_contract.ei_export` writes the `ehos.ei_export/v1` document (`EhosContract.EiExport.Document`). It says which read models EHOS''s reader may read, and what each field that leaves is. It gives the values that leave as pseudonyms, and the domain of each. It gives the format of each view, and the ids that the review of a promotion must see. Its JSON Schema is in `priv/schema/ei_export.v1.json`.'
+time: 2026-12-16T14:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

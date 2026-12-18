@@ -12,7 +12,8 @@ Checked on 30 September 2026 (plan E11e) against the engine's source —
 were added on 17 October 2026 (plan DD, V1, #333), checked against `EhosContract.Upcast` and
 `packages/ehos_contract/docs/concepts/units.md`, "An event that already has rows" (after engine
 0.13.0, `packages/ehos_contract/docs/event-versions.md`); the schema lock on 17 October 2026 (plan DD, V3, #340, and
-V4, #346), against `mix ehos_contract.schema`'s documentation.
+V4, #346), against `mix ehos_contract.schema`'s documentation. The rows on what EHOS's reader takes on
+16 December 2026 (#808), against `packages/ehos_contract/docs/export.md` and `EhosContract.EiExport`.
 
 **In an application.** This skill is also the `ehos-contract` Claude Code plugin's, which an
 application built on EHOS enables. There, the engine's paths below are under `deps/ehos_contract/`,
@@ -89,6 +90,8 @@ rows: before `declaration_digests` were recorded it answers `:not_recorded`.
 | --- | --- | --- |
 | A label, a `description:`, `source:`, a scenario's description, a term of the glossary | `words` | Nothing functional, and no new version: no event is stamped differently and no read model rebuilds. |
 | What a contract or its domain opens to an AI assistant: `exposure/1`, `guidance/1`, `confirm?/1` of `EhosContract.Assistant` | — | Nothing in the log, and no new version: the callbacks are code, not the model. But a capability that opens, or stops asking for confirmation, is a new way for an assistant to act for a person: in EHOS it is a widening that a promotion's approver sees. A domain's answer changes every contract that does not answer for itself. `mix ehos_contract.assistant` writes what is open; compare it before and after. An engine of 0.19.0 or older has no `EhosContract.Assistant` and no `description:`. |
+| `ei:` on a read model, a field or a domain value; a read model's `title:`; an entity's `subject:` | — | Nothing in the log, and no new version: the marks are in no digest, so no read model rebuilds. They change what EHOS's reader takes from its next page. What EI took before stays in EI: a field blocked later is not erased there by the block. A mark that lets more leave, `ei: :allowed` or a read model no longer `ei: :blocked`, is a widening the person who approves the export sees in `mix ehos_contract.ei_export`'s document; compare it before and after. A mark that lets less leave can fail the compile of a key field (`P8`). An engine of 0.23.0 or older has no `ei:`. |
+| A field of a read model typed `:id` given a referent, `{:id, :entity}` | `changed` | The read model is `stale` and rebuilt through its `reset/0`. EHOS's reader sees the field's pseudonym change, from `untyped:id` to the referent's subject's, or to none when the referent names no subject, and the read model's `format` change, so a scan under way restarts (409). |
 | A new unit, command, event, reaction, read model | `added` | Additive. A new policy starts at the head and does not react to history; a new ordered read model projects it from position 0 (`write-reaction`). |
 | A new **optional** field on an event | `changed` | Compatible: old rows read back with `nil`. |
 | A new **required** field on an event | `changed` | **Every old row of that type fails to decode** (`:required`), with the consequences above. With history: raise `schema_version` with `upcast from: n, default: [field: value]`, make it optional, or a new event. A personal field takes no default, nor does a field the log tags rows with — a required, non-personal `:id`, date or timestamp, or a domain value resting on one (`U3`). |

@@ -156,6 +156,34 @@ each group by its text. So the same findings give the same output on each run.
 - `--warnings-as-errors` changes the exit status. It does not change the output.
 - `--format` other than `human` or `json` stops the task with an error.
 
+## mix ehos_contract.ei_export
+
+Writes the ehos.ei_export/v1 document: what of the read models EHOS's reader takes
+
+Writes the `ehos.ei_export/v1` document of the application: which of its read models
+EHOS's reader may read, what each field that leaves is, and which values leave as
+pseudonyms (`EhosContract.EiExport.Document`).
+
+    mix ehos_contract.ei_export --output ei_export.json
+    mix ehos_contract.ei_export --domain lending
+
+| Option | Value |
+| --- | --- |
+| `--domain` | the domain's `name:`, when the configured applications have more than one. |
+| `--output` | a file for the document. Without it, the document goes to the standard output. |
+
+The task compiles the project and reads the domains and the contracts of
+`config :ehos_contract, applications:`, as `mix ehos_contract.assistant` does; it
+starts nothing. EHOS deploys one application from one document, the document of one
+domain: with more than one configured, `--domain` names it.
+
+What a read model sends is decided in the contract, by `ei:` on the read model and on
+its row fields, and by `ei: :blocked` on a domain value; the compiler refuses a read
+model EHOS's reader takes that would send free text nobody decided on (`P8`). The
+document only reports it. `--output` replaces the file whole, as the assistant task's
+does. Use `--output`: labels are in the client's language, and Erlang keeps the
+standard output in latin1 when it is not a terminal.
+
 ## mix ehos_contract.gen.migration
 
 Writes the migration that creates the table of a read model

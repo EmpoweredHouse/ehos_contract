@@ -46,6 +46,12 @@ if Code.ensure_loaded?(Plug.Conn) do
     caller without the capability gets 403, not a description of the declaration's
     fields, and every request is one decision for the `Authorizer` to record.
 
+    **One query no contract declares**, `GET <mount>/queries/ehos_export`, serves EHOS's
+    reader the read models the application exports (`EhosContract.EiExport`), with its
+    own answers there: 400, 409 and 503 besides those below. A caller without its
+    capability gets 403 before the view is looked up, and with no decision recorded,
+    since the request names no contract yet.
+
     | Outcome | Status | Body |
     | --- | --- | --- |
     | accepted | 200 | `command_id`, `identity` (the unit's, the one the library gave when the command created it), `positions`, `position`, `duplicate`, and each event's `type` and `position` |
@@ -93,6 +99,7 @@ if Code.ensure_loaded?(Plug.Conn) do
       case {conn.method, conn.path_info} do
         {"POST", ["commands", capability]} -> serve(conn, contracts, :command, capability)
         {"POST", ["records", capability]} -> serve(conn, contracts, :record, capability)
+        {"GET", ["queries", "ehos_export"]} -> export(conn, contracts)
         {"GET", ["queries", capability]} -> serve(conn, contracts, :query, capability)
         _ -> reply(conn, 404, %{error: "not_found"})
       end
@@ -128,6 +135,47 @@ if Code.ensure_loaded?(Plug.Conn) do
           reply(conn, 404, %{error: "not_found"})
       end
     end
+
+    # #808: the export's door (`EhosContract.EiExport`), read by EHOS's reader alone.
+    defp export(conn, contracts) do
+      case conn.assigns[:ehos_contract_actor] do
+        %Actor{kind: :credential} = actor -> export(query_params(conn), contracts, actor)
+        _none -> reply(conn, 401, %{error: "no_actor"})
+      end
+    end
+
+    defp export({:ok, conn, params}, contracts, actor),
+      do: exported(conn, call(:query, "ehos_export", params, actor: actor, contracts: contracts))
+
+    # Whether the caller may ask is answered first, as for every query.
+    defp export({:error, conn, status}, _contracts, actor) do
+      if MapSet.member?(actor.capabilities, EhosContract.EiExport.capability()),
+        do: reply(conn, status, %{error: "invalid_query_string"}),
+        else: reply(conn, 403, %{refused: :missing_capability})
+    end
+
+    defp query_params(conn) do
+      conn = fetch_query_params(conn)
+      {:ok, conn, conn.query_params}
+    rescue
+      error in Plug.Conn.InvalidQueryError -> {:error, conn, error.plug_status || 400}
+    end
+
+    defp exported(conn, {:ok, page}), do: reply(conn, 200, page)
+    defp exported(conn, {:error, :no_actor}), do: reply(conn, 401, %{error: "no_actor"})
+    defp exported(conn, {:error, :not_found}), do: reply(conn, 404, %{error: "not_found"})
+
+    defp exported(conn, {:error, reason})
+         when reason in [:invalid_kind, :invalid_limit, :invalid_cursor],
+         do: reply(conn, 400, %{error: reason})
+
+    defp exported(conn, {:error, :format_changed}),
+      do: reply(conn, 409, %{error: "format_changed"})
+
+    defp exported(conn, {:error, {:not_ready, state}}),
+      do: reply(conn, 503, %{error: "not_ready", state: state})
+
+    defp exported(conn, {:error, reason}), do: reply(conn, 403, %{refused: reason})
 
     # Whether the caller may is answered inside, before what is wrong with what it sent.
     defp call(kind, capability, input, opts),

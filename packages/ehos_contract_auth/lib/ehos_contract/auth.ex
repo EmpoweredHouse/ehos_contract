@@ -52,6 +52,15 @@ defmodule EhosContract.Auth do
       disagree — or `:bad_signature`: a credential claiming to live longer is not
       one EHOS issues, whoever signed it.
 
+  **EHOS's reader** holds a credential of its own, the recipient's, for the export of
+  the application's read models and nothing else: `ehos_subject_kind: "recipient"`, `cap`
+  exactly `["ehos_export"]` (`EhosContract.EiExport.capability/0`), and an `scp` that
+  names only that capability, with only the dimension `view` and the views it may read.
+  A recipient's credential in any other form, or a credential that holds `ehos_export`
+  and is not a recipient's, is `:bad_recipient`: no person or workload holds the export,
+  and the recipient holds nothing else. Every command, query and recording answers its
+  actor `missing_capability`, as for any credential without them.
+
   Anything that is not a well-formed credential in this form — not a JWT, no
   `kid`, a `crit` header, a `sub` that is not a string, is blank, has a NUL or is
   longer than 255 bytes, a `cap` that is not a list of strings, a `client_id` that
@@ -117,7 +126,13 @@ defmodule EhosContract.Auth do
 
   @typedoc "Why a credential is refused."
   @type reason ::
-          :expired | :unknown_key | :bad_signature | :wrong_audience | :wrong_issuer | :no_keys
+          :expired
+          | :unknown_key
+          | :bad_signature
+          | :wrong_audience
+          | :wrong_issuer
+          | :no_keys
+          | :bad_recipient
 
   @typedoc "What `verify/2` takes, each overriding the configuration."
   @type option :: {:audience, String.t()} | {:issuer, String.t()} | {:keys, atom()}
@@ -402,8 +417,10 @@ defmodule EhosContract.Auth do
          :ok <- claim(claims["iss"] == issuer, :wrong_issuer),
          :ok <- claim(claims["aud"] == audience, :wrong_audience),
          :ok <- claim(unexpired?(claims["exp"]), :expired),
-         :ok <- claim(within_lifetime?(claims["exp"]), :bad_signature) do
-      actor(claims)
+         :ok <- claim(within_lifetime?(claims["exp"]), :bad_signature),
+         {:ok, actor} <- actor(claims),
+         :ok <- claim(recipient?(claims), :bad_recipient) do
+      {:ok, actor}
     end
   end
 
@@ -485,6 +502,31 @@ defmodule EhosContract.Auth do
   # whoever signed it: a key that leaked must not mint credentials for a year.
   defp within_lifetime?(exp),
     do: exp - DateTime.to_unix(EhosContract.Clock.now()) <= @max_lifetime
+
+  # #808: EHOS's reader holds the export's capability alone, scoped to the views it may
+  # read, and nobody else holds it. A recipient with an empty `cap` is refused too: it
+  # could only ever be refused later, and EHOS never issues one.
+  defp recipient?(claims) do
+    export = EhosContract.EiExport.capability()
+    holds? = is_list(claims["cap"]) and export in claims["cap"]
+
+    case claims["ehos_subject_kind"] do
+      "recipient" -> claims["cap"] == [export] and views?(claims["scp"], export)
+      _other -> not holds?
+    end
+  end
+
+  defp views?(%{} = scp, export) when map_size(scp) == 1 do
+    case scp do
+      %{^export => %{"view" => [_ | _] = views} = dimensions} when map_size(dimensions) == 1 ->
+        Enum.all?(views, &(is_binary(&1) and &1 != ""))
+
+      _other ->
+        false
+    end
+  end
+
+  defp views?(_scp, _export), do: false
 
   # The claims' shapes are checked here, and the members' by `Actor.credential/4`,
   # whose ArgumentError is the one thing rescued: any other exception is a defect in

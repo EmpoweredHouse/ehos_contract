@@ -13,8 +13,8 @@ defmodule EhosContract.Subscription.Runner do
   # taking a message, a runner's step, a timer firing — once `transaction/2` commits what
   # was marked (`notify_on_commit/0`). Where the trigger reaches the node, it sends
   # nothing more (`EhosContract.Subscription.Wake`, #648), so a commit wakes once. Two nodes
-  # running the same subscription do not collide: a step takes the row `FOR UPDATE
-  # SKIP LOCKED`, and the node that gets nothing (`:held`) looks again after a second,
+  # running the same subscription do not collide: a step takes the row `FOR NO KEY
+  # UPDATE SKIP LOCKED`, and the node that gets nothing (`:held`) looks again after a second,
   # since the other node's step may write nothing that would wake it.
   #
   # An event that fails is retried after a pause that doubles with each attempt, and
