@@ -146,10 +146,11 @@
           "type": "boolean"
         },
         "because": {
-          "description": "Why a view does not leave: it is ei: :blocked, or it has no table. null for one that leaves.",
+          "description": "Why a view does not leave: it is ei: :blocked, it has no table, or the compiler's check between modules refuses it. null for one that leaves.",
           "enum": [
             "blocked",
             "no_table",
+            "refused",
             null
           ]
         },

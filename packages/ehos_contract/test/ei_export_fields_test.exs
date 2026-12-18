@@ -262,6 +262,56 @@ defmodule EhosContract.EiExportFieldsTest do
     end
   end
 
+  describe "a view as it is served" do
+    test "is not exportable where the compiler's check would refuse a field of it" do
+      # Free text nobody decided on, a key field that does not leave, and a field marked
+      # ei: :ehos_person that holds what is not an id or a string.
+      for {fields, key} <- [
+            {[{:membership_id, :id, []}, {:remark, :string, []}], [:membership_id]},
+            {[{:membership_id, :id, ei: :blocked}], [:membership_id]},
+            {[{:membership_id, :id, []}, {:visits, :integer, ei: :ehos_person}], [:membership_id]}
+          ] do
+        v = view(fields, key: key)
+        assert v.exportable
+        assert %{exportable: false, because: :refused} = Fields.served(v)
+      end
+
+      ok = view([{:membership_id, :id, []}, {:remark, :string, ei: :blocked}])
+      assert Fields.served(ok) == ok
+    end
+
+    test "shows no title the compiler's check would refuse, and keeps one it would not" do
+      fields = [
+        {:membership_id, :id, []},
+        {:holder, :member_ref, subject: :member},
+        {:name, :string, personal: :holder, ei: :allowed, label: "Name"},
+        {:card_name, :string, ei: :allowed}
+      ]
+
+      for title <- [:name, :holder, :nowhere] do
+        v = view(fields, ei: :document, title: title)
+        assert %{exportable: true, title: nil} = Fields.served(v)
+      end
+
+      v = view(fields, ei: :document, title: :card_name)
+      assert Fields.served(v) == v
+    end
+
+    test "is what every view of a domain is" do
+      read_model = %{
+        name: :member_directory,
+        label: "Member directory",
+        delivery: :in_transaction,
+        table: "member_directory",
+        key: [:membership_id],
+        fields: [member(:membership_id, :id), member(:remark, :string)]
+      }
+
+      contract = %{@contract | read_models: [read_model]}
+      assert [%{exportable: false, because: :refused}] = Fields.views(domain([]), [contract])
+    end
+  end
+
   describe "text" do
     test "is a string leaf, not a code, not sent as a pseudonym" do
       v =

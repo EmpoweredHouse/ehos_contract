@@ -673,30 +673,15 @@ defmodule EhosContract.Contract.Links.Domain do
     end
   end
 
-  defp exported_problems(view, field) do
-    leaves = if field.tree == nil, do: [], else: Fields.leaves(field.tree)
+  defp exported_problems(view, field),
+    do: Enum.map(Fields.problems(view, field), &exported_problem(field, &1))
 
-    text =
-      for {path, leaf} <- leaves, field.mark != :allowed, Fields.text?(leaf), do: path
+  defp exported_problem(field, {:free_text, paths}), do: free_text(field, paths)
+  defp exported_problem(field, :unkeyed), do: unkeyed(field)
 
-    others =
-      for {_path, leaf} <- leaves,
-          field.mark == :ehos_person,
-          leaf.type not in [:id, :string],
-          uniq: true,
-          do: leaf.type
-
-    Enum.concat([
-      if(text == [], do: [], else: [free_text(field, text)]),
-      if(field.name in view.key and field.tree == nil, do: [unkeyed(field)], else: []),
-      if(others == [],
-        do: [],
-        else: [
-          "is ei: :ehos_person and holds #{Enum.map_join(others, ", ", &inspect/1)}, and an " <>
-            "EHOS person's sub is an :id or a :string; mark only the field that holds it"
-        ]
-      )
-    ])
+  defp exported_problem(_field, {:ehos_person, others}) do
+    "is ei: :ehos_person and holds #{Enum.map_join(others, ", ", &inspect/1)}, and an " <>
+      "EHOS person's sub is an :id or a :string; mark only the field that holds it"
   end
 
   defp free_text(field, paths) do
@@ -763,29 +748,25 @@ defmodule EhosContract.Contract.Links.Domain do
     end
   end
 
-  defp title_problems(%{title: nil}, _declared), do: []
-
   defp title_problems(view, declared) do
-    field = Enum.find(view.fields, &(&1.name == view.title))
+    case Fields.title_problem(view) do
+      nil ->
+        []
 
-    why =
-      cond do
-        field == nil -> "names no field of the read model"
-        field.tree == nil -> "names a field that does not leave"
-        field.tree.kind != :leaf -> "names a field that is not one value"
-        field.personal -> "names a field of someone's personal data"
-        field.tree.pseudonym != nil -> "names a field that leaves as a pseudonym"
-        true -> nil
-      end
-
-    if why == nil,
-      do: [],
-      else: [
-        {" has title: #{inspect(view.title)}, which #{why}; a document's title is shown " <>
-           "wherever another document refers to it, so it is a field that leaves as it is, " <>
-           "one plain value of no one's personal data", declared}
-      ]
+      problem ->
+        [
+          {" has title: #{inspect(view.title)}, which #{title_why(problem)}; a document's " <>
+             "title is shown wherever another document refers to it, so it is a field that " <>
+             "leaves as it is, one plain value of no one's personal data", declared}
+        ]
+    end
   end
+
+  defp title_why(:missing), do: "names no field of the read model"
+  defp title_why(:withheld), do: "names a field that does not leave"
+  defp title_why(:not_one_value), do: "names a field that is not one value"
+  defp title_why(:personal), do: "names a field of someone's personal data"
+  defp title_why(:pseudonym), do: "names a field that leaves as a pseudonym"
 
   # Two read models of a domain taken as documents and keyed by one referent: a reference
   # to it would have two titles. Reported at each after the first, by contract and read

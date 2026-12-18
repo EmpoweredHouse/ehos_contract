@@ -122,12 +122,11 @@ defmodule EhosContract.EiExport.Door do
 
   defp view(_input, _opts), do: {:error, :not_found}
 
+  # As it is served: a view the compiler's check would refuse is not exportable, and a
+  # title it would refuse is not shown, since a host may compile without that check.
   defp view_of(model, read_model, configured) do
-    Fields.view(
-      model,
-      read_model,
-      Fields.scope(Model.fetch(model.domain), siblings(model, configured))
-    )
+    scope = Fields.scope(Model.fetch(model.domain), siblings(model, configured))
+    Fields.served(Fields.view(model, read_model, scope))
   end
 
   defp siblings(model, configured),

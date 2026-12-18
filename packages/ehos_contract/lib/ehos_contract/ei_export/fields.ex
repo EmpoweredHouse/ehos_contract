@@ -88,7 +88,7 @@ defmodule EhosContract.EiExport.Fields do
           name: String.t() | nil,
           delivery: atom(),
           exportable: boolean(),
-          because: :blocked | :no_table | nil,
+          because: :blocked | :no_table | :refused | nil,
           document: boolean(),
           title: atom() | nil,
           key: [atom()],
@@ -116,14 +116,91 @@ defmodule EhosContract.EiExport.Fields do
     }
   end
 
-  @doc "Every read model of `contracts`, a domain's, by contract and read model."
+  @doc """
+  Every read model of `contracts`, a domain's, by contract and read model, each as it is
+  served (`served/1`).
+  """
   @spec views(map(), [map()]) :: [view()]
   def views(domain, contracts) do
     scope = scope(domain, contracts)
 
     for contract <- Enum.sort_by(contracts, & &1.id),
         read_model <- Enum.sort_by(contract.read_models, & &1.name),
-        do: view(contract, read_model, scope)
+        do: served(view(contract, read_model, scope))
+  end
+
+  @doc """
+  A view as EHOS's reader is served it. The compiler refuses, between modules, a field
+  of a view that leaves when it holds free text nobody decided on, when it is a key field
+  that does not leave, or when it is `ei: :ehos_person` and holds what is not an id or a
+  string (`problems/2`); and a title that is not one plain value of no one's personal
+  data (`title_problem/1`). A host may compile without that check, so what it would
+  refuse does not leave here either: such a view is not exportable, `because: :refused`,
+  and such a title is not shown.
+  """
+  @spec served(view()) :: view()
+  def served(%{exportable: true} = view) do
+    cond do
+      Enum.any?(view.fields, &(problems(view, &1) != [])) ->
+        %{view | exportable: false, because: :refused}
+
+      title_problem(view) != nil ->
+        %{view | title: nil}
+
+      true ->
+        view
+    end
+  end
+
+  def served(view), do: view
+
+  @doc """
+  What the compiler refuses in `field` of `view`, a view that leaves: `{:free_text,
+  paths}`, the paths of text nobody decided on; `:unkeyed`, a key field that does not
+  leave; `{:ehos_person, types}`, the types other than `:id` and `:string` a field marked
+  `ei: :ehos_person` holds.
+  """
+  @spec problems(view(), field()) ::
+          [{:free_text, [[atom()]]} | :unkeyed | {:ehos_person, [term()]}]
+  def problems(view, field) do
+    leaves = if field.tree == nil, do: [], else: leaves(field.tree)
+    text = for {path, leaf} <- leaves, field.mark != :allowed, text?(leaf), do: path
+
+    others =
+      for {_path, leaf} <- leaves,
+          field.mark == :ehos_person,
+          leaf.type not in [:id, :string],
+          uniq: true,
+          do: leaf.type
+
+    Enum.concat([
+      if(text == [], do: [], else: [{:free_text, text}]),
+      if(field.name in view.key and field.tree == nil, do: [:unkeyed], else: []),
+      if(others == [], do: [], else: [{:ehos_person, others}])
+    ])
+  end
+
+  @doc """
+  Why a view's `title:` cannot be shown, or `nil` when it can or there is none: it names
+  no field (`:missing`), a field that does not leave (`:withheld`), one that is not one
+  value (`:not_one_value`), one of someone's personal data (`:personal`), or one that
+  leaves as a pseudonym (`:pseudonym`).
+  """
+  @spec title_problem(view()) ::
+          :missing | :withheld | :not_one_value | :personal | :pseudonym | nil
+  def title_problem(%{title: nil}), do: nil
+
+  def title_problem(view) do
+    field = Enum.find(view.fields, &(&1.name == view.title))
+
+    cond do
+      field == nil -> :missing
+      field.tree == nil -> :withheld
+      field.tree.kind != :leaf -> :not_one_value
+      field.personal -> :personal
+      field.tree.pseudonym != nil -> :pseudonym
+      true -> nil
+    end
   end
 
   @doc "What of `read_model`, of `contract`, leaves (see the moduledoc)."
