@@ -216,10 +216,8 @@ defmodule EhosContract.EiExportDocumentsTest do
       :telemetry.detach(id)
     end
 
-    limits = collect([])
-    # The page's subscription row, its rows, the titles' subscription row and the titles,
-    # and the caller's own limit set back.
-    {page, [_caller]} = Enum.split(limits, -1)
+    # The page's subscription row, its rows, the titles' subscription row and the titles.
+    page = collect([])
     assert length(page) >= 4
     assert Enum.all?(page, &(String.to_integer(&1) in 1..10_000))
     assert page == Enum.sort_by(page, &String.to_integer/1, :desc)
@@ -262,6 +260,23 @@ defmodule EhosContract.EiExportDocumentsTest do
 
     assert documents("export_rig_loan_cards", reader(), %{"limit" => "1", "cursor" => next}) ==
              {:error, {:not_ready, :rebuilding}}
+  end
+
+  test "a page that answers not_ready in a caller's transaction leaves that transaction whole" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    Subscription.register!(Repo, [Implementations.consumer(@branches)])
+
+    Repo.update_all(from(s in SubscriptionRecord, where: s.name == @branches),
+      set: [status: "rebuilding"]
+    )
+
+    assert {:ok, :whole} =
+             Repo.transaction(fn ->
+               Repo.query!("SET LOCAL lock_timeout = 7000")
+               assert documents("export_rig_loan_cards") == {:error, {:not_ready, :rebuilding}}
+               assert %{rows: [["7s"]]} = Repo.query!("SELECT current_setting('lock_timeout')")
+               :whole
+             end)
   end
 
   describe "an application compiled without the compiler :ehos_contract" do

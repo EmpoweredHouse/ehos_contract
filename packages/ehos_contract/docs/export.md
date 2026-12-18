@@ -91,7 +91,7 @@ a pseudonym. An enum is shown as the label of its member.
 The reader gets `503 not_ready` when the read model does not hold its log: it is rebuilt, stale or
 failing. An ordered read model with a personal field that leaves gets it too until it has taken each
 erasure of the log. A page gets it as `busy` when it waits more than 2 seconds for a lock, or when
-its reads take more than 10 seconds. A rebuild that waits for a page waits at most that long. The
+its reads take more than 10 seconds. A rebuild of the read model waits until no page reads it. The
 reader starts its scan again later.
 
 What the application erases stops leaving: a page shows a row as its read model holds it after

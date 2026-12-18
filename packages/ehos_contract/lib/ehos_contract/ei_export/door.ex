@@ -250,8 +250,8 @@ defmodule EhosContract.EiExport.Door do
 
   defp read_model(view, model), do: Enum.find(model.read_models, &(&1.name == view.read_model))
 
-  # A page reads of each row only the fields that leave, and of one row more than it
-  # serves only whether it is there.
+  # A page reads of each row only the fields that leave. It reads one row more than it
+  # serves, to know whether there is a next page, and encodes only the rows it serves.
   defp page(view, model, consumer, limit, cursor, kind, targets) do
     repo = EhosContract.Config.fetch!(:repo)
     read_model = read_model(view, model)
@@ -267,9 +267,7 @@ defmodule EhosContract.EiExport.Door do
              rows = repo.all(rows(repo, row, view.key, cursor, limit + 1, leaving)),
              logs = for(r <- Enum.take(rows, limit), do: Codec.encode(fields, r, values)),
              {:ok, titles} <- titles(repo, view, logs, targets, deadline) do
-          {logs, length(rows) > limit, titles}
-        else
-          {:error, reason} -> repo.rollback(reason)
+          {:ok, {logs, length(rows) > limit, titles}}
         end
       end)
 
@@ -280,27 +278,44 @@ defmodule EhosContract.EiExport.Door do
 
   # The page's transaction, bounded as a whole: a page past its time, or a lock not had
   # in time, is a read model busy now, which the reader asks again later. Called in a
-  # caller's transaction, it runs in that one, so it sets back the caller's limits.
+  # caller's transaction, it runs in that one. A page only reads, so it answers without
+  # a rollback, which there would abort the caller's transaction, and it sets the
+  # caller's limits back. A statement the database cancels aborts it, as any error does.
   defp transaction(repo, fun) do
-    repo.transaction(fn ->
-      %{rows: [[statement, lock]]} =
-        repo.query!(
-          "SELECT current_setting('statement_timeout'), current_setting('lock_timeout')",
-          [],
-          log: false
-        )
+    limits = if repo.in_transaction?(), do: limits(repo)
 
-      :ok = configure(repo, "lock_timeout", Integer.to_string(@lock_timeout))
-      result = fun.(System.monotonic_time(:millisecond) + @page_timeout)
-      :ok = configure(repo, "statement_timeout", statement)
-      :ok = configure(repo, "lock_timeout", lock)
-      result
-    end)
+    {:ok, result} =
+      repo.transaction(fn ->
+        :ok = configure(repo, "lock_timeout", Integer.to_string(@lock_timeout))
+        result = fun.(System.monotonic_time(:millisecond) + @page_timeout)
+        :ok = set_back(repo, limits)
+        result
+      end)
+
+    result
   rescue
     error in Postgrex.Error ->
       if error.postgres[:code] in [:query_canceled, :lock_not_available],
         do: {:error, {:not_ready, :busy}},
         else: reraise(error, __STACKTRACE__)
+  end
+
+  defp limits(repo) do
+    %{rows: [[statement, lock]]} =
+      repo.query!(
+        "SELECT current_setting('statement_timeout'), current_setting('lock_timeout')",
+        [],
+        log: false
+      )
+
+    {statement, lock}
+  end
+
+  defp set_back(_repo, nil), do: :ok
+
+  defp set_back(repo, {statement, lock}) do
+    :ok = configure(repo, "statement_timeout", statement)
+    configure(repo, "lock_timeout", lock)
   end
 
   # Before each statement of a page: what is left of the page's time.
