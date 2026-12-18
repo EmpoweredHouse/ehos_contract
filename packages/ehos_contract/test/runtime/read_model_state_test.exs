@@ -39,6 +39,26 @@ defmodule EhosContract.ReadModelStateTest do
   defp set(key, changes),
     do: Repo.update_all(from(s in SubscriptionRecord, where: s.name == ^key), set: changes)
 
+  # Runs `fun` once, when the next read of the log finds nothing: inside the transaction
+  # of the step that finds the head, before the step ends.
+  defp on_empty_read(fun) do
+    id = "empty-read-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      id,
+      Repo.config()[:telemetry_prefix] ++ [:query],
+      fn _event, _measurements, metadata, _config ->
+        with %{source: "ehos_contract_events", result: {:ok, %{num_rows: 0}}} <- metadata do
+          :telemetry.detach(id)
+          fun.()
+        end
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(id) end)
+  end
+
   describe "a read model delivered at least once" do
     test "with no row has read nothing, so it is rebuilding" do
       assert state(@lines) == :rebuilding
@@ -59,6 +79,37 @@ defmodule EhosContract.ReadModelStateTest do
       # Past the head it stays ready: a new event is lag, not a replay.
       deposit(20)
       assert state(@lines) == :ready
+    end
+
+    test "is ready at the head its replay reached, though an event comes in after" do
+      open()
+      deposit(5)
+      register(@lines)
+      consumer = Implementations.consumer(@lines)
+      assert {:applied, 1} = Subscription.step(Repo, consumer)
+      assert %SubscriptionRecord{status: "rebuilding"} = row(@lines)
+
+      # Under steady writes there is always one more: it is lag, not a replay.
+      on_empty_read(fn -> deposit(10) end)
+      Subscription.step(Repo, consumer)
+
+      assert %SubscriptionRecord{status: "running"} = row(@lines)
+      assert state(@lines) == :ready
+    end
+
+    test "is rebuilding still when a reset comes between the step and its end" do
+      open()
+      deposit(5)
+      register(@lines)
+      consumer = Implementations.consumer(@lines)
+      assert {:applied, 1} = Subscription.step(Repo, consumer)
+      assert %SubscriptionRecord{status: "rebuilding"} = row(@lines)
+
+      on_empty_read(fn -> set(@lines, position: 0) end)
+      Subscription.step(Repo, consumer)
+
+      assert %SubscriptionRecord{status: "rebuilding", position: 0} = row(@lines)
+      assert state(@lines) == :rebuilding
     end
 
     test "is rebuilding again after a reset, until the head" do

@@ -265,8 +265,8 @@ defmodule EhosContract.Subscription do
       )
 
     case result do
-      {:ok, :at_head} ->
-        caught_up!(repo, consumer)
+      {:ok, {:at_head, position}} ->
+        caught_up!(repo, consumer, position)
 
       # A relay's batch went one event at a time: what passed is committed, and the
       # event that raised is recorded as a failure of its own.
@@ -353,7 +353,7 @@ defmodule EhosContract.Subscription do
 
     case fenced(Store.read_all(repo, row.position, batch, types), row) do
       [] when row.status == "rebuilding" ->
-        :at_head
+        {:at_head, row.position}
 
       [] ->
         :idle
@@ -472,7 +472,7 @@ defmodule EhosContract.Subscription do
 
   # A process manager at the head of its replay: back to `running`, with every
   # pending timer scheduled again. Dispatch never feeds it, so no append lock.
-  defp caught_up!(repo, %{kind: :process_manager} = consumer) do
+  defp caught_up!(repo, %{kind: :process_manager} = consumer, _position) do
     {:ok, step} =
       repo.transaction(fn ->
         case take(repo, consumer.key, ["rebuilding"], :wait) do
@@ -490,10 +490,11 @@ defmodule EhosContract.Subscription do
   end
 
   # An ordered read model at the head of its replay: `running`, so its state says it
-  # holds the log (#808). Dispatch never projects it, so no append lock and no tail: what
-  # was appended since the step read the log leaves it `rebuilding`, and the next step
-  # takes it, as it does after a reset between the step and this transaction.
-  defp caught_up!(repo, %{kind: :read_model, delivery: :at_least_once} = consumer) do
+  # holds the log (#808). The step found no event after `position`, so one appended
+  # since is lag, as it is for any running read model, and steady writes do not keep it
+  # `rebuilding`. Dispatch never projects it, so no append lock and no tail. A reset
+  # since the step set its position back, and the next step replays from there.
+  defp caught_up!(repo, %{kind: :read_model, delivery: :at_least_once} = consumer, position) do
     {:ok, step} =
       repo.transaction(fn ->
         case take(repo, consumer.key, ["rebuilding"], :wait) do
@@ -505,7 +506,7 @@ defmodule EhosContract.Subscription do
               other_version?(consumer, row) ->
                 :idle
 
-              Store.read_all(repo, row.position, 1, Map.keys(consumer.callbacks)) != [] ->
+              row.position != position ->
                 {:applied, 0, row.position}
 
               true ->
@@ -524,7 +525,7 @@ defmodule EhosContract.Subscription do
   # transaction, taking the append lock before the row's — the order dispatch and
   # `rebuild/2` take them in; holding the row from the step first could deadlock with
   # a rebuild.
-  defp caught_up!(repo, consumer) do
+  defp caught_up!(repo, consumer, _position) do
     result =
       repo.transaction(fn ->
         :ok = Store.lock(repo)
