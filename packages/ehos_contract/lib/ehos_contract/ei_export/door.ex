@@ -184,49 +184,47 @@ defmodule EhosContract.EiExport.Door do
 
   defp referents_of(_tree), do: MapSet.new()
 
-  defp limit(input) do
-    case Map.get(input, "limit") do
-      nil ->
-        {:ok, @default_limit}
+  defp limit(input), do: limit_of(Map.get(input, "limit"))
 
-      text when is_binary(text) ->
-        case Integer.parse(text) do
-          {n, ""} when n in 1..@max_limit -> {:ok, n}
-          _other -> {:error, :invalid_limit}
-        end
+  defp limit_of(nil), do: {:ok, @default_limit}
+  defp limit_of(n) when is_integer(n) and n in 1..@max_limit, do: {:ok, n}
 
-      n when is_integer(n) and n in 1..@max_limit ->
-        {:ok, n}
-
-      _other ->
-        {:error, :invalid_limit}
+  defp limit_of(text) when is_binary(text) do
+    case Integer.parse(text) do
+      {n, ""} -> limit_of(n)
+      _other -> {:error, :invalid_limit}
     end
   end
 
+  defp limit_of(_other), do: {:error, :invalid_limit}
+
   # A cursor is `[format, version, key]`, the key in the log's form, as JSON in
   # base64url: opaque to the reader, which only sends it back.
-  defp cursor(input, view, model, consumer) do
-    case Map.get(input, "cursor") do
-      nil ->
-        {:ok, nil}
+  defp cursor(%{"cursor" => text}, view, model, consumer) when text != nil do
+    with {:ok, format, version, key} <- decoded(text),
+         :ok <- current(format, version, view, consumer),
+         do: key_values(view, model, key)
+  end
 
-      text when is_binary(text) ->
-        with {:ok, json} <- Base.url_decode64(text, padding: false),
-             {:ok, [format, version, key]} when is_list(key) <- Jason.decode(json) do
-          cond do
-            format != Document.format(view) or version != consumer.version ->
-              {:error, :format_changed}
+  defp cursor(_input, _view, _model, _consumer), do: {:ok, nil}
 
-            true ->
-              key_values(view, model, key)
-          end
-        else
-          _malformed -> {:error, :invalid_cursor}
-        end
-
-      _other ->
-        {:error, :invalid_cursor}
+  defp decoded(text) when is_binary(text) do
+    with {:ok, json} <- Base.url_decode64(text, padding: false),
+         {:ok, [format, version, key]} when is_list(key) <- Jason.decode(json) do
+      {:ok, format, version, key}
+    else
+      _malformed -> {:error, :invalid_cursor}
     end
+  end
+
+  defp decoded(_other), do: {:error, :invalid_cursor}
+
+  # A cursor of another format, or of another version of the read model's code, names
+  # a place in rows that may no longer be in that order.
+  defp current(format, version, view, consumer) do
+    if format == Document.format(view) and version == consumer.version,
+      do: :ok,
+      else: {:error, :format_changed}
   end
 
   # The key's values, decoded as a request's are, with the codec's guards on text and

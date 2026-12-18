@@ -139,24 +139,19 @@ if Code.ensure_loaded?(Plug.Conn) do
     # #808: the export's door (`EhosContract.EiExport`), read by EHOS's reader alone.
     defp export(conn, contracts) do
       case conn.assigns[:ehos_contract_actor] do
-        %Actor{kind: :credential} = actor ->
-          case query_params(conn) do
-            {:ok, conn, params} ->
-              exported(
-                conn,
-                call(:query, "ehos_export", params, actor: actor, contracts: contracts)
-              )
-
-            # Whether the caller may ask is answered first, as for every query.
-            {:error, conn, status} ->
-              if MapSet.member?(actor.capabilities, EhosContract.EiExport.capability()),
-                do: reply(conn, status, %{error: "invalid_query_string"}),
-                else: reply(conn, 403, %{refused: :missing_capability})
-          end
-
-        _none ->
-          reply(conn, 401, %{error: "no_actor"})
+        %Actor{kind: :credential} = actor -> export(query_params(conn), contracts, actor)
+        _none -> reply(conn, 401, %{error: "no_actor"})
       end
+    end
+
+    defp export({:ok, conn, params}, contracts, actor),
+      do: exported(conn, call(:query, "ehos_export", params, actor: actor, contracts: contracts))
+
+    # Whether the caller may ask is answered first, as for every query.
+    defp export({:error, conn, status}, _contracts, actor) do
+      if MapSet.member?(actor.capabilities, EhosContract.EiExport.capability()),
+        do: reply(conn, status, %{error: "invalid_query_string"}),
+        else: reply(conn, 403, %{refused: :missing_capability})
     end
 
     defp query_params(conn) do
