@@ -17,6 +17,26 @@ It is a library for Elixir 1.18 or later. It keeps its events in PostgreSQL thro
 deferred work in Oban, and draws its dashboard in Phoenix LiveView. The languages of the domain
 and the contract are [Spark](https://hexdocs.pm/spark) DSLs.
 
+## Where does it fit?
+
+`ehos_contract` is one part of EHOS, a platform for the software that a company builds and owns.
+EHOS has three repositories:
+
+| Repository | What it holds | Licence |
+| --- | --- | --- |
+| `eh-os` | The platform: the console, the API and the Kubernetes operator. They deploy, secure, record and connect the applications of a company. The repository is private today. | Elastic License 2.0 |
+| [`ehos-tools`](https://github.com/EmpoweredHouse/ehos-tools) | The tools to build on EHOS: `ehosctl`, the command line; `ehos_app`, the application template; `ehos_design`, the design system. | Apache 2.0 |
+| `ehos_contract`, this repository | The contract language and its engine. A team describes one part of its business as commands, events and queries, and an application runs that contract. | Apache 2.0 |
+
+The three work together:
+
+1. A developer generates an application with `ehosctl`, from the template `ehos_app`.
+2. The application describes its business in contracts of `ehos_contract`.
+3. EHOS deploys the application and applies what its contracts declare.
+
+The engine does not need EHOS. An Elixir application can use it alone. The package
+`ehos_contract_auth` connects an application to EHOS.
+
 ## Why use it?
 
 - **The compiler refuses code that contradicts the model.** An implementation that emits an event

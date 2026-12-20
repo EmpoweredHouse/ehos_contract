@@ -56,9 +56,9 @@ You need these:
   OTP 29 when this was written). The packages support Elixir 1.18 and OTP 27 and later, but the gate checks the
   format the pinned Elixir writes, and another version formats a few lines differently.
 - Docker, for PostgreSQL. PostgreSQL listens on port 5433.
-- Optional: read access to EmpoweredHouse's private repository `ehos-tools`. The engine, the
-  credential verifier and the graph renderer take their diagram generator from there, in `:dev` only. Without access, the gate does not check the
-  diagrams, and CI's `diagrams` job checks them, for every pull request.
+- Optional: the `:dev` dependencies from EmpoweredHouse's public repository `ehos-tools`. The engine, the
+  credential verifier and the graph renderer take their diagram generator from there, in `:dev` only. Without
+  them, the gate does not check the diagrams, and CI's `diagrams` job checks them, for every pull request.
 
 The gate runs the `mix check` of each package in that package, so each package needs its own
 dependencies. From the root of the repository, fetch them as CI does:
@@ -79,7 +79,7 @@ dependencies. From the root of the repository, fetch them as CI does:
 (cd packages/ehos_contract_graph && mix deps.get --only test)
 ```
 
-If you have access to `ehos-tools`, fetch all of the dependencies of the engine, the credential
+To check the diagrams too, fetch all of the dependencies of the engine, the credential
 verifier and the graph renderer instead. Then the gate also checks the diagrams:
 
 ```bash
@@ -180,13 +180,11 @@ The dashboard, `packages/ehos_contract_web`, and the graph renderer,
 `priv/static/`. A host and the gate use the committed files, so only the person who changes
 `assets/` builds them.
 
-You need read access to the private repository `ehos-tools`. The build runs in `:dev`, and both
-packages take `:dev` dependencies from there:
+The build runs in `:dev`, and both packages take `:dev` dependencies from the public repository
+`ehos-tools`:
 
 - the dashboard, its design system;
 - the graph renderer, its diagram generator and the design system that the generator reads.
-
-Without that access, `mix deps.get` in the package fails.
 
 1. Change the files in `assets/` of the package.
 2. Fetch all the dependencies of the package, `:dev` included. Example, for the graph renderer:
@@ -216,7 +214,7 @@ The graph renderer carries 2 libraries in its script: dagre and d3-zoom. They ar
 `assets/vendor/`. `NOTICE` says what each one is, its licence, and how it was taken.
 
 The dashboard takes its look from the EmpoweredHouse design system, `ehos_design`. That package
-is in the private repository `ehos-tools`, and the dashboard pins it in `mix.exs` as a `:dev`
+is in the repository `ehos-tools`, and the dashboard pins it in `mix.exs` as a `:dev`
 dependency, at one commit. `mix assets.build` imports its tokens,
 `priv/css/colors_and_type.css`, into the stylesheet, and copies its fonts beside the stylesheet,
 into `priv/static/assets/fonts/`. A host gets nothing from `ehos_design`. To take a new version of
@@ -232,7 +230,7 @@ the design system:
 
 3. Commit `mix.exs`, `mix.lock` and `priv/static/assets/`.
 
-Without access to `ehos-tools`, fetch the dependencies of the dashboard with
+To run only the tests of the dashboard, fetch its dependencies with
 `mix deps.get --only test`. A plain `mix deps.get` fetches the dependencies of each environment,
 `ehos_design` included. The tests read only the committed build.
 
