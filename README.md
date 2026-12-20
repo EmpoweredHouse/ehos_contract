@@ -13,7 +13,7 @@ for a developer who meets the repository for the first time.
 > **Status:** before version 1.0. A minor version can break an application, and the changelog of
 > each package tells how to upgrade. The packages install from git, not yet from Hex.
 
-It is an Elixir library for Elixir 1.18 or later. It keeps its events in PostgreSQL through Ecto, runs
+It is a library for Elixir 1.18 or later. It keeps its events in PostgreSQL through Ecto, runs
 deferred work in Oban, and draws its dashboard in Phoenix LiveView. The languages of the domain
 and the contract are [Spark](https://hexdocs.pm/spark) DSLs.
 

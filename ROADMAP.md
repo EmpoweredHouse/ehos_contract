@@ -16,9 +16,10 @@ version can break an application, and the changelog of each package tells how to
   The domain's `:seed` actor can record the events of an inbound external system that its
   `records:` names, with the reason for each, and dispatch refuses the seed outside the seed run.
   The engine and `ehos_contract_auth` move to 0.23.0, `ehos_contract_web` to 0.18.0 and the graph
-  renderer to 0.14.0. **A host must act:** allow the seed with `config :ehos_contract, allow_seed:
-  true` in `config/dev.exs` and `config/test.exs` only, never in production, and make sure that the EHOS of the
-  installation marks its seed run. The changelog of the engine gives the details.
+  renderer to 0.14.0. **A host must act:** allow the seed with
+  `config :ehos_contract, allow_seed: true` in `config/dev.exs` and `config/test.exs` only. Do not
+  set it in production. Make sure that the EHOS of the installation marks its seed run.
+  The changelog of the engine gives the details.
 - **Released before:** v0.22.0 (4 December), the log records which client made each call and who
   acted for the subject (#768). The storage of the engine moves to version 8 and that of
   `ehos_contract_auth` to version 5: add both migrations before you deploy. v0.21.0 (2 December)
