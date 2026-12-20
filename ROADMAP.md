@@ -6,28 +6,24 @@ with the options they beat, its review and its pull requests; this file holds on
 
 ☐ not started · ◐ in progress · ☑ in `main` · ✕ dropped
 
-## Where things stand (2 December 2026)
+## Where things stand (20 December 2026)
 
-- **Released:** v0.21.0, the assistant document in the bundle (#733). `mix ehos_contract.bundle`
-  writes the bundle format `ehos.bundle/v3`, with the application's assistant document as a fourth
-  file, `ehos.assistant.json`. The bundle also holds the graph documents and the assistant document
-  of the manifest's domain only (#734). `ehos_contract_auth` moves to 0.21.0. The engine moves to
-  0.21.0: the schema of `ehos.assistant/v1` refuses a name given twice in a `required` list or an
-  `enum`, and an empty `enum` (#738). `ehos_contract_web` stays at 0.16.0, and its requirement of
-  the engine is `~> 0.21.0`. The graph renderer stays at 0.13.0. **A host must act:** EHOS takes the bundle only when it reads `ehos.bundle/v3`, so make
-  sure that the EHOS of the installation reads it before you deploy with this version. Install the
-  packages from git at the tag `v0.21.0`.
-- **Released before:** v0.20.0, what a contract opens to an AI assistant (#713): a contract and its domain
-  say which commands, queries and recorded events an assistant sees, with guidance and
-  confirmation, and `mix ehos_contract.assistant` writes the `ehos.assistant/v1` document; a
-  declaration's `description:`, which the pages and `graph.v1` show (#714, #724); and a notice of
-  the check when nothing is open (#718). The engine 0.20.0, `ehos_contract_web` 0.16.0 and the
-  graph renderer 0.13.0 move together. `ehos_contract_auth` stays at 0.20.0, which at the tag
-  `v0.20.0` requires the engine `~> 0.20.0`: install the packages from git at the tag, which gives
-  the right pair. A host acts on nothing:
-  every capability stays hidden until a contract or its domain opens it. The plugin
-  `ehos-contract` is at 0.18.1. Applications install them from git, at
-  `EmpoweredHouse/ehos_contract`.
+Applications install the packages from git, at a tag of this repository. The packages on Hex and
+version 1.0 come next. Until 1.0, a minor
+version can break an application, and the changelog of each package tells how to upgrade.
+
+- **Released:** v0.23.0 (14 December), the seed of sample data acts only in the seed run (#793).
+  The domain's `:seed` actor can record the events of an inbound external system that its
+  `records:` names, with the reason for each, and dispatch refuses the seed outside the seed run.
+  The engine and `ehos_contract_auth` move to 0.23.0, `ehos_contract_web` to 0.18.0 and the graph
+  renderer to 0.14.0. **A host must act:** allow the seed with `config :ehos_contract, allow_seed:
+  true` in `config/dev.exs` and `config/test.exs` only, and make sure that the EHOS of the
+  installation marks its seed run. The changelog of the engine gives the details.
+- **Released before:** v0.22.0 (4 December), the log records which client made each call and who
+  acted for the subject (#768). The storage of the engine moves to version 8 and that of
+  `ehos_contract_auth` to version 5: add both migrations before you deploy. v0.21.0 (2 December)
+  put the assistant document in the bundle `ehos.bundle/v3` (#733), and v0.20.0 let a contract say
+  what it opens to an AI assistant (#713).
 - **Public since 26 November 2026.** Its GitHub settings are made: private vulnerability reporting, secret
   scanning with push protection, Dependabot, Discussions, and a protected `main` (#678).
 - **Now:** the rest of the publication programme, which makes the packages installable from Hex. PB6 is in
