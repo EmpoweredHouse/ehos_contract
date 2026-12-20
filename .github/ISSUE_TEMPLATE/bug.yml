@@ -5,7 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        For a security problem, do not open an issue. Report it privately, as `SECURITY.md` tells.
+        For a security problem, do not open an issue. Report it privately:
+        https://github.com/EmpoweredHouse/ehos_contract/security/advisories/new
+
+        Remove credentials, tokens, keys and personal data from what you paste here.
   - type: textarea
     id: what-happened
     attributes:

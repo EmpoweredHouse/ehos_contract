@@ -13,7 +13,7 @@ for a developer who meets the repository for the first time.
 > **Status:** before version 1.0. A minor version can break an application, and the changelog of
 > each package tells how to upgrade. The packages install from git, not yet from Hex.
 
-It is written in Elixir 1.18 or later. It keeps its events in PostgreSQL through Ecto, runs
+It is an Elixir library for Elixir 1.18 or later. It keeps its events in PostgreSQL through Ecto, runs
 deferred work in Oban, and draws its dashboard in Phoenix LiveView. The languages of the domain
 and the contract are [Spark](https://hexdocs.pm/spark) DSLs.
 
@@ -106,9 +106,9 @@ a contract, run its scenarios as tests and dispatch a first command.
 | [`ehos_contract`](packages/ehos_contract) | The engine: the domain and contract languages, dispatch, the log, conformance. |
 | [`ehos_contract_web`](packages/ehos_contract_web) | A dashboard that an application mounts. It shows the conformance and the graph of each contract. |
 | [`ehos_contract_graph`](packages/ehos_contract_graph) | Draws the graph of a contract or a domain in a LiveView. |
-| [`ehos_contract_auth`](packages/ehos_contract_auth) | Connects an application to EHOS, the platform that hosts it: it verifies the credentials that EHOS issues. |
+| [`ehos_contract_auth`](packages/ehos_contract_auth) | Connects an application to the platform that hosts it: it verifies the credentials that the platform issues. |
 
-The README of each package tells how to install it. A release is a tag of this repository,
+The README of each package links to how to install it. A release is a tag of this repository,
 `vX.Y.Z`. The `CHANGELOG.md` of each package tells what changed, and [`ROADMAP.md`](ROADMAP.md)
 tells what is planned.
 
@@ -125,7 +125,7 @@ tells what is planned.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) tells how to make a first contribution, how to run the gate of
 the repository, and how work goes to `main`. The [code of conduct](CODE_OF_CONDUCT.md) applies in
-the issues and the pull requests of the repository.
+the issues and the pull requests, and wherever someone represents the project.
 
 ## Next steps
 

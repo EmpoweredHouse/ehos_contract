@@ -19,7 +19,7 @@ tells what to change.
 
 - The latest release of each package. A fix comes in a new version, not as a backport.
 - Installation from git, at a tag of this repository. The packages are not on Hex yet.
-- Elixir 1.18 with Erlang/OTP 27 and later. The continuous integration of the repository tests
+- Elixir 1.18 or later, with Erlang/OTP 27 or later. The continuous integration of the repository tests
   the oldest and the newest of these versions.
 
 ## Next steps
