@@ -17,26 +17,6 @@ It is a library for Elixir 1.18 or later. It keeps its events in PostgreSQL thro
 deferred work in Oban, and draws its dashboard in Phoenix LiveView. The languages of the domain
 and the contract are [Spark](https://hexdocs.pm/spark) DSLs.
 
-## Where does it fit?
-
-`ehos_contract` is one part of EHOS, a platform for the software that a company builds and owns.
-EHOS has three repositories:
-
-| Repository | What it holds | Licence |
-| --- | --- | --- |
-| `eh-os` | The platform: the console, the API and the Kubernetes operator. They deploy, secure, record and connect the applications of a company. The repository is private today. | Elastic License 2.0 |
-| [`ehos-tools`](https://github.com/EmpoweredHouse/ehos-tools) | The tools to build on EHOS: `ehosctl`, the command line; `ehos_app`, the application template; `ehos_design`, the design system. | Apache 2.0 |
-| `ehos_contract`, this repository | The contract language and its engine. A team describes one part of its business as commands, events and queries, and an application runs that contract. | Apache 2.0 |
-
-The three work together:
-
-1. A developer generates an application with `ehosctl`, from the template `ehos_app`.
-2. The application describes its business in contracts of `ehos_contract`.
-3. EHOS deploys the application and applies what its contracts declare.
-
-The engine does not need EHOS. An Elixir application can use it alone. The package
-`ehos_contract_auth` connects an application to EHOS.
-
 ## Why use it?
 
 - **The compiler refuses code that contradicts the model.** An implementation that emits an event
@@ -119,14 +99,30 @@ You need Elixir 1.18 or later, an Ecto repo on PostgreSQL, and Oban 2.20 or late
 [Getting started](packages/ehos_contract/docs/getting-started.md) continues from here: you write
 a contract, run its scenarios as tests and dispatch a first command.
 
+## Part of EHOS
+
+`ehos_contract` is one part of EHOS, a platform for the software that a company builds and owns:
+
+- `eh-os` is the platform. It deploys, secures, records and connects the applications of a
+  company. The repository is private for now.
+- [`ehos-tools`](https://github.com/EmpoweredHouse/ehos-tools) holds the tools to build on EHOS:
+  `ehosctl`, the application template `ehos_app` and the design system `ehos_design`.
+- `ehos_contract`, this repository, is the contract language that these applications describe
+  their business in, and the engine that runs it.
+
+The engine does not need EHOS. An Elixir application can use it alone. The package
+`ehos_contract_auth` connects an application to EHOS when it runs there.
+
 ## Which packages does it hold?
 
-| Package | What it does |
-| --- | --- |
-| [`ehos_contract`](packages/ehos_contract) | The engine: the domain and contract languages, dispatch, the log, conformance. |
-| [`ehos_contract_web`](packages/ehos_contract_web) | A dashboard that an application mounts. It shows the conformance and the graph of each contract. |
-| [`ehos_contract_graph`](packages/ehos_contract_graph) | Draws the graph of a contract or a domain in a LiveView. |
-| [`ehos_contract_auth`](packages/ehos_contract_auth) | Connects an application to the platform that hosts it: it verifies the credentials that the platform issues. |
+- [`ehos_contract`](packages/ehos_contract): the engine. It holds the domain and contract
+  languages, dispatch, the log and conformance.
+- [`ehos_contract_web`](packages/ehos_contract_web): a dashboard that an application mounts. It
+  shows the conformance and the graph of each contract.
+- [`ehos_contract_graph`](packages/ehos_contract_graph): draws the graph of a contract or a domain
+  in a LiveView.
+- [`ehos_contract_auth`](packages/ehos_contract_auth): connects an application to EHOS. It
+  verifies the credentials that EHOS issues.
 
 The README of each package links to how to install it. A release is a tag of this repository,
 `vX.Y.Z`. The `CHANGELOG.md` of each package tells what changed, and [`ROADMAP.md`](ROADMAP.md)
