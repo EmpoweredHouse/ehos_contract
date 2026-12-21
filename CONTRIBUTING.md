@@ -433,7 +433,7 @@ Such a pull request changes their lines in `.github/private-references.allow` to
 The repository works without any of this: `CLAUDE.md` and the skills in `.claude/skills/` are read by any
 Claude Code session opened here, and nothing the repository configures asks for a plugin or blocks a command.
 
-The maintainers add four things on their own machines, in `.claude/settings.local.json`, which git ignores:
+The maintainers add five things on their own machines, in `.claude/settings.local.json`, which git ignores:
 
 - the `ehos-core` plugin, from EmpoweredHouse's `ehos-tools` marketplace. It carries the method that every
   EHOS repository and application shares: `plan` starts a stage, and `retro` closes a programme ("From an
@@ -442,9 +442,12 @@ The maintainers add four things on their own machines, in `.claude/settings.loca
   repositories, among them `pre-pr-review`, `pull-request`, `stage-issue`, `changelog`, `release`, `elixir`,
   and `voice` and `diagrams` for text a person reads and its diagrams;
 - the `diagram-design` plugin, from the same marketplace at one commit, which `diagrams` lays a diagram out with;
+- the `ehos-app` plugin from the same marketplace, turned off. The README of ehos-tools installs it for the
+  user, in every project, and four of its skills have the same names as skills of `ehos-dev`: `pre-pr-review`,
+  `pull-request`, `elixir` and `elixir-anti-patterns-review`;
 - a hook that refuses `gh pr create` while `HEAD` has no review note (`.claude/review.md`).
 
-All four are in `.claude/settings.team.json`. A maintainer with no `.claude/settings.local.json` yet copies it;
+All five are in `.claude/settings.team.json`. A maintainer with no `.claude/settings.local.json` yet copies it;
 one who has one merges its keys in by hand, since Claude Code keeps its "always allow" rules in that file:
 
 ```bash
@@ -452,6 +455,9 @@ cp -n .claude/settings.team.json .claude/settings.local.json
 ```
 
 Git does not carry an ignored file into a new worktree, so a worktree needs its own copy.
+
+When `settings.team.json` gets a new key, such as a plugin turned off, a maintainer who copied it before
+merges that key in by hand, in each checkout and worktree.
 
 On a machine without an SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`. A new version of
 the plugins is taken by moving the `ref` in that file. The `ref` names an `ehos-dev` tag, and `ehos-core` comes
