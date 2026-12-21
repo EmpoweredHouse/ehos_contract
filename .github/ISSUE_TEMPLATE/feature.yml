@@ -1,0 +1,26 @@
+name: Feature
+description: Something the library should let a contract say, check or report
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: >-
+        What you try to describe or check in your process, and why the contract language, dispatch or
+        report of today does not let you. An example from your domain helps most. Make one up if you
+        need to.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you would expect
+      description: How you would write it in a contract, or what the report or dashboard would say.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Workarounds, and anything in `packages/ehos_contract/docs/` that came close.
