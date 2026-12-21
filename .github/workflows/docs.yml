@@ -111,7 +111,7 @@ jobs:
       # `path` text, so a key or a path that differs by a character never restores
       # anything. Fetched sources do not depend on the toolchain, so either matrix entry
       # would do; `oldest` is the pair this job also runs. The engine's entry holds no code
-      # of the private ehos-tools (`ehos_*`), as ci.yml saves it, and an older entry saved
+      # of ehos-tools (`ehos_*`), as ci.yml saves it, and an older entry saved
       # with another `path` text cannot match this one. A run also reads the entries of the
       # branch or tag it runs on, which only workflows running that ref's own files save:
       # whoever could save one there could change this file there too.
@@ -145,15 +145,14 @@ jobs:
             !packages/ehos_contract_graph/deps/ehos_*
           key: ehos-contract-graph-deps-oldest-${{ runner.os }}-${{ hashFiles('packages/ehos_contract_graph/mix.lock') }}
 
-      # `--only test`, as in ci.yml: the engine's `:dev` dependencies, which draw its
-      # diagrams and which `mix docs` does not need, live in the private ehos-tools, and this
-      # job has no credentials for it.
+      # `--only test`, as in ci.yml: the engine's `:dev` dependencies draw its diagrams,
+      # and `mix docs` does not need them.
       - name: Install engine deps
         working-directory: packages/ehos_contract
         run: mix deps.get --only test
 
-      # `--only test`, as in ci.yml: the dashboard's `:dev` dependency is in a private
-      # repository this job has no credentials for, and the docs build under MIX_ENV=test.
+      # `--only test`, as in ci.yml: the dashboard's `:dev` dependency builds its assets,
+      # which are committed, and the docs build under MIX_ENV=test.
       - name: Install dashboard foundation deps
         working-directory: packages/ehos_contract_web
         run: mix deps.get --only test

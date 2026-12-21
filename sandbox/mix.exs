@@ -148,12 +148,10 @@ defmodule EhosContractHost.MixProject do
 
   # The diagrams of the engine, the credential verifier and the graph renderer against their
   # sources (#520). The
-  # generator is a `:dev` dependency from the private ehos-tools, so each package's own gate,
-  # which runs in `:test`, leaves it out and anyone can run that. Here it runs where a
-  # maintainer's `mix deps.get` fetched it; without it the gate says so and goes on, and CI's
+  # generator is a `:dev` dependency from ehos-tools, so each package's own gate, which runs
+  # in `:test`, leaves it out. Here it runs where `mix deps.get` fetched it; without it the gate says so and goes on, and CI's
   # `diagrams` job holds the check. The test is the dependency's own `mix.exs` in its sparse
-  # checkout, not its directory: a fetch that failed for want of access leaves the directory
-  # behind.
+  # checkout, not its directory: a fetch that failed leaves the directory behind.
   defp package_diagrams(_args) do
     for {package, name} <- [
           {"ehos_contract", "the engine"},

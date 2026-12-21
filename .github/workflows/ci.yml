@@ -124,10 +124,10 @@ jobs:
       # `mix check` with `cd: "packages/ehos_contract"` as a fully separate Mix
       # project — its own deps/ and mix.lock, fetched independently of the
       # host's. Confirmed 21 August 2026: packages/ehos_contract/deps is
-      # git-ignored, so a fresh checkout starts without it. The private ehos-tools'
-      # packages are left out: anyone who can run a workflow here can restore a cache, and
-      # whoever cannot read ehos-tools must not read its code from one (this job no longer
-      # fetches them, #520; the exclusion stays as a guard). The children are
+      # git-ignored, so a fresh checkout starts without it. The packages of ehos-tools
+      # (`ehos_*`) are left out: this job does not fetch them (#520), and the exclusion
+      # dates from when ehos-tools was private. It is public now, and the exclusion costs
+      # nothing, so it stays. The children are
       # listed, not the directory: actions/cache archives a listed directory whole, and
       # drops by a `!` pattern only what the list itself holds. docs.yml restores the four
       # packages' entries with these keys and `path` texts copied: change them there too.
@@ -192,7 +192,7 @@ jobs:
       # the consolidated protocols are left out of the cache, and deleted after
       # the restore in case an entry saved before that exclusion still holds
       # them, so they are always compiled fresh, exactly as before. So is the code
-      # of the private ehos-tools (`ehos_*`), as in the engine's deps above. Each
+      # of ehos-tools (`ehos_*`), as in the engine's deps above. Each
       # application's directory is listed, not `_build`: actions/cache archives a
       # listed directory whole, and a `!` pattern drops only what the list holds. That keeps the
       # formatter-cache caveat at the `mix check` step below true: `_build` holds
@@ -229,28 +229,27 @@ jobs:
         run: mix deps.get
 
       # `--only test`, as for the dashboard below: the engine's `:dev` dependencies
-      # `ehos_diagrams` and `ehos_design` live in the private ehos-tools, which this job has
-      # no credentials for. Only `mix ehos_diagrams.gen` reads them, and the `diagrams` job
-      # below runs it; the gate says it did not (#520).
+      # `ehos_diagrams` and `ehos_design` come from ehos-tools, and only `mix ehos_diagrams.gen`
+      # reads them. The `diagrams` job below runs it, so this job does not fetch or compile
+      # them; the gate says it did not check the diagrams (#520).
       - name: Install engine deps
         working-directory: packages/ehos_contract
         run: mix deps.get --only test
 
-      # `--only test`: the dashboard's `:dev` dependency, ehos_design, lives in the
-      # private ehos-tools, which this job has no credentials for. Only
-      # `mix assets.build` reads it, and its output is committed, so the gate never needs it.
+      # `--only test`: the dashboard's `:dev` dependency, ehos_design, comes from ehos-tools.
+      # Only `mix assets.build` reads it, and its output is committed, so the gate never needs it.
       - name: Install dashboard foundation deps
         working-directory: packages/ehos_contract_web
         run: mix deps.get --only test
 
-      # `--only test`, as for the engine: the verifier's `:dev` dependencies, which draw its
-      # diagrams, live in the private ehos-tools.
+      # `--only test`, as for the engine: the verifier's `:dev` dependencies draw its
+      # diagrams, which the `diagrams` job checks.
       - name: Install credential verifier deps
         working-directory: packages/ehos_contract_auth
         run: mix deps.get --only test
 
-      # `--only test`, as for the engine: the renderer's `:dev` dependencies, which draw its
-      # diagrams, live in the private ehos-tools.
+      # `--only test`, as for the engine: the renderer's `:dev` dependencies draw its
+      # diagrams, which the `diagrams` job checks.
       - name: Install graph renderer deps
         working-directory: packages/ehos_contract_graph
         run: mix deps.get --only test
@@ -260,7 +259,7 @@ jobs:
       - name: Format as the oldest Elixir does
         if: ${{ matrix.name == 'oldest' }}
         # The environment the dependencies were fetched for: in `:dev` each package would
-        # also ask for its private `:dev` dependencies.
+        # also ask for its `:dev` dependencies, which this job did not fetch.
         env:
           MIX_ENV: test
         run: |
