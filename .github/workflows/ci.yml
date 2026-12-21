@@ -152,8 +152,8 @@ jobs:
           key: ehos-contract-web-deps-${{ matrix.name }}-${{ runner.os }}-${{ hashFiles('packages/ehos_contract_web/mix.lock') }}
 
       # The credential verifier (v2 stage EA): its gate runs as a separate Mix project via
-      # package_test_auth/1 in sandbox/mix.exs. Its `:dev` dependencies come from the private
-      # ehos-tools, so its children are listed and those left out, as the engine's above.
+      # package_test_auth/1 in sandbox/mix.exs. Its `:dev` dependencies come from ehos-tools, whose
+      # `ehos_*` code the cache leaves out, so its children are listed, as the engine's above.
       # docs.yml copies this key and path.
       - name: Cache credential verifier deps
         if: ${{ !inputs.release }}
@@ -165,8 +165,8 @@ jobs:
           key: ehos-contract-auth-deps-${{ matrix.name }}-${{ runner.os }}-${{ hashFiles('packages/ehos_contract_auth/mix.lock') }}
 
       # The graph renderer (plan E13b): its gate runs as a separate Mix project via
-      # package_test_graph/1 in sandbox/mix.exs. Its `:dev` dependencies come from the private
-      # ehos-tools, so its children are listed and those left out, as the engine's above.
+      # package_test_graph/1 in sandbox/mix.exs. Its `:dev` dependencies come from ehos-tools, whose
+      # `ehos_*` code the cache leaves out, so its children are listed, as the engine's above.
       # docs.yml copies this key and path.
       - name: Cache graph renderer deps
         if: ${{ !inputs.release }}
