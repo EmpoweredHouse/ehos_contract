@@ -339,12 +339,12 @@ defmodule EhosContract.MixProject do
       {:ex_doc, "~> 0.36", only: [:dev, :test], runtime: false},
       # The diagrams of the prose pages: hand-laid sources in `docs/diagrams/`, checked and
       # written into `docs/img/` in the design system's colours and fonts by
-      # `mix ehos_diagrams.gen` (`ehos_diagrams:` above). Both live in the private
-      # ehos-tools, pinned by the commits their tags name
+      # `mix ehos_diagrams.gen` (`ehos_diagrams:` above). Both come from the public
+      # repository ehos-tools, pinned by the commits their tags name
       # (`ehos_diagrams-v0.2.0`, `ehos_design-v0.5.0`); `ehos_diagrams` reads the design
       # system's tokens and fonts from the `ehos_design` the host has. `:dev` only, as the
-      # dashboard's `ehos_design`: `mix deps.get --only test` fetches nothing private, so
-      # anyone can run this package's `mix check`. Hex leaves a `:dev` dependency out of the
+      # dashboard's `ehos_design`: `mix deps.get --only test` leaves them out, so this
+      # package's `mix check` neither fetches nor compiles them. Hex leaves a `:dev` dependency out of the
       # published requirements.
       {:ehos_diagrams, "~> 0.2.0",
        github: "EmpoweredHouse/ehos-tools",

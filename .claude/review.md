@@ -35,8 +35,8 @@ to:
   and of each prose page of `packages/ehos_contract/docs/` (`EhosContract.Docs.prose/0`),
   holds the refusal table of `packages/ehos_contract/docs/refusals.md` to the code, and checks the
   links of every ExDoc extra, the package's `CHANGELOG.md` included;
-- `mix ehos_diagrams.gen --check` in `packages/ehos_contract`, run in `:dev` by the gate where the
-  private ehos-tools is fetched and by CI's `diagrams` job, holds the diagrams in `docs/img/` to
+- `mix ehos_diagrams.gen --check` in `packages/ehos_contract`, run in `:dev` by the gate where its
+  `:dev` dependencies from ehos-tools are fetched, and by CI's `diagrams` job, holds the diagrams in `docs/img/` to
   their sources in `docs/diagrams/`, their labels to the glossary, and the pages to no Mermaid;
 - `packages/ehos_contract/test/dsl/contract_examples_test.exs` compiles the examples of
   `docs/adr/contract-v2.md`;
