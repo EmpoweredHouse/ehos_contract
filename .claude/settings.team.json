@@ -26,6 +26,7 @@
   "enabledPlugins": {
     "ehos-core@ehos-tools": true,
     "ehos-dev@ehos-tools": true,
-    "diagram-design@ehos-tools": true
+    "diagram-design@ehos-tools": true,
+    "ehos-app@ehos-tools": false
   }
 }
