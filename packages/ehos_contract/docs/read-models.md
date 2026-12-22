@@ -101,7 +101,12 @@ end
    - a column for each field, of the type that the field is stored as;
    - the `key:` as the primary key;
    - `null: false` on each required field, except a personal field, which an erasure blanks;
-   - an index on the id of each subject and on the scope of each query.
+   - an index on the id of each subject and on the scope of each query;
+   - for a read model that leaves to EHOS's reader, its record of changes
+     ([What of a read model leaves for EHOS's reader?](export.md)).
+
+   A read model that leaves can have a table already, with no record of changes. For it, `--all`
+   writes the migration that adds the record.
 
 2. Run the migration: `mix ecto.migrate`. The migration belongs to the application from now on.
    Change the table in later migrations.
@@ -116,6 +121,7 @@ end
 
    The result: if a field is in the contract and not in the table, the test fails, before the
    first write fails. The test permits an extra column, unless it is `NOT NULL` with no default.
+   It also fails for a read model that leaves and has no record of changes.
 
 ## Write the module of the read model
 

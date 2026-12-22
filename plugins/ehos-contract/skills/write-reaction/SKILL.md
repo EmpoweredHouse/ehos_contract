@@ -139,7 +139,11 @@ part of it itself, and the rest is yours:
   field of the read model too, or written by the table's name. Generate the table's migration with
   `mix ehos_contract.gen.migration <Contract> <read_model>` rather than writing its columns again,
   and keep one test that calls `EhosContract.Testing.assert_read_model_tables()`, so a field
-  added later to the contract and not to the table fails in the tests.
+  added later to the contract and not to the table fails in the tests. A read model with a table
+  leaves to EHOS's reader unless it says `ei: :blocked`, and its table keeps a record of changes:
+  the generated migration calls `EhosContract.Migrations.record_changes/2`, and for a table that
+  exists, `mix ehos_contract.gen.migration --all` writes the migration that adds it. The projection
+  writes no date: the database's triggers do.
 - **Another application's event is deduplicated by the inbox**, by the message's key: the
   publisher's `idempotent_on:` values, or the message id when it declares none. A redelivery reacts
   once either way; the same event published again under a new id reacts once only when the publisher

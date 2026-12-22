@@ -97,6 +97,29 @@ reader starts its scan again later.
 What the application erases stops leaving: a page shows a row as its read model holds it after
 `forget/2`. What EI took before stays in EI, which erases nothing.
 
+## What does the table of a read model that leaves keep?
+
+The reader is to take only the rows that changed since its last read. For that, the table of each
+read model that leaves keeps a record of changes:
+
+- the column `ehos_changed_at`, the time of the last insert or update of the row;
+- the key of each row that left the table, with the time it left, in `ehos_contract_removed_keys`.
+
+The database writes both, with triggers. The read model's projection writes no date, and a change
+that a person makes in SQL is dated too. `TRUNCATE` starts the record again, so the reader then
+reads the table whole.
+
+`mix ehos_contract.gen.migration` adds the record to the migration of a new table. For a table that
+exists, `mix ehos_contract.gen.migration --all` writes a migration that calls
+`EhosContract.Migrations.record_changes/2`. Both need the engine's storage at version 9.
+`EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves and has no
+record.
+
+<!-- not compiled: a migration of the host -->
+```elixir
+def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+```
+
 ## What does the export document say?
 
 `mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
