@@ -273,6 +273,38 @@ defmodule EhosContract.EiExportDocumentTest do
     end
   end
 
+  # A domain's name may hold "-", as `:"my-shop"`: it is the application's name and the
+  # first segment of every contract's id. The schema admits what the engine's rule admits,
+  # and refuses what it refuses, a final line break included.
+  test "a domain whose name holds a hyphen writes a document that holds to the schema" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+
+    document =
+      %{@domain | name: :"my-shop"}
+      |> Document.build([%{contract([read_model(fields())]) | id: "my-shop.membership"}])
+      |> Document.encode()
+      |> Jason.decode!()
+
+    assert document["application"] == "my-shop"
+    assert [%{"contract" => "my-shop.membership"}] = document["views"]
+
+    case JSV.validate(document, schema) do
+      {:ok, _valid} -> :ok
+      {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+    end
+
+    contract = fn id -> put_in(document, ["views", Access.at(0), "contract"], id) end
+
+    refused =
+      Enum.map(
+        ["-shop", "my-shop-", "My-shop", "my.shop", "my-shop\n"],
+        &%{document | "application" => &1}
+      ) ++
+        Enum.map(["my-shop.mem-bership", "my-shop-.membership", "my-shop.membership\n"], contract)
+
+    for wrong <- refused, do: assert({:error, _} = JSV.validate(wrong, schema), inspect(wrong))
+  end
+
   test "the same declarations give the same bytes, whatever order the contracts come in" do
     other = %{
       contract([read_model(fields(), name: :a_list)])

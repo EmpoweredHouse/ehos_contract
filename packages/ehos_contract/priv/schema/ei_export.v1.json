@@ -20,7 +20,7 @@
     },
     "application": {
       "description": "The domain's name:, as the application manifest names the application.",
-      "$ref": "#/$defs/name"
+      "$ref": "#/$defs/namespace"
     },
     "entities": {
       "description": "Every entity of the domain, by name. A person's names the subject its identity identifies.",
@@ -52,6 +52,15 @@
     }
   },
   "$defs": {
+    "namespace": {
+      "description": "A domain's name: snake_case, or words joined by a hyphen, as the engine admits it, at most 255 characters. The not refuses a final line break that $ lets through in some validators.",
+      "type": "string",
+      "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?$",
+      "not": {
+        "pattern": "[^-a-z0-9_]"
+      },
+      "maxLength": 255
+    },
     "name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$",
@@ -129,8 +138,12 @@
           ]
         },
         "contract": {
+          "description": "The contract's id: the domain's name, then dotted snake_case segments. The not refuses a final line break that $ lets through in some validators.",
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "pattern": "^[a-z]([-a-z0-9_]*[a-z0-9_])?(\\.[a-z][a-z0-9_]*)*$",
+          "not": {
+            "pattern": "[^-.a-z0-9_]"
+          },
           "maxLength": 255
         },
         "read_model": {
