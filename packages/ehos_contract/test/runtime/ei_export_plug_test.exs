@@ -29,13 +29,13 @@ defmodule EhosContract.EiExportPlugTest do
   defp json(conn), do: Jason.decode!(conn.resp_body)
 
   setup do
-    for loan <- ["loan-1", "loan-2"] do
-      lend = %Lend{loan_id: loan, shelf: 1, borrower_id: "anna", name: "Anna"}
-      {:ok, _} = EhosContract.dispatch(ExportRig.Loans, lend, actor: @clerk)
-    end
+    for loan <- ["loan-1", "loan-2"],
+        do: {:ok, _} = EhosContract.dispatch(ExportRig.Loans, lend(loan), actor: @clerk)
 
     :ok
   end
+
+  defp lend(loan), do: %Lend{loan_id: loan, shelf: 1, borrower_id: "anna", name: "Anna"}
 
   test "a page of rows, and the cursor of the next" do
     conn = get("/queries/ehos_export?view=export_rig_shelf_list&limit=1", reader())
@@ -44,13 +44,24 @@ defmodule EhosContract.EiExportPlugTest do
     assert %{
              "format" => format,
              "rows" => [%{"key" => [1, "loan-1"], "values" => %{"name" => "Anna"}}],
+             "removed" => [],
+             "read_at" => read_at,
              "next" => next
            } = json(conn)
 
     assert format =~ ~r/^[0-9a-f]{12}$/
 
     conn = get("/queries/ehos_export?view=export_rig_shelf_list&cursor=#{next}", reader())
-    assert %{"rows" => [%{"key" => [1, "loan-2"]}], "next" => nil} = json(conn)
+
+    assert %{"rows" => [%{"key" => [1, "loan-2"]}], "read_at" => ^read_at, "next" => nil} =
+             json(conn)
+
+    # The date, sent back as it came: it ends in `Z`, so it needs no escape.
+    {:ok, _} = EhosContract.dispatch(ExportRig.Loans, lend("loan-3"), actor: @clerk)
+    conn = get("/queries/ehos_export?view=export_rig_shelf_list&since=#{read_at}", reader())
+
+    assert %{"rows" => [%{"key" => [1, "loan-3"]}], "removed" => [], "next" => nil} =
+             json(conn)
   end
 
   test "a page of documents, under documents" do
@@ -72,7 +83,9 @@ defmodule EhosContract.EiExportPlugTest do
     other = ["export_rig_shelf_list", "export_rig_borrowers"]
 
     cursor =
-      ["000000000000", "v", [1, "a"]] |> Jason.encode!() |> Base.url_encode64(padding: false)
+      ["000000000000", "v", [1, "a"], nil, nil]
+      |> Jason.encode!()
+      |> Base.url_encode64(padding: false)
 
     for {query, actor, status, body} <- [
           {"view=export_rig_shelf_list", nil, 401, %{"error" => "no_actor"}},
@@ -87,6 +100,10 @@ defmodule EhosContract.EiExportPlugTest do
            %{"error" => "invalid_cursor"}},
           {"view=export_rig_shelf_list&cursor=#{cursor}", reader(), 409,
            %{"error" => "format_changed"}},
+          {"view=export_rig_shelf_list&since=yesterday", reader(), 400,
+           %{"error" => "invalid_since"}},
+          {"view=export_rig_shelf_list&since=2000-01-01T00:00:00Z", reader(), 409,
+           %{"error" => "unknown_since"}},
           {"view=export_rig_borrowers", reader(other), 503,
            %{"error" => "not_ready", "state" => "rebuilding"}},
           {"view=%FF", reader(), 400, %{"error" => "invalid_query_string"}},

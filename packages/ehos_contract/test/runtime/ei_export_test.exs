@@ -165,19 +165,26 @@ defmodule EhosContract.EiExportTest do
       lend("loan-1", 1, "anna")
       lend("loan-2", 1, "bart")
       {:ok, %{next: next}} = export(%{"view" => "export_rig_shelf_list", "limit" => "1"})
-      [format, version, key] = next |> Base.url_decode64!(padding: false) |> Jason.decode!()
+
+      [format, version, key, read_at, nil] =
+        next |> Base.url_decode64!(padding: false) |> Jason.decode!()
 
       cursor = fn parts -> parts |> Jason.encode!() |> Base.url_encode64(padding: false) end
       view = "export_rig_shelf_list"
 
-      assert export(%{"view" => view, "cursor" => cursor.(["0" <> format, version, key])}) ==
-               {:error, :format_changed}
+      assert export(%{
+               "view" => view,
+               "cursor" => cursor.(["0" <> format, version, key, read_at, nil])
+             }) == {:error, :format_changed}
 
-      assert export(%{"view" => view, "cursor" => cursor.([format, "other", key])}) ==
+      assert export(%{"view" => view, "cursor" => cursor.([format, "other", key, read_at, nil])}) ==
                {:error, :format_changed}
 
       for key <- [["one", "loan-1"], [1], [1, "loan-1", 3], [1, "a\u0000b"], [2 ** 64, "x"]] do
-        assert export(%{"view" => view, "cursor" => cursor.([format, version, key])}) ==
+        assert export(%{
+                 "view" => view,
+                 "cursor" => cursor.([format, version, key, read_at, nil])
+               }) ==
                  {:error, :invalid_cursor},
                inspect(key)
       end

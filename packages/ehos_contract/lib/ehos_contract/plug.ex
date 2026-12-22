@@ -166,11 +166,11 @@ if Code.ensure_loaded?(Plug.Conn) do
     defp exported(conn, {:error, :not_found}), do: reply(conn, 404, %{error: "not_found"})
 
     defp exported(conn, {:error, reason})
-         when reason in [:invalid_kind, :invalid_limit, :invalid_cursor],
+         when reason in [:invalid_kind, :invalid_limit, :invalid_cursor, :invalid_since],
          do: reply(conn, 400, %{error: reason})
 
-    defp exported(conn, {:error, :format_changed}),
-      do: reply(conn, 409, %{error: "format_changed"})
+    defp exported(conn, {:error, reason}) when reason in [:format_changed, :unknown_since],
+      do: reply(conn, 409, %{error: reason})
 
     defp exported(conn, {:error, {:not_ready, state}}),
       do: reply(conn, 503, %{error: "not_ready", state: state})

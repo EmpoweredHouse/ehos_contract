@@ -19,6 +19,18 @@ defmodule EhosContract.EiExport.Door do
   # its member's label, and a reference to a row of a document view the reader may read
   # as that row's title, unless the reference leaves as a pseudonym. The page locks each
   # such view's subscription row too, in the order of their names, after its own.
+  #
+  # A read of rows by changes (C10, after #808) reads the record of changes that
+  # `EhosContract.Migrations.record_changes/2` keeps: the rows dated at or after `since`
+  # and the keys that left since then. Its first page gives `read_at`, the date the
+  # reader sends back next time, and it must be safe to send back: no change the read
+  # cannot see may have an earlier date. Rows are dated by `clock_timestamp()` when they
+  # are written, and a writer holds `ROW EXCLUSIVE` on the table from its first write to
+  # its commit, which releases it after the commit is visible. So the first page reads
+  # the clock, then looks in `pg_locks` for another transaction that holds the table to
+  # write, each in a statement of its own; while one does, it reads both again, for up
+  # to 2 seconds, and then gives way. It never makes a writer wait. Its rows come after,
+  # in statements with later snapshots, which see every write dated before `read_at`.
   @moduledoc false
 
   import Ecto.Query
@@ -41,6 +53,24 @@ defmodule EhosContract.EiExport.Door do
   # connection.
   @page_timeout 10_000
   @lock_timeout 2_000
+  # How long the keys of rows that left are kept. A read by changes from an earlier date
+  # is answered `unknown_since`, so the reader reads the view whole.
+  @kept_days 14
+
+  # Whether a transaction other than this one holds the table to write: any row it
+  # inserted, updated or deleted, or a `TRUNCATE`. A prepared transaction has no `pid`.
+  @writing """
+  SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_locks
+    WHERE locktype = 'relation'
+      AND database = (SELECT oid FROM pg_catalog.pg_database
+                      WHERE datname = pg_catalog.current_database())
+      AND relation = pg_catalog.to_regclass(pg_catalog.quote_ident($1))
+      AND mode IN ('RowExclusiveLock', 'AccessExclusiveLock')
+      AND granted
+      AND pid IS DISTINCT FROM pg_catalog.pg_backend_pid()
+  )
+  """
 
   @doc false
   @spec call(term(), keyword()) :: {:ok, map()} | {:error, EhosContract.EiExport.reason()}
@@ -51,9 +81,10 @@ defmodule EhosContract.EiExport.Door do
          :ok <- Authorizer.run(actor, request(view, model)),
          {:ok, kind} <- kind(input, view),
          {:ok, limit} <- limit(input),
+         {:ok, since} <- since(input, kind),
          {:ok, cursor} <- cursor(input, view, model, consumer) do
       targets = if kind == :documents, do: targets(actor, view, model, opts), else: nil
-      page(view, model, consumer, limit, cursor, kind, targets)
+      page(view, model, consumer, limit, cursor, kind, targets, since)
     end
   end
 
@@ -196,26 +227,55 @@ defmodule EhosContract.EiExport.Door do
 
   defp limit_of(_other), do: {:error, :invalid_limit}
 
-  # A cursor is `[format, version, key]`, the key in the log's form, as JSON in
-  # base64url: opaque to the reader, which only sends it back.
+  # The date of an earlier read, on the first page of a read of rows: a later page has
+  # it in its cursor.
+  defp since(input, kind) do
+    case {Map.get(input, "since"), kind, Map.get(input, "cursor")} do
+      {nil, _kind, _cursor} -> {:ok, nil}
+      {text, :rows, nil} -> instant(text, :invalid_since)
+      _documents_or_beside_a_cursor -> {:error, :invalid_since}
+    end
+  end
+
+  # An RFC 3339 instant, with its offset.
+  defp instant(text, refusal) when is_binary(text) do
+    case DateTime.from_iso8601(text) do
+      {:ok, at, _offset} -> {:ok, at}
+      _invalid -> {:error, refusal}
+    end
+  end
+
+  defp instant(_other, refusal), do: {:error, refusal}
+
+  # A cursor is `[format, version, key, read_at, since]`, the key in the log's form, as
+  # JSON in base64url: opaque to the reader, which only sends it back. `read_at` is the
+  # date the read's first page gave, and `since` the date it reads changes since; either
+  # is `nil` in a whole read.
   defp cursor(%{"cursor" => text}, view, model, consumer) when text != nil do
-    with {:ok, format, version, key} <- decoded(text),
+    with {:ok, format, version, key, read_at, since} <- decoded(text),
          :ok <- current(format, version, view, consumer),
-         do: key_values(view, model, key)
+         {:ok, values} <- key_values(view, model, key) do
+      {:ok, %{key: values, read_at: read_at, since: since}}
+    end
   end
 
   defp cursor(_input, _view, _model, _consumer), do: {:ok, nil}
 
   defp decoded(text) when is_binary(text) do
     with {:ok, json} <- Base.url_decode64(text, padding: false),
-         {:ok, [format, version, key]} when is_list(key) <- Jason.decode(json) do
-      {:ok, format, version, key}
+         {:ok, [format, version, key, read_at, since]} when is_list(key) <- Jason.decode(json),
+         {:ok, _at} <- date(read_at),
+         {:ok, since} <- date(since) do
+      {:ok, format, version, key, read_at, since}
     else
       _malformed -> {:error, :invalid_cursor}
     end
   end
 
   defp decoded(_other), do: {:error, :invalid_cursor}
+
+  defp date(nil), do: {:ok, nil}
+  defp date(text), do: instant(text, :invalid_cursor)
 
   # A cursor of another format, or of another version of the read model's code, names
   # a place in rows that may no longer be in that order.
@@ -252,27 +312,176 @@ defmodule EhosContract.EiExport.Door do
 
   # A page reads of each row only the fields that leave. It reads one row more than it
   # serves, to know whether there is a next page, and encodes only the rows it serves.
-  defp page(view, model, consumer, limit, cursor, kind, targets) do
+  # A page of a read by changes also serves the keys that left, in one order with the
+  # rows, and checks after its rows that the record still answers its date.
+  defp page(view, model, consumer, limit, cursor, kind, targets, since) do
     repo = EhosContract.Config.fetch!(:repo)
     read_model = read_model(view, model)
     row = row_module(model, read_model)
     leaving = for f <- view.fields, f.tree != nil, do: f.name
     fields = Enum.filter(read_model.fields, &(&1.name in leaving))
+    keys = key_fields(view, model)
     values = Codec.values(model.domain)
+    after_key = cursor && cursor.key
 
-    read =
-      transaction(repo, fn deadline ->
-        with :ok <- ready(repo, view, consumer, deadline),
-             :ok <- left(repo, deadline),
-             rows = repo.all(rows(repo, row, view.key, cursor, limit + 1, leaving)),
-             logs = for(r <- Enum.take(rows, limit), do: Codec.encode(fields, r, values)),
-             {:ok, titles} <- titles(repo, view, logs, targets, deadline) do
-          {:ok, {logs, length(rows) > limit, titles}}
-        end
-      end)
+    with {:ok, opened} <- opening(repo, view, kind, cursor, since) do
+      read =
+        transaction(repo, fn deadline ->
+          with :ok <- ready(repo, view, consumer, deadline),
+               :ok <- left(repo, deadline),
+               found = found(repo, row, view, after_key, limit + 1, leaving, opened.since),
+               :ok <- recorded_since(repo, view, opened.since, deadline),
+               items =
+                 for(
+                   {tag, r} <- Enum.take(found, limit),
+                   do: encoded(tag, r, fields, keys, values)
+                 ),
+               logs = for({:row, log} <- items, do: log),
+               {:ok, titles} <- titles(repo, view, logs, targets, deadline) do
+            {:ok, {items, length(found) > limit, titles}}
+          end
+        end)
 
-    with {:ok, {logs, more?, titles}} <- read do
-      {:ok, answer(view, model, consumer, logs, more?, kind, titles)}
+      with {:ok, {items, more?, titles}} <- read do
+        {:ok, answer(view, model, consumer, items, more?, kind, titles, opened)}
+      end
+    end
+  end
+
+  defp encoded(:row, r, fields, _keys, values), do: {:row, Codec.encode(fields, r, values)}
+  defp encoded(:removed, r, _fields, keys, values), do: {:removed, Codec.encode(keys, r, values)}
+
+  # --- the date of a read ------------------------------------------------------------
+
+  # The date a read gives and the date it reads changes since. The first page of a read
+  # of rows takes both; a later page has them in its cursor. A read inside a caller's
+  # transaction has no date: the caller's own writes, which this transaction sees and the
+  # locks do not show, can still roll back.
+  defp opening(repo, _view, _kind, %{} = cursor, _since) do
+    if cursor.since != nil and repo.in_transaction?(),
+      do: {:error, :unknown_since},
+      else: {:ok, %{read_at: cursor.read_at, since: cursor.since}}
+  end
+
+  defp opening(repo, view, :rows, nil, since) do
+    cond do
+      not repo.in_transaction?() -> dated(repo, view.name, since)
+      since == nil -> {:ok, %{read_at: nil, since: nil}}
+      true -> {:error, :unknown_since}
+    end
+  end
+
+  defp opening(_repo, _view, :documents, nil, nil), do: {:ok, %{read_at: nil, since: nil}}
+
+  # While a writer holds the table, a read by changes gives way, and a whole read goes
+  # on without a date, which the reader takes as a reason to read whole next time.
+  defp dated(repo, table, since) do
+    case clear(repo, table, System.monotonic_time(:millisecond) + @lock_timeout) do
+      {:ok, read_at} -> record(repo, table, read_at, since)
+      :busy when since == nil -> {:ok, %{read_at: nil, since: nil}}
+      :busy -> {:error, {:not_ready, :busy}}
+    end
+  end
+
+  # The clock, then the look at the locks, in two statements: a writer the look finds
+  # no more has committed, and wrote its dates before the clock was read.
+  defp clear(repo, table, deadline) do
+    %{rows: [[read_at]]} = repo.query!("SELECT pg_catalog.clock_timestamp()", [], log: false)
+    %{rows: [[writing?]]} = repo.query!(@writing, [table], log: false)
+
+    cond do
+      not writing? ->
+        {:ok, read_at}
+
+      System.monotonic_time(:millisecond) < deadline ->
+        Process.sleep(20)
+        clear(repo, table, deadline)
+
+      true ->
+        :busy
+    end
+  end
+
+  # The view's record, in a short transaction of its own: whether it answers `since`,
+  # and the date it gave out last, which a later `since` may not pass. A `since` later
+  # than any date given out comes from another database, or from this one before a
+  # restore: the record starts again, so that no reader goes on from a date the restore
+  # undid. The keys that left more than 14 days ago are deleted, and the record begins
+  # no earlier than that.
+  defp record(repo, table, read_at, since) do
+    cutoff = DateTime.add(read_at, -@kept_days, :day)
+
+    transaction(repo, fn deadline ->
+      :ok = left(repo, deadline)
+
+      %{rows: rows} =
+        repo.query!(
+          "SELECT begins_at, last_read_at FROM ehos_contract_view_records " <>
+            "WHERE view_table = $1 FOR UPDATE",
+          [table],
+          log: false
+        )
+
+      case rows do
+        [] when since == nil ->
+          {:ok, %{read_at: nil, since: nil}}
+
+        [] ->
+          {:error, :unknown_since}
+
+        [[begins_at, last_read_at]] ->
+          given(repo, table, read_at, since, cutoff, begins_at, last_read_at)
+      end
+    end)
+  end
+
+  defp given(repo, table, read_at, since, cutoff, begins_at, last_read_at) do
+    cond do
+      since != nil and (last_read_at == nil or later?(since, last_read_at)) ->
+        repo.query!("SELECT ehos_contract_view_restart($1)", [table], log: false)
+        {:error, :unknown_since}
+
+      since != nil and not (later?(since, begins_at) and later?(since, cutoff)) ->
+        {:error, :unknown_since}
+
+      true ->
+        repo.query!(
+          "UPDATE ehos_contract_view_records " <>
+            "SET last_read_at = greatest(last_read_at, $2), begins_at = greatest(begins_at, $3) " <>
+            "WHERE view_table = $1",
+          [table, read_at, cutoff],
+          log: false
+        )
+
+        repo.query!(
+          "DELETE FROM ehos_contract_removed_keys WHERE view_table = $1 AND removed_at < $2",
+          [table, cutoff],
+          log: false
+        )
+
+        {:ok, %{read_at: DateTime.to_iso8601(read_at), since: since}}
+    end
+  end
+
+  defp later?(a, b), do: DateTime.compare(a, b) == :gt
+
+  # After the rows of a read by changes: a `TRUNCATE`, a purge or a restart that the
+  # rows saw has moved the record past `since` by now.
+  defp recorded_since(_repo, _view, nil, _deadline), do: :ok
+
+  defp recorded_since(repo, view, since, deadline) do
+    :ok = left(repo, deadline)
+
+    %{rows: rows} =
+      repo.query!(
+        "SELECT begins_at FROM ehos_contract_view_records WHERE view_table = $1",
+        [view.name],
+        log: false
+      )
+
+    case rows do
+      [[begins_at]] -> if later?(since, begins_at), do: :ok, else: {:error, :unknown_since}
+      [] -> {:error, :unknown_since}
     end
   end
 
@@ -370,6 +579,64 @@ defmodule EhosContract.EiExport.Door do
     else
       false
     end
+  end
+
+  # Every row after the cursor, or of a read by changes those dated at or after `since`
+  # and the keys that left since then and are not in the table now.
+  defp found(repo, row, view, cursor, limit, leaving, nil),
+    do: for(r <- repo.all(rows(repo, row, view.key, cursor, limit, leaving)), do: {:row, r})
+
+  defp found(repo, row, view, cursor, limit, leaving, since) do
+    %{columns: [_removed | columns], rows: rows} =
+      repo.query!(
+        changes(row, view, cursor, limit, leaving),
+        changes_params(repo, row, view, cursor, since),
+        log: false
+      )
+
+    for [removed? | values] <- rows,
+        do: {if(removed?, do: :removed, else: :row), repo.load(row, {columns, values})}
+  end
+
+  # One stream in the key's order: the rows dated at or after `$1`, and each removed key
+  # as a row of the table's type with only its key, `jsonb_populate_record` giving each
+  # key's column its own type.
+  defp changes(row, view, cursor, limit, leaving) do
+    column = &quoted(Atom.to_string(row.__schema__(:field_source, &1)))
+    keys = Enum.map(view.key, column)
+    columns = Enum.map(Enum.uniq(view.key ++ leaving), column)
+    table = quoted(view.name)
+    of = fn alias, names -> Enum.map_join(names, ", ", &"#{alias}.#{&1}") end
+
+    after_key = fn alias ->
+      if cursor, do: " AND (#{of.(alias, keys)}) > (#{cursor_params(keys)})", else: ""
+    end
+
+    """
+    SELECT false AS ehos_removed, #{of.("v", columns)} FROM #{table} v
+    WHERE v.ehos_changed_at >= $1#{after_key.("v")}
+    UNION ALL
+    SELECT true, #{of.("p", columns)}
+    FROM ehos_contract_removed_keys r
+    CROSS JOIN LATERAL pg_catalog.jsonb_populate_record(NULL::#{table}, r.key) p
+    WHERE r.view_table = $2 AND r.removed_at >= $1#{after_key.("p")}
+      AND NOT EXISTS (SELECT 1 FROM #{table} x WHERE (#{of.("x", keys)}) = (#{of.("p", keys)}))
+    ORDER BY #{Enum.join(keys, ", ")}
+    LIMIT #{limit}
+    """
+  end
+
+  defp quoted(name), do: ~s(") <> String.replace(name, ~s("), ~s("")) <> ~s(")
+
+  defp cursor_params(keys), do: Enum.map_join(3..(length(keys) + 2)//1, ", ", &"$#{&1}")
+
+  defp changes_params(repo, row, view, cursor, since) do
+    after_key =
+      if cursor,
+        do: Enum.map(Enum.zip(view.key, cursor), fn {k, v} -> dump(repo, row, k, v) end),
+        else: []
+
+    [since, view.name | after_key]
   end
 
   # The rows after `cursor` in the key's order. The key's fields are never `NULL` (P6).
@@ -543,38 +810,49 @@ defmodule EhosContract.EiExport.Door do
 
   # --- the answer -----------------------------------------------------------------
 
-  # Rows are put in the page one at a time, until the next would pass the budget.
-  defp answer(view, model, consumer, logs, more?, kind, titles) do
+  # Rows and removed keys are put in the page one at a time, until the next would pass
+  # the budget. A page of rows says the read's date and the keys that left, `[]` in a
+  # whole read.
+  defp answer(view, model, consumer, items, more?, kind, titles, opened) do
     exported = Enum.filter(view.fields, &(&1.tree != nil))
     key_fields = key_fields(view, model)
 
     {kept, _bytes} =
-      Enum.reduce_while(logs, {[], 0}, fn log, {kept, bytes} ->
+      Enum.reduce_while(items, {[], 0}, fn {tag, log}, {kept, bytes} ->
         key = for f <- key_fields, do: Map.fetch!(log, Atom.to_string(f.name))
 
         out =
-          case kind do
-            :rows -> row(key, exported, log)
-            :documents -> document(view, key, exported, log, titles)
+          case {tag, kind} do
+            {:removed, :rows} -> key
+            {:row, :rows} -> row(key, exported, log)
+            {:row, :documents} -> document(view, key, exported, log, titles)
           end
 
         size = IO.iodata_length(Jason.encode_to_iodata!(out))
 
         if kept != [] and bytes + size > @budget,
           do: {:halt, {kept, bytes}},
-          else: {:cont, {[{out, key} | kept], bytes + size}}
+          else: {:cont, {[{tag, out, key} | kept], bytes + size}}
       end)
 
     kept = Enum.reverse(kept)
-    more? = more? or length(kept) < length(logs)
+    more? = more? or length(kept) < length(items)
     format = Document.format(view)
+    last = if more?, do: kept |> List.last() |> elem(2)
 
-    %{
+    page = %{
       :format => format,
-      kind => Enum.map(kept, &elem(&1, 0)),
-      :next =>
-        if(more?, do: next_cursor(format, consumer.version, kept |> List.last() |> elem(1)))
+      kind => for({:row, out, _key} <- kept, do: out),
+      :next => if(more?, do: next_cursor(format, consumer.version, last, opened))
     }
+
+    if kind == :rows,
+      do:
+        Map.merge(page, %{
+          read_at: opened.read_at,
+          removed: for({:removed, key, _key} <- kept, do: key)
+        }),
+      else: page
   end
 
   defp row(key, exported, log) do
@@ -646,8 +924,13 @@ defmodule EhosContract.EiExport.Door do
     end)
   end
 
-  defp next_cursor(format, version, key),
-    do: [format, version, key] |> Jason.encode!() |> Base.url_encode64(padding: false)
+  defp next_cursor(format, version, key, opened) do
+    since = if opened.since, do: DateTime.to_iso8601(opened.since)
+
+    [format, version, key, opened.read_at, since]
+    |> Jason.encode!()
+    |> Base.url_encode64(padding: false)
+  end
 
   # Only what leaves: a value's members the resolver kept, into lists.
   defp projected(_tree, nil), do: nil
