@@ -151,6 +151,23 @@ defmodule EhosContract.ViewChangesTest do
     end
   end
 
+  # A key can hold a time, and `to_jsonb` writes a `timestamptz` in the session's time
+  # zone: one instant, left once by the application and once in a person's session in
+  # another zone, would be two keys.
+  test "a key that holds a time is kept in UTC, whatever the session's time zone" do
+    Repo.query!("CREATE TABLE view_changes_times (at timestamptz PRIMARY KEY)")
+    {record, _unrecord} = EhosContract.ReadModelTable.recording("view_changes_times", [:at])
+    Enum.each(record, &Repo.query!/1)
+
+    for zone <- ["Europe/Warsaw", "UTC"] do
+      Repo.query!("SET LOCAL timezone TO '#{zone}'")
+      Repo.query!("INSERT INTO view_changes_times (at) VALUES ('2026-12-21 14:05:00+00')")
+      Repo.query!("DELETE FROM view_changes_times")
+    end
+
+    assert removed_keys("view_changes_times") == [%{"at" => "2026-12-21T14:05:00+00:00"}]
+  end
+
   describe "the record starts again" do
     test "at TRUNCATE, which keeps no removed key" do
       lend("loan-1", 1, "anna")

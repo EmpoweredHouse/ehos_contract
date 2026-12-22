@@ -51,10 +51,12 @@ defmodule EhosContract.Migrations.V09 do
     """)
 
     # Its arguments: the table, then the key's columns. The key is kept as an object of
-    # those columns, which the export turns back into the columns' types.
+    # those columns, which the export turns back into the columns' types. `to_jsonb`
+    # writes a `timestamptz` in the session's time zone, so the function writes in UTC:
+    # one key that left twice, from sessions in two zones, is one row.
     execute("""
     CREATE FUNCTION ehos_contract_view_removed() RETURNS trigger LANGUAGE plpgsql
-    SET search_path FROM CURRENT AS $$
+    SET search_path FROM CURRENT SET timezone TO 'UTC' AS $$
     DECLARE
       old_row jsonb := pg_catalog.to_jsonb(OLD);
       old_key jsonb := '{}';
