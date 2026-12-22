@@ -100,6 +100,11 @@ defmodule EhosContract.EiExportChangesCommitsTest do
 
   defp keys(pages), do: for(page <- pages, row <- page.rows, do: row["key"])
 
+  # How long a test waits to hear from its writer, which first takes a connection of its
+  # own: on a loaded machine that takes longer than assert_receive's 100 ms. The wait ends
+  # as soon as the message comes.
+  @heard 5_000
+
   defp writer(fun) do
     test = self()
 
@@ -126,7 +131,7 @@ defmodule EhosContract.EiExportChangesCommitsTest do
           end
         end)
 
-      assert_receive :began
+      assert_receive :began, @heard
       insert("loan-b")
       assert {:ok, [%{read_at: read_at}] = whole} = read(nil)
       assert keys(whole) == [[1, "loan-b"]]
@@ -148,7 +153,7 @@ defmodule EhosContract.EiExportChangesCommitsTest do
           send(test, :written)
         end)
 
-      assert_receive :written
+      assert_receive :written, @heard
       reading = Task.async(fn -> read(since) end)
       Process.sleep(300)
       send(wrote.pid, :commit)
@@ -168,7 +173,7 @@ defmodule EhosContract.EiExportChangesCommitsTest do
           send(test, :written)
         end)
 
-      assert_receive :written
+      assert_receive :written, @heard
       assert export(%{"view" => @view, "since" => since}) == {:error, {:not_ready, :busy}}
       assert {:ok, %{read_at: nil, rows: [], next: nil}} = export(%{"view" => @view})
 
