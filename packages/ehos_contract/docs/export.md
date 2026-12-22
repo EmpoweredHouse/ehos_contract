@@ -94,12 +94,21 @@ erasure of the log. A page gets it as `busy` when it waits more than 2 seconds f
 its reads take more than 10 seconds. A rebuild of the read model waits until no page reads it. The
 reader starts its scan again later.
 
+A read by changes has two more refusals:
+
+- `409 unknown_since`: the record of changes cannot say what changed since the date. Either the
+  record begins later, after a `TRUNCATE` or after 14 days, or the date is later than any date that
+  the application gave out. A restore from a backup gives such a date. The reader then reads the
+  view whole. A date later than any date given out also starts the record again.
+- `400 invalid_since`: a `since` that is not an RFC 3339 instant, a `since` beside a `cursor`, or a
+  `since` with `kind=documents`.
+
 What the application erases stops leaving: a page shows a row as its read model holds it after
 `forget/2`. What EI took before stays in EI, which erases nothing.
 
 ## What does the table of a read model that leaves keep?
 
-The reader is to take only the rows that changed since its last read. For that, the table of each
+The reader can take only the rows that changed since its last read. For that, the table of each
 read model that leaves keeps a record of changes:
 
 - the column `ehos_changed_at`, the time of the last insert or update of the row;
@@ -119,6 +128,44 @@ record.
 ```elixir
 def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
 ```
+
+## How does the reader read only what changed?
+
+The reader reads a view whole the first time. After that, it reads only the rows that changed since
+its last read, and the keys of the rows that left the view.
+
+1. Read the `read_at` of the first page. Each page of one read gives the same date.
+2. On the next read, send that date back as `since`, on the first page only:
+
+   ```text
+   GET <mount>/queries/ehos_export?view=loans&since=2026-12-22T09:10:00.123456Z
+   ```
+
+3. Read each page. It holds each row whose last change is at or after `since`. Its `removed` holds
+   the key of each row that left the view since then. Rows and keys come in one key order, and
+   `limit` counts both.
+4. On a later page, send only the `cursor`. The cursor carries the date.
+
+The result: the reader writes each row by its key, and deletes the row of each removed key. Its
+copy then equals the view.
+
+Every change that committed before the first page of a read is in that read or in an earlier one.
+A change that commits while the read runs is in that read or in the next one. The application
+dates each row when the row is written, not when its transaction began. The first page waits, for
+up to 2 seconds, until no other transaction is writing to the table. It never makes a writer wait.
+
+`read_at` is `null` when the application has no date to give, and only in a whole read:
+
+- the table keeps no record of changes;
+- the read runs inside a caller's transaction;
+- another transaction was writing to the table for all of the 2 seconds.
+
+A read by changes gets `503 not_ready` with the state `busy` in the last case. The reader asks
+again later, and loses nothing: its date stays where it was.
+
+The application keeps the key of a removed row for 14 days. The first page of each read deletes
+the older keys. A writer that turns the triggers off, such as `pg_restore --disable-triggers`,
+writes no dates. Read the view whole from time to time to take what such a writer changed.
 
 ## What does the export document say?
 
