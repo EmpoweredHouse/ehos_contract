@@ -199,7 +199,10 @@ second time. The read model must declare `table:` and `key:`.
   contract. If the read model has no table, the task stops with an error.
 - `--all` writes a migration for each read model whose table no migration of the
   repo creates yet. A migration creates the table if its source holds
-  `table(:<table>`. It reads only the contracts of `config :ehos_contract,
+  `table(:<table>`. For a read model that leaves to EHOS's reader, whose table a
+  migration creates and none records, it writes
+  `<timestamp>_record_changes_<table>.exs`, which adds the record of changes to the
+  table that exists. It reads only the contracts of `config :ehos_contract,
   applications:`.
 - `--migrations-path DIR` writes into another directory.
 
@@ -218,6 +221,9 @@ second time. The read model must declare `table:` and `key:`.
   a personal field.
 - An index on each field that finds a row, other than the key. These fields are the
   identifier of a subject, which `forget/2` deletes by, and the scope of a query.
+- For a read model that leaves to EHOS's reader, the record of changes:
+  `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
+  then read only the rows that changed since its last read.
 
 ### Where the task writes it
 

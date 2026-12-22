@@ -198,6 +198,11 @@ defmodule EhosContract.Testing do
   the read model does not declare is the projection's own and is let be, unless it is
   `NOT NULL` with no default, which no row written through `Row` fills.
 
+  The table of a read model that leaves to EHOS's reader also keeps a record of
+  changes, as `EhosContract.Migrations.record_changes/2` adds it: the column
+  `ehos_changed_at`, its triggers with the read model's key, and its row in
+  `ehos_contract_view_records`. The failure names the call that adds it.
+
   Raises `ExUnit.AssertionError` naming every table and every problem, so a field
   added to a contract and not to its migration fails here, not at the first write.
   Returns `:ok` otherwise. The table is read from `information_schema` of the current
