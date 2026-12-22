@@ -19,8 +19,9 @@ defmodule EhosContract.EiExportChangesTest do
 
   @clerk Actor.credential("u-clerk", ["export_rig.lend"])
   @view "export_rig_shelf_list"
+  @cards "export_rig_loan_cards"
   @reader Actor.credential("recipient-1", ["ehos_export"], %{
-            "ehos_export" => %{"view" => [@view, "export_rig_borrowers"]}
+            "ehos_export" => %{"view" => [@view, "export_rig_borrowers", @cards]}
           })
 
   defp lend(loan, shelf, borrower \\ "anna") do
@@ -228,6 +229,38 @@ defmodule EhosContract.EiExportChangesTest do
       Repo.query!("TRUNCATE #{@view}")
 
       assert export(%{"view" => @view, "cursor" => next}) == {:error, :unknown_since}
+    end
+  end
+
+  describe "a cursor of a read by changes, sent for documents, is invalid" do
+    # The next page of a read by changes of the loan cards, whose first page held one
+    # item, after `changes` ran on the cards.
+    defp changes_cursor(changes) do
+      for i <- 1..3, do: lend("loan-#{i}", 1)
+      {:ok, %{read_at: since}} = export(%{"view" => @cards})
+      changes.()
+
+      {:ok, %{next: next}} = export(%{"view" => @cards, "since" => since, "limit" => "1"})
+      %{"view" => @cards, "kind" => "documents", "cursor" => next}
+    end
+
+    test "with a removed key on the page it would serve" do
+      input =
+        changes_cursor(fn ->
+          Repo.query!("DELETE FROM #{@cards} WHERE loan_id IN ('loan-1', 'loan-2')")
+          Repo.query!("UPDATE #{@cards} SET status = 'returned' WHERE loan_id = 'loan-3'")
+        end)
+
+      assert export(input) == {:error, :invalid_cursor}
+    end
+
+    test "with only changed rows on the page it would serve" do
+      input =
+        changes_cursor(fn ->
+          Repo.query!("UPDATE #{@cards} SET status = 'returned' WHERE loan_id <> 'loan-1'")
+        end)
+
+      assert export(input) == {:error, :invalid_cursor}
     end
   end
 

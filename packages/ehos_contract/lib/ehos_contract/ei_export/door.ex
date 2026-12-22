@@ -82,7 +82,7 @@ defmodule EhosContract.EiExport.Door do
          {:ok, kind} <- kind(input, view),
          {:ok, limit} <- limit(input),
          {:ok, since} <- since(input, kind),
-         {:ok, cursor} <- cursor(input, view, model, consumer) do
+         {:ok, cursor} <- cursor(input, kind, view, model, consumer) do
       targets = if kind == :documents, do: targets(actor, view, model, opts), else: nil
       page(view, model, consumer, limit, cursor, kind, targets, since)
     end
@@ -250,16 +250,21 @@ defmodule EhosContract.EiExport.Door do
   # A cursor is `[format, version, key, read_at, since]`, the key in the log's form, as
   # JSON in base64url: opaque to the reader, which only sends it back. `read_at` is the
   # date the read's first page gave, and `since` the date it reads changes since; either
-  # is `nil` in a whole read.
-  defp cursor(%{"cursor" => text}, view, model, consumer) when text != nil do
+  # is `nil` in a whole read. A read by changes is a read of rows: its cursor sent for
+  # documents would serve the changed rows alone, as if they were all.
+  defp cursor(%{"cursor" => text}, kind, view, model, consumer) when text != nil do
     with {:ok, format, version, key, read_at, since} <- decoded(text),
+         :ok <- read_of(kind, since),
          :ok <- current(format, version, view, consumer),
          {:ok, values} <- key_values(view, model, key) do
       {:ok, %{key: values, read_at: read_at, since: since}}
     end
   end
 
-  defp cursor(_input, _view, _model, _consumer), do: {:ok, nil}
+  defp cursor(_input, _kind, _view, _model, _consumer), do: {:ok, nil}
+
+  defp read_of(:documents, %DateTime{}), do: {:error, :invalid_cursor}
+  defp read_of(_kind, _since), do: :ok
 
   defp decoded(text) when is_binary(text) do
     with {:ok, json} <- Base.url_decode64(text, padding: false),
