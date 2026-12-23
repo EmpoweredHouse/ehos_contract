@@ -233,10 +233,25 @@ defmodule EhosContract.ReadModelTablesTest do
 
       Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
       {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
-      Repo.query!(Enum.find(up, &(&1 =~ "ehos_contract_removed ")))
+      Repo.query!(Enum.find(up, &(&1 =~ "CREATE TRIGGER ehos_contract_removed ")))
       Repo.query!("DELETE FROM ehos_contract_view_records WHERE view_table = 'TableCheckRooms'")
 
       assert rooms_failure() =~ "it has no row in ehos_contract_view_records"
+    end
+
+    test "and passes once record_changes runs again with the key, over a record of another key" do
+      rooms!()
+      Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
+
+      Repo.query!("""
+      CREATE TRIGGER ehos_contract_removed AFTER DELETE ON "TableCheckRooms" FOR EACH ROW
+      EXECUTE FUNCTION ehos_contract_view_removed('TableCheckRooms', 'other')
+      """)
+
+      assert rooms_failure() =~ "Add a migration that calls"
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+      Enum.each(up, &Repo.query!/1)
+      assert Testing.assert_read_model_tables([@rooms]) == :ok
     end
 
     test "and a read model that does not leave needs none" do

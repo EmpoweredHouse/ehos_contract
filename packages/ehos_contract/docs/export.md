@@ -133,7 +133,8 @@ reads the table whole.
 exists, `mix ehos_contract.gen.migration --all` writes a migration that calls
 `EhosContract.Migrations.record_changes/2`. Both need the engine's storage at version 9.
 `EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves and has no
-record.
+record. When the key of a view changes, add a migration that calls `record_changes/2` again with
+the new key. The record then begins again, and the reader reads the view whole.
 
 <!-- not compiled: a migration of the host -->
 ```elixir

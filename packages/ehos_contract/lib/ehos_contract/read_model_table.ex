@@ -189,30 +189,37 @@ defmodule EhosContract.ReadModelTable do
     olds = Enum.map_join(key, ", ", &"OLD.#{identifier(Atom.to_string(&1))}")
     news = Enum.map_join(key, ", ", &"NEW.#{identifier(Atom.to_string(&1))}")
 
-    record = [
-      "ALTER TABLE #{table} ADD COLUMN ehos_changed_at timestamptz NOT NULL DEFAULT now()",
-      "ALTER TABLE #{table} ALTER COLUMN ehos_changed_at SET DEFAULT clock_timestamp()",
-      "CREATE TRIGGER ehos_contract_changed BEFORE INSERT OR UPDATE ON #{table} " <>
-        "FOR EACH ROW EXECUTE FUNCTION ehos_contract_view_changed()",
-      "CREATE TRIGGER ehos_contract_removed AFTER DELETE ON #{table} " <>
-        "FOR EACH ROW EXECUTE FUNCTION ehos_contract_view_removed(#{arguments})",
-      "CREATE TRIGGER ehos_contract_key_changed AFTER UPDATE ON #{table} " <>
-        "FOR EACH ROW WHEN ((#{olds}) IS DISTINCT FROM (#{news})) " <>
-        "EXECUTE FUNCTION ehos_contract_view_removed(#{arguments})",
-      "CREATE TRIGGER ehos_contract_truncated BEFORE TRUNCATE ON #{table} " <>
-        "FOR EACH STATEMENT EXECUTE FUNCTION ehos_contract_view_truncated(#{literal(name)})",
-      "INSERT INTO ehos_contract_view_records (view_table, begins_at) " <>
-        "VALUES (#{literal(name)}, clock_timestamp()) " <>
-        "ON CONFLICT (view_table) DO UPDATE SET begins_at = EXCLUDED.begins_at"
-    ]
+    # Each trigger is dropped before it is created, so that the statements run again on a
+    # recorded table, as when the read model's key changes, and replace its triggers.
+    dropped = for {trigger, _} <- @triggers, do: "DROP TRIGGER IF EXISTS #{trigger} ON #{table}"
+
+    record =
+      [
+        "ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS ehos_changed_at timestamptz NOT NULL " <>
+          "DEFAULT now()",
+        "ALTER TABLE #{table} ALTER COLUMN ehos_changed_at SET DEFAULT clock_timestamp()"
+      ] ++
+        dropped ++
+        [
+          "CREATE TRIGGER ehos_contract_changed BEFORE INSERT OR UPDATE ON #{table} " <>
+            "FOR EACH ROW EXECUTE FUNCTION ehos_contract_view_changed()",
+          "CREATE TRIGGER ehos_contract_removed AFTER DELETE ON #{table} " <>
+            "FOR EACH ROW EXECUTE FUNCTION ehos_contract_view_removed(#{arguments})",
+          "CREATE TRIGGER ehos_contract_key_changed AFTER UPDATE ON #{table} " <>
+            "FOR EACH ROW WHEN ((#{olds}) IS DISTINCT FROM (#{news})) " <>
+            "EXECUTE FUNCTION ehos_contract_view_removed(#{arguments})",
+          "CREATE TRIGGER ehos_contract_truncated BEFORE TRUNCATE ON #{table} " <>
+            "FOR EACH STATEMENT EXECUTE FUNCTION ehos_contract_view_truncated(#{literal(name)})",
+          "INSERT INTO ehos_contract_view_records (view_table, begins_at) " <>
+            "VALUES (#{literal(name)}, clock_timestamp()) " <>
+            "ON CONFLICT (view_table) DO UPDATE SET begins_at = EXCLUDED.begins_at"
+        ]
 
     unrecord =
       [
         "DELETE FROM ehos_contract_removed_keys WHERE view_table = #{literal(name)}",
         "DELETE FROM ehos_contract_view_records WHERE view_table = #{literal(name)}"
-      ] ++
-        for({trigger, _} <- @triggers, do: "DROP TRIGGER IF EXISTS #{trigger} ON #{table}") ++
-        ["ALTER TABLE #{table} DROP COLUMN IF EXISTS ehos_changed_at"]
+      ] ++ dropped ++ ["ALTER TABLE #{table} DROP COLUMN IF EXISTS ehos_changed_at"]
 
     {record, unrecord}
   end
@@ -363,7 +370,8 @@ defmodule EhosContract.ReadModelTable do
         [
           "it leaves to EHOS's reader, and its table keeps no record of changes that fits " <>
             "its key: #{Enum.join(found, "; ")}. Add a migration that calls " <>
-            "#{record_call(table)}, which mix ehos_contract.gen.migration --all writes"
+            "#{record_call(table)}, which mix ehos_contract.gen.migration --all writes when no " <>
+            "migration records the table yet"
         ]
     end
   end

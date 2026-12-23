@@ -268,7 +268,8 @@ defmodule EhosContract.Migrations do
 
   The table and the storage at version 9 must exist before it runs. The read model's
   projection writes no date, and needs no change. A field named `ehos_changed_at` cannot
-  be recorded.
+  be recorded. When the read model's key changes, call it again with the new key in a
+  migration of its own: it replaces the triggers, and the record begins again.
   """
   @spec record_changes(atom() | String.t(), keyword()) :: :ok
   def record_changes(table, opts) when (is_atom(table) or is_binary(table)) and is_list(opts) do
