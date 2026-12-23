@@ -129,7 +129,7 @@
     <text class="keyt" x="60" y="724">The reader asks for the first page of the view, with no since.</text>
     <circle class="badge" cx="46" cy="744" r="6"/>
     <text class="badget" x="46" y="747" text-anchor="middle">2</text>
-    <text class="keyt" x="60" y="748">Once no writer holds the table, the page takes the clock as read_at.</text>
+    <text class="keyt" x="60" y="748">The page reads the clock, then checks that no writer holds the table.</text>
     <circle class="badge" cx="46" cy="768" r="6"/>
     <text class="badget" x="46" y="771" text-anchor="middle">3</text>
     <text class="keyt" x="60" y="772">The page records read_at, and deletes keys older than 14 days.</text>

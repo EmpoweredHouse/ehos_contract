@@ -110,7 +110,8 @@ A read by changes has two more refusals:
 - `409 unknown_since`: the record of changes cannot say what changed since the date. Either the
   record begins later, after a `TRUNCATE` or after 14 days, or the date is later than any date that
   the application gave out. A restore from a backup gives such a date. The reader then reads the
-  view whole. A date later than any date given out also starts the record again.
+  view whole. A date later than any date given out also starts the record again. A read by changes
+  inside a caller's transaction, or of a table that keeps no record, gets it too.
 - `400 invalid_since`: a `since` that is not an RFC 3339 instant, a `since` beside a `cursor`, or a
   `since` with `kind=documents`.
 
@@ -149,9 +150,9 @@ its last read, and the keys of the rows that left the view.
 ![The first read takes the view whole and gets a date; a later read sends the date back and gets only the changes.](img/export-reads.svg)
 
 1. The reader asks for the first page of the view, with no `since`.
-2. The first page waits, for up to 2 seconds, until no other transaction is writing to the table.
-   It never makes a writer wait. Then it gives the time of the clock as `read_at`. Each page of one
-   read gives the same `read_at`.
+2. The first page reads the clock, then checks that no other transaction is writing to the table.
+   While one is, it reads both again, for up to 2 seconds. It never makes a writer wait. The time
+   it read last is `read_at`. Each page of one read gives the same `read_at`.
 3. The first page records that it gave out `read_at`. It also deletes up to 10,000 keys of the
    rows that left the table more than 14 days ago.
 4. Each page holds rows in key order. For the next page, the reader sends only the `cursor`. The
@@ -191,8 +192,15 @@ again later, and loses nothing: its date stays where it was.
 The application keeps the key of a removed row for at least 14 days. The first page of each read
 deletes up to 10,000 of the older keys, so a view that nobody reads keeps all its keys.
 
+A `reset/0` that deletes the rows keeps the key of each of them, and a rebuild runs a trigger for
+each row. For a large table, empty it with `TRUNCATE` in `reset/0`: the record begins again, and
+the reader reads the view whole once.
+
 A writer that turns the triggers off, such as `pg_restore --disable-triggers`, writes no dates.
-Read the view whole from time to time to take what such a writer changed.
+The dates come from the clock of the database server. If that clock steps back, a write can get
+a date before a `read_at` already given. Read the view whole from time to time to take what such a
+writer or such a write changed. After a restore of the database, read each view whole. A read by
+changes cannot see a row that the restore took back to an earlier state.
 
 ## What does the export document say?
 

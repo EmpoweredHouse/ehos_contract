@@ -67,7 +67,7 @@ defmodule EhosContract.EiExport do
   | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | a kind other than `rows` or `documents`, or documents of a read model that is not `ei: :document`; a limit or a cursor it cannot read |
   | `:invalid_since` | 400 | a `since` it cannot read as an RFC 3339 instant, beside a `cursor`, or with documents |
   | `:format_changed` | 409 | the cursor is of another format or version of the read model: start over |
-  | `:unknown_since` | 409 | the record of changes cannot say what changed since that date: it begins later, or the date is later than any it gave out. Read the view whole |
+  | `:unknown_since` | 409 | the record of changes cannot say what changed since that date: it begins later, the date is later than any it gave out, the table keeps none, or the read runs inside a caller's transaction. Read the view whole |
   | `{:not_ready, state}` | 503 | the read model, or a document view whose titles a page of documents shows, does not hold its log now: `:rebuilding`, `:stale`, `:failing`, `:forgetting` while an erasure has not reached it, or `:busy` when a page could not have a lock in 2 seconds, did not finish its reads in 10 seconds, or began a read by changes while a transaction held the table to write for 2 seconds |
 
   Every page is checked, so a reader that meets a 503 or a 409 starts its scan over.

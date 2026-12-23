@@ -76,13 +76,13 @@
   <rect class="knock" x="160" y="144" width="280" height="72" rx="6"/>
   <rect id="export-fields-kept" class="n-back" x="160" y="144" width="280" height="72" rx="6"/>
   <text class="name" x="300" y="168" text-anchor="middle">Blocked or personal?</text>
-  <text class="sub" x="300" y="186" text-anchor="middle">ei: :blocked, or personal: without</text>
-  <text class="sub" x="300" y="202" text-anchor="middle">ei: :allowed or ei: :ehos_person</text>
+  <text class="sub" x="300" y="186" text-anchor="middle">ei: :blocked here or on its value,</text>
+  <text class="sub" x="300" y="202" text-anchor="middle">or personal: that no mark lifts</text>
   <rect class="knock" x="160" y="264" width="280" height="72" rx="6"/>
   <rect id="export-fields-person" class="n-back" x="160" y="264" width="280" height="72" rx="6"/>
   <text class="name" x="300" y="288" text-anchor="middle">Could it be a person's id?</text>
-  <text class="sub" x="300" y="306" text-anchor="middle">ei: :ehos_person, a subject's id,</text>
-  <text class="sub" x="300" y="322" text-anchor="middle">or an :id that refers to nothing</text>
+  <text class="sub" x="300" y="306" text-anchor="middle">ei: :ehos_person, a subject's id, or</text>
+  <text class="sub" x="300" y="322" text-anchor="middle">an :id to nothing without ei: :allowed</text>
   <rect class="knock" x="160" y="384" width="280" height="72" rx="6"/>
   <rect id="export-fields-text" class="n-back" x="160" y="384" width="280" height="72" rx="6"/>
   <text class="name" x="300" y="408" text-anchor="middle">Free text?</text>

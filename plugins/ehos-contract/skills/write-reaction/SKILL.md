@@ -143,7 +143,8 @@ part of it itself, and the rest is yours:
   leaves to EHOS's reader unless it says `ei: :blocked`, and its table keeps a record of changes:
   the generated migration calls `EhosContract.Migrations.record_changes/2`, and for a table that
   exists, `mix ehos_contract.gen.migration --all` writes the migration that adds it. The projection
-  writes no date: the database's triggers do.
+  writes no date: the database's triggers do. An engine of 0.23.0 or older has neither `ei:` nor
+  the record.
 - **Another application's event is deduplicated by the inbox**, by the message's key: the
   publisher's `idempotent_on:` values, or the message id when it declares none. A redelivery reacts
   once either way; the same event published again under a new id reacts once only when the publisher
