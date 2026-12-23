@@ -334,4 +334,22 @@ defmodule EhosContract.EiExportChangesTest do
     read(nil)
     assert old.() == [[0]]
   end
+
+  test "a cursor of a read by changes for a table that keeps no record is unknown_since" do
+    for i <- 1..2, do: lend("loan-#{i}", 1)
+    {:ok, %{next: next}} = export(%{"view" => @view, "limit" => "1"})
+
+    [format, version, key, read_at, nil] =
+      next |> Base.url_decode64!(padding: false) |> Jason.decode!()
+
+    {_record, unrecord} = EhosContract.ReadModelTable.recording(@view, [:shelf, :loan_id])
+    Enum.each(unrecord, &Repo.query!/1)
+
+    cursor =
+      [format, version, key, read_at, read_at]
+      |> Jason.encode!()
+      |> Base.url_encode64(padding: false)
+
+    assert export(%{"view" => @view, "cursor" => cursor}) == {:error, :unknown_since}
+  end
 end

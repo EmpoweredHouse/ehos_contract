@@ -339,7 +339,8 @@ defmodule EhosContract.EiExport.Door do
   # A page reads of each row only the fields that leave. It reads one row more than it
   # serves, to know whether there is a next page, and encodes only the rows it serves.
   # A page of a read by changes also serves the keys that left, in one order with the
-  # rows, and checks after its rows that the record still answers its date.
+  # rows. It checks that the record answers its date before its rows, so that a cursor
+  # never reads a table that keeps no record, and again after them.
   defp read(repo, page, opened, deadline) do
     %{view: view, model: model, limit: limit} = page
     read_model = read_model(view, model)
@@ -350,6 +351,7 @@ defmodule EhosContract.EiExport.Door do
     values = Codec.values(model.domain)
 
     with :ok <- ready(repo, view, page.consumer, deadline),
+         :ok <- recorded_since(repo, view, opened.since, deadline),
          :ok <- left(repo, deadline),
          found = found(repo, row, view, page.after, limit + 1, leaving, opened.since),
          :ok <- recorded_since(repo, view, opened.since, deadline),
@@ -480,8 +482,9 @@ defmodule EhosContract.EiExport.Door do
 
   defp later?(a, b), do: DateTime.compare(a, b) == :gt
 
-  # After the rows of a read by changes: a `TRUNCATE`, a purge or a restart that the
-  # rows saw has moved the record past `since` by now.
+  # Around the rows of a read by changes. Before them: the table keeps a record that
+  # answers `since`. After them: a `TRUNCATE`, a purge or a restart that the rows saw has
+  # moved the record past `since` by now.
   defp recorded_since(_repo, _view, nil, _deadline), do: :ok
 
   defp recorded_since(repo, view, since, deadline) do
