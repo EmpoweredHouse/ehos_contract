@@ -232,6 +232,7 @@ Kinds of problems a review here found that neither file names yet:
 - A step that a task now runs for every host is read for what it refuses where its output is not
   used: the bundle built the export document for each application, and refused a label of one
   that sends no such document. A file the bundle carries counts against EHOS's limit for each
-  file, so it is written on one line, as the graph documents are. Found in #808.
+  file, and indentation nearly doubles a document: the graph and the export documents are on one
+  line. Found in #808.
 
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.

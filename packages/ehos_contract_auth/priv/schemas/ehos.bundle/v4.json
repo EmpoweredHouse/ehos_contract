@@ -142,7 +142,7 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "ei_export": {
-      "description": "What of the application's read models EHOS's reader may read, `ehos.ei_export/v1` as `mix ehos_contract.ei_export` writes it, at the bundle's root. Only an application's bundle names one.",
+      "description": "What of the application's read models EHOS's reader may read, `ehos.ei_export/v1`: the document `mix ehos_contract.ei_export` writes, on one line, at the bundle's root. Only an application's bundle names one.",
       "type": "object",
       "additionalProperties": false,
       "required": [

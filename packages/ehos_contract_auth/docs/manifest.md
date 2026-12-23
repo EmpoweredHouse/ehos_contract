@@ -38,7 +38,8 @@ The bundle has these parts:
 
 - `ehos.manifest.json`, the same manifest;
 - `graph/`, the graph documents of the application's domain: the domain, its contracts and its
-  process modules. Each document is as `mix ehos_contract.graph --output-dir` writes it;
+  process modules. Each document is as `mix ehos_contract.graph --output-dir` writes it, on one
+  line;
 - `ehos.assistant.json`, what the application's domain opens to an AI assistant. It is the
   document that `mix ehos_contract.assistant` writes for a project that has only that domain.
   Each bundle has this document. If the domain opens nothing, the document lists no
@@ -89,6 +90,8 @@ this version of the package, make sure that the EHOS of your installation reads 
 without `ei_export.json`, as `ehos.bundle/v3`. EHOS's reader then gets no rows of that deployment.
 
 If EHOS would refuse the bundle, the task gives each reason and removes the files that it wrote.
+If a read model leaves, the task also refuses a label of the domain that holds a control or an
+invisible character. EHOS refuses such a label in the export document.
 
 Write the bundle into a directory that no other user can write to, and with no such directory
 above it. During the run, such a user can put a link in place of `graph/` or of the output
