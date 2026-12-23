@@ -87,6 +87,29 @@ diagram.
 [What is ehos_contract?](docs/introduction.md) tells how these parts fit together, and what the
 engine does not do.
 
+## Install it
+
+You need Elixir 1.18 or later, an Ecto repo on PostgreSQL, and Oban 2.20 or later on the same repo.
+The package is not on Hex. Add it from git to `deps/0` in `mix.exs`, with `tag:` at the
+[latest release](https://github.com/EmpoweredHouse/ehos_contract/releases/latest), for example
+`tag: "v0.23.0"`:
+
+<!-- not compiled: a dependency in the host's mix.exs -->
+```elixir
+{:ehos_contract,
+ git: "https://github.com/EmpoweredHouse/ehos_contract.git",
+ sparse: "packages/ehos_contract"}
+```
+
+Then add the compiler of the engine in `project/0`, and run `mix deps.get`:
+
+<!-- not compiled: a line of the host's mix.exs -->
+```elixir
+compilers: Mix.compilers() ++ [:ehos_contract]
+```
+
+[Getting started](docs/getting-started.md) continues from here.
+
 ## Next steps
 
 - [Getting started](docs/getting-started.md): install the engine and dispatch a first command.

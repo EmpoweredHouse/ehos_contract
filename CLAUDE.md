@@ -173,7 +173,7 @@ hidden module, a module outside `lib/`, or a missing page (not to a module that 
 `ehos_diagrams.gen --check` in `packages/ehos_contract`, `packages/ehos_contract_auth` and
 `packages/ehos_contract_graph` under `:dev`, which
 holds the diagrams in `docs/img/` to their sources in `docs/diagrams/` (only where `mix deps.get` fetched the
-private ehos-tools; without it the gate
+`:dev` dependencies from ehos-tools; without them the gate
 says it did not check them, and CI's `diagrams` job does), then
 `packages/ehos_contract_web`,
 `packages/ehos_contract_auth` and `packages/ehos_contract_graph` (each with its own `docs --warnings-as-errors`

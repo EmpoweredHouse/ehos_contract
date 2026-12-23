@@ -158,7 +158,7 @@ defmodule EhosContract.GraphRenderer.MixProject do
       # The diagrams of the pages: hand-laid sources in `docs/diagrams/`, checked and written
       # into `docs/img/` by `mix ehos_diagrams.gen` (`ehos_diagrams:` above), at the commits the
       # engine pins, for the reasons its `mix.exs` gives. `:dev` only: `mix deps.get --only test`
-      # fetches nothing private, so anyone can run this package's `mix check`.
+      # leaves them out, so this package's `mix check` neither fetches nor compiles them.
       {:ehos_diagrams, "~> 0.2.0",
        github: "EmpoweredHouse/ehos-tools",
        sparse: "packages/ehos_diagrams",
