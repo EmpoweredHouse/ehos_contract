@@ -128,6 +128,25 @@ documents have them. It puts each one on one line, and it does not escape Markdo
   `EhosContract.GraphRenderer.schema_path/0` gives the file. Limit the size of a document too: the
   time to describe a contract grows faster than the contract.
 
+## Write rules that read well alone
+
+This section is for the person who writes the contract. The library writes each rule as the
+contract has it, and it cannot complete a short one. A reader who has only the text can then take
+the wrong meaning from the rule.
+
+- **Write each rule as a whole sentence**, with a subject and a verb. A reader takes a rule alone,
+  without the code and without the rule above it.
+- **Write an exception as a sentence of its own**, not as a fragment after a semicolon.
+- **Define each trade word and each abbreviation that a rule uses** as a term of its context. Add
+  a translation if the reader works in another language. "Words used here" can explain only a term
+  that has one.
+
+| In the contract | What a reader cannot know | Write |
+| --- | --- | --- |
+| "Collected within 7 days" | who collects what, and after what | "The customer collects the bike within 7 days after the repair is done." |
+| "One mechanic for each job; tandem: two" | if two mechanics are needed or allowed | "One mechanic does each job. When the bike is a tandem, two mechanics do the job together." |
+| "Truing before the bike goes back" | what "truing" is | "The mechanic does the truing of both wheels before the customer gets the bike back.", and the term **Truing**: "Making a bent wheel straight again" |
+
 ## Ids that stay the same
 
 A part's id is the first 16 hexadecimal characters of the SHA-256 of its Markdown. The same text
