@@ -461,8 +461,9 @@ each word. Four things in the text stood in its way, and each changed.
 - **A part used words that another part defines**, and a reader who sees one part at a time gave them names of
   its own. A part now ends with the words it uses and does not define, each with its translations. An inflected
   form counts as a use, by a guess from the letters: the package knows no language and depends on no dictionary,
-  so it misses some forms and lists some words a part does not need. The price is that a translation reworded
-  changes the id of each part that has the word.
+  so it misses some forms and lists some words a part does not need. The list takes half of the budget's bytes
+  at most and leaves out what does not fit, or a long translation, repeated in every part, would make most of
+  the text. The price is that a translation reworded changes the id of each part that lists the word.
 - **A reader could not tell whether it took every word**, as it could for the rules. A part now counts the words
   it defines beside its rules.
 

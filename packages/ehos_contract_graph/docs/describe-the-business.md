@@ -69,7 +69,8 @@ appear in the language of the client, as the contract declares them.
    parts = EhosContract.GraphRenderer.Business.document(documents, budget)
    ```
 
-3. Store or send each part. Its `id` names it, and its `markdown` is the text.
+3. Store or send each part. Its `id` names it among the parts of one application, and its
+   `markdown` is the text.
 
 The result is a list of `EhosContract.GraphRenderer.Business.Part`, in this order:
 
@@ -99,23 +100,45 @@ each statement starts and ends:
 
 A part ends with the words that it uses and does not define, under "Words used here". Each word
 has its translations there. A word without a translation is not in the list. The overview and a
-process use the words of all the contexts. The list counts in the bytes of the budget.
+process use the words of all the contexts.
 
-A part uses a word when it has the word or an inflected form of it. The library finds an inflected
-form from the letters, in any language. So it can miss a form, and it can take one word for another.
+The list counts in the bytes of the budget. It takes half of them at most, and no more than the
+statements leave. A word that does not fit is left out.
+
+A part uses a word when a statement or a heading in it has the word or an inflected form of it.
+The titles of the part and of the examples do not count. The library finds an inflected form from
+the letters. So it can miss a form, and it can take one word for another. It needs spaces between
+words, and it does not look for a term of more than eight words.
 
 A part has two counts. `rules` is the number of rules it holds, and a promise counts as a rule.
 `words` is the number of words it defines. A reader that must take each one can check its work
 against them.
 
+## Before you give the text to a reader
+
+The text is the application's own. The library writes labels, definitions and descriptions as the
+documents have them. It puts each one on one line, and it does not escape Markdown or HTML.
+
+- **If you show a part to a person**, turn off raw HTML and remote images in your Markdown
+  renderer. A label can hold both.
+- **If you give a part to a language model**, give it as data. A label can hold a sentence that
+  looks like an instruction.
+- **If you do not trust the application**, check its documents against the schema first.
+  `EhosContract.GraphRenderer.schema_path/0` gives the file. Limit the size of a document too: the
+  time to describe a contract grows faster than the contract.
+
 ## Ids that stay the same
 
 A part's id is the first 16 hexadecimal characters of the SHA-256 of its Markdown. The same text
-always has the same id, whatever the order of the documents. When a scope changes, the parts before
-the first statement that changed keep their ids.
+always has the same id, whatever the order of the documents. Two applications can have a part with
+the same text, so store a part by its application and its id.
+
+When a statement changes, the parts of its scope before it keep their ids. The last of them is an
+exception: when the statement gets shorter and now fits in that part, the part changes.
 
 The list of the words that a part uses is part of its text. When the translation of a word
-changes, each part that has the word gets a new id.
+changes, each part that lists the word gets a new id. A new word can change an earlier part too,
+when a statement there uses it.
 
 The id holds no position, so `index` and `count` are fields of the part, not part of its text.
 
@@ -151,10 +174,12 @@ These are not changes of the business, and give nothing:
 - the name or the type of a field;
 - delivery;
 - the order of the documents or of their keys;
+- a label or a description that is only wrapped on other lines;
 - an id renamed in the code, when the labels stay the same.
 
 A domain service is an exception. When its id changes in the code, the diff writes each of its
-calculations as new and as dropped. When only its label changes, the diff writes nothing.
+calculations as new and as dropped. The id holds the name of the contract, so a new name of the
+contract does the same. When only the label of a domain service changes, the diff writes nothing.
 
 ## Documents of different shapes
 
