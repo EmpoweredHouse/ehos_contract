@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Security
-body: 'The engine requires `plug` `~> 1.20 and >= 1.20.5`, no longer `~> 1.16`. `EhosContract.Plug` reads a query string through Plug, and only those versions limit it as the table of `EhosContract.Plug` says: Plug limits how deep its keys nest only from 1.16.4, 1.17.2, 1.18.3 and 1.19.3 (CVE-2026-54892), and to 10 000 parameters, a nested key counting once per level, only from 1.20.5 (CVE-2026-130409). Past either limit, a query that this plug reads first answers 400 `invalid_query_string`. A host on an older Plug runs `mix deps.update plug`.'
+body: 'The engine requires `plug` `~> 1.20 and >= 1.20.5`, no longer `~> 1.16`. `EhosContract.Plug` reads a query string through Plug, and only those versions limit it as the table of `EhosContract.Plug` says: Plug limits how deep its keys nest only from 1.16.4, 1.17.2, 1.18.3 and 1.19.3 (CVE-2026-54892), and to 10 000 parameters, a nested key counting at most once per level, only from 1.20.5 (CVE-2026-130409). Past either limit, a query that this plug reads first answers 400 `invalid_query_string`. A host on an older Plug runs `mix deps.update plug`.'
 time: 2026-12-23T23:43:53.785731+01:00
 custom:
     Breaking: "Yes"
