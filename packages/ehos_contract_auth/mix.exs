@@ -231,10 +231,16 @@ defmodule EhosContract.Auth.MixProject do
       # Holds every implementation of `People.Directory` and `Grants.Granter` but EHOS's to the
       # callbacks' types, as a host's Hammox mock would (#475). Never a dependency of a host.
       {:hammox, "~> 0.7", only: :test},
+      # A page signed in through EHOS, driven by `assert_every_entry_refuses/3`'s browser
+      # entries in the suite: a LiveView, and the parser its `live/2` test helper needs (#815).
+      # Never a dependency of a host through this package; `:dev` as well only because the
+      # diagrams' `ehos_design` takes it there, and Mix refuses a narrower `only:`.
+      {:phoenix_live_view, "~> 1.1.34 or >= 1.2.14 and < 2.0.0", only: [:dev, :test]},
+      {:lazy_html, ">= 0.1.0", only: :test},
       # The diagrams of the pages: hand-laid sources in `docs/diagrams/`, checked and written
       # into `docs/img/` by `mix ehos_diagrams.gen` (`ehos_diagrams:` above), at the commits the
       # engine pins, for the reasons its `mix.exs` gives. `:dev` only: `mix deps.get --only test`
-      # fetches nothing private, so anyone can run this package's `mix check`.
+      # leaves them out, so this package's `mix check` neither fetches nor compiles them.
       {:ehos_diagrams, "~> 0.2.0",
        github: "EmpoweredHouse/ehos-tools",
        sparse: "packages/ehos_diagrams",

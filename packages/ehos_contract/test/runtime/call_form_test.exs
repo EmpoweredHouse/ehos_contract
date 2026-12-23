@@ -152,6 +152,29 @@ defmodule EhosContract.CallFormTest do
              {:error, :outside_scope}
   end
 
+  test "a rule dispatch refuses on comes back on the form with the label the contract gives it" do
+    changeset = Form.changeset(Invoicing, IssueInvoice, @sent, data: %{invoice_id: "i-1"})
+
+    assert {:ok, %Receipt{}} = issue(@sent, @accountant, form: true)
+    assert {:error, issued_twice} = issue(%{@sent | "lines" => "3"}, @accountant, form: true)
+
+    assert Form.refused(changeset, issued_twice, at: [issued_once: :period]).errors == [
+             period:
+               {"was refused",
+                [
+                  validation: :rejected,
+                  invariant: :issued_once,
+                  label: "An invoice is issued once"
+                ]}
+           ]
+
+    early = %{@sent | "invoice_id" => "i-2", "due_on" => "2026-07-10"}
+    assert {:error, falls_due_early} = issue(early, @accountant, form: true)
+
+    assert [base: {"was refused", keys}] = Form.refused(changeset, falls_due_early).errors
+    assert keys[:label] == "An invoice falls due after its period"
+  end
+
   describe "data:" do
     test "holds the form to its unit: the identity replaces what the params carry, under either key" do
       params = @sent |> Map.put("invoice_id", "i-other") |> Map.put(:invoice_id, "i-other")

@@ -1,6 +1,6 @@
-# EHOS Contract — Compile the architecture
+# ehos_contract: compile the architecture
 
-> A developer — or an agent — changes an event.
+> A developer, or an agent, changes an event.
 >
 > The project knows which process owns it, which command emits it, which consumers depend on it, and which
 > scenarios prove it.
@@ -14,7 +14,7 @@ rest in people's heads.
 LLMs make this fragmentation more expensive. They can generate code quickly, but when architecture is implicit,
 they can only guess.
 
-**EHOS Contract turns domain design into executable architecture.**
+**`ehos_contract` turns domain design into executable architecture.**
 
 It is an Elixir DSL for Domain-Driven Design and event-driven applications. The model lives beside the code,
 is versioned with it, and participates in compiling, testing, running, and explaining the application.
@@ -33,8 +33,8 @@ reactions, read models, process flow, and scenarios.
 
 Together they connect two views that are too often separated:
 
-- **DDD describes meaning** — language, ownership, boundaries, invariants, and rules.
-- **EDA describes movement** — commands, events, consumers, projections, and flows across boundaries.
+- **DDD describes meaning:** language, ownership, boundaries, invariants, and rules.
+- **EDA describes movement:** commands, events, consumers, projections, and flows across boundaries.
 
 The contract is not documentation that code is expected to follow. It is part of the program.
 
@@ -85,7 +85,7 @@ Architecture becomes useful when its parts are connected. Domains lead to bounde
 those contexts. Commands produce events. Reactions consume them. People and systems own responsibilities. A
 change in one place reveals what depends on it.
 
-EHOS Contract keeps those relationships in one navigable model, close to the code and available to people,
+`ehos_contract` keeps those relationships in one navigable model, close to the code and available to people,
 tools, and agents.
 
 **The model is not a catalog of what somebody once intended. It is architecture the application must obey.**
@@ -100,7 +100,7 @@ of the same model.
 LLM-assisted development does not become reliable through better prompts alone. It becomes reliable when the
 project contains an explicit model and fast, deterministic feedback at every boundary.
 
-EHOS Contract makes that model an integral part of the application:
+`ehos_contract` makes that model an integral part of the application:
 
 - the code cannot silently contradict it;
 - scenarios make business examples executable;

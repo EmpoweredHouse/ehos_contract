@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'A form shows the rule a command was refused on as the contract states it: `EhosContract.Form.refused/3` puts `label:` on a rejection''s error, and `EhosContract.Form.label/2` and `/3` give the same label to a page that shows a rejection without a form. A host test that compares a rejection''s form error with its whole keyword list now sees `label:` in it.'
+time: 2026-12-17T19:54:22.424708+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#814
+    MovesVerdict: "No"

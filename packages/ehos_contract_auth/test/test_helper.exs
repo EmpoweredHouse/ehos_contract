@@ -7,4 +7,6 @@ Ecto.Adapters.SQL.Sandbox.mode(EhosContract.Auth.TestRepo, :manual)
 {:ok, _} = EhosContract.Auth.CommitRepo.start_link()
 :ok = EhosContract.Auth.CommitRepo.reset!()
 
+{:ok, _} = EhosContract.Auth.TestHost.Endpoint.start_link()
+
 ExUnit.start(capture_log: true)
