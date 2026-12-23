@@ -17,7 +17,9 @@ defmodule EhosContract.Auth.Bundle do
 
   alias EhosContract.Auth.EhosYaml.Schema.Ecma
 
-  @versions ~w(ehos.bundle/v3 ehos.bundle/v4)
+  @v3 "ehos.bundle/v3"
+  @v4 "ehos.bundle/v4"
+  @versions [@v3, @v4]
   @dir Path.expand("../../../priv/schemas", __DIR__)
   @files Map.new(@versions, &{&1, Path.join(@dir, &1 <> ".json")})
   for {_version, file} <- @files, do: @external_resource(file)
@@ -86,16 +88,15 @@ defmodule EhosContract.Auth.Bundle do
   defp described(dir, manifest, graph, assistant, export) do
     graph = Enum.map(Enum.sort(graph), &described(dir, &1))
     [manifest, assistant] = Enum.map([manifest, assistant], &described(dir, &1))
-    export = export && described(dir, export)
-    version = if export, do: "ehos.bundle/v4", else: "ehos.bundle/v3"
+    {version, export} = exported(dir, export)
 
     entries =
       [{"schema", version}, {"manifest", manifest}, {"graph", graph}, {"assistant", assistant}] ++
-        if(export, do: [{"ei_export", export}], else: [])
+        Enum.map(export, &{"ei_export", &1})
 
     with :ok <- schema(version, Map.new(entries)),
          :ok <- total(graph),
-         :ok <- once([manifest, assistant | graph] ++ List.wrap(export)) do
+         :ok <- once([manifest, assistant | graph] ++ export) do
       {:ok, Jason.OrderedObject.new(Enum.map(entries, &ordered/1))}
     end
   end
@@ -109,6 +110,10 @@ defmodule EhosContract.Auth.Bundle do
       "sha256" => :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower)
     }
   end
+
+  # An index names an export document only from `ehos.bundle/v4`, and one without it is v3.
+  defp exported(_dir, nil), do: {@v3, []}
+  defp exported(dir, export), do: {@v4, [described(dir, export)]}
 
   defp ordered({"schema", version}), do: {"schema", version}
   defp ordered({"graph", graph}), do: {"graph", Enum.map(graph, &file/1)}
