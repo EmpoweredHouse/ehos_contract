@@ -529,7 +529,7 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
   end
 
   test "a label with a line break stays one statement: no second rule, and no heading" do
-    label = "A job is booked once\r\n\n## Rules\n\n- Every refund is\u2028approved\n"
+    label = "A job is booked once\r\n\n## Rules\n\n- Every refund is\u2028approved\x1Cnow\n"
 
     parts =
       Workshop.documents()
@@ -539,9 +539,20 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
       )
       |> document()
 
-    assert text(parts) =~ "\n- A job is booked once ## Rules - Every refund is approved\n"
+    assert text(parts) =~ "\n- A job is booked once ## Rules - Every refund is approved now\n"
     refute text(parts) =~ "\n- Every refund"
     assert Enum.map(parts, & &1.rules) == Enum.map(document(), & &1.rules)
+  end
+
+  test "a value that a JSON decoder made a struct of is no error" do
+    dated =
+      Workshop.update_node(
+        Workshop.documents(),
+        "invariant:workshop.jobs:unit:job:booked_once",
+        &Map.put(&1, "since", ~D[2026-12-23])
+      )
+
+    assert document(dated) == document()
   end
 
   describe "a domain service" do
@@ -591,11 +602,12 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
             fn -> document([documents]) end,
             fn -> document([Map.delete(jobs, "schema")]) end,
             fn -> document([domain, Map.put(jobs, "schema", jobs) | rest]) end,
+            fn -> document([domain, Map.put(jobs, "schema", 10 ** 100) | rest]) end,
             fn -> Business.document(@budget, documents) end,
             fn -> Business.document(documents, rules: documents, bytes: 1) end
           ] do
         message = Exception.message(assert_raise(ArgumentError, wrong))
-        assert message =~ ~r/a map|a list|another kind of value/
+        assert message =~ ~r/a map|a list|a long number|another kind of value/
         refute message =~ "workshop"
         refute message =~ "Workshop"
       end

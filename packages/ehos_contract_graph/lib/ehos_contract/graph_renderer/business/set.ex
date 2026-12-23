@@ -2,11 +2,13 @@ defmodule EhosContract.GraphRenderer.Business.Set do
   # The documents of one application, checked and keyed: its domain document, and its contract
   # and process documents by their names (#807). Each text of them is on one line here, because
   # one line is one statement: a label that holds a line break must not become a second rule, or
-  # a heading. A text that was only wrapped anew is then no change either.
+  # a heading. A text that was only wrapped anew is then no change either. A description that
+  # starts with a mark of Markdown still reads as what the mark says: nothing is escaped.
   @moduledoc false
 
   @schema "ehos_contract.graph.v1"
-  @line_breaks ["\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"]
+  # The last three are separators that some readers of text split lines at, Python's among them.
+  @line_breaks ["\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029", "\x1C", "\x1D", "\x1E"]
 
   defstruct [:domain, contracts: %{}, processes: %{}]
 
@@ -47,12 +49,14 @@ defmodule EhosContract.GraphRenderer.Business.Set do
     do: raise(ArgumentError, "expected a list of graph.v1 documents, got: #{shown(other)}")
 
   @doc """
-  A value as a message names it: a short text, a number or an atom as it is, and of any other
-  only its kind. A message goes to a log, and a document holds what an application says of itself.
+  A value as a message names it: an atom or a small number as it is, the start of a text, and of
+  any other only its kind. A message goes to a log, and a document holds what an application says of itself.
   """
   @spec shown(term()) :: String.t()
   def shown(value) when is_binary(value), do: inspect(value, printable_limit: 80)
-  def shown(value) when is_number(value) or is_atom(value), do: inspect(value)
+  def shown(value) when is_atom(value) or is_float(value), do: inspect(value)
+  def shown(value) when value in -1_000_000_000..1_000_000_000, do: inspect(value)
+  def shown(value) when is_integer(value), do: "a long number"
   def shown(value) when is_map(value), do: "a map"
   def shown(value) when is_list(value), do: "a list"
   def shown(_value), do: "another kind of value"
@@ -70,6 +74,8 @@ defmodule EhosContract.GraphRenderer.Business.Set do
   end
 
   defp one_line(list) when is_list(list), do: Enum.map(list, &one_line/1)
+  # What a host's JSON decoder made of a number or a date: it has no text of the contract.
+  defp one_line(%_{} = struct), do: struct
   defp one_line(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, one_line(v)} end)
   defp one_line(value), do: value
 

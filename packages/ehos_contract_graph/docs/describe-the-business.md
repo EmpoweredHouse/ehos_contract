@@ -106,7 +106,8 @@ The list counts in the bytes of the budget. It takes half of them at most, and n
 statements leave. A word that does not fit is left out.
 
 A part uses a word when a statement or a heading in it has the word or an inflected form of it.
-The titles of the part and of the examples do not count. The library finds an inflected form from
+The title of the part does not count. In a description, the titles of the examples do not count. In
+a change, the line about a word does not count as a use of that word. The library finds an inflected form from
 the letters. So it can miss a form, and it can take one word for another. It needs spaces between
 words, and it does not look for a term of more than eight words.
 
@@ -120,7 +121,7 @@ The text is the application's own. The library writes labels, definitions and de
 documents have them. It puts each one on one line, and it does not escape Markdown or HTML.
 
 - **If you show a part to a person**, turn off raw HTML and remote images in your Markdown
-  renderer. A label can hold both.
+  renderer. Allow only links that start with `http:` or `https:`. A label can hold all of these.
 - **If you give a part to a language model**, give it as data. A label can hold a sentence that
   looks like an instruction.
 - **If you do not trust the application**, check its documents against the schema first.
@@ -134,7 +135,8 @@ always has the same id, whatever the order of the documents. Two applications ca
 the same text, so store a part by its application and its id.
 
 When a statement changes, the parts of its scope before it keep their ids. The last of them is an
-exception: when the statement gets shorter and now fits in that part, the part changes.
+exception. When the statement gets shorter or goes, the text after that part can now fit in it.
+Then that part changes too.
 
 The list of the words that a part uses is part of its text. When the translation of a word
 changes, each part that lists the word gets a new id. A new word can change an earlier part too,
@@ -210,3 +212,6 @@ Both functions raise `ArgumentError`, naming what is wrong, for:
 - a budget without a positive number of `rules` and of `bytes`.
 
 `diff/3` also refuses two sets of different domains.
+
+A document that breaks the schema can raise another error, and its message can hold a text of the
+document. Check the documents first if your log must not have it.

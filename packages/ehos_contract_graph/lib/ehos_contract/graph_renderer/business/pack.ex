@@ -5,15 +5,15 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
   # first item, so it reads alone. Items go into a part in order until the next would break the
   # budget's bytes or rules (greedy), and an item is never cut: one that alone is over the budget
   # is a part of its own, marked. Greedy keeps the parts before the first changed item, and their
-  # ids, when a scope changes; but the last of them can change, when the changed item now fits
-  # in it.
+  # ids, when a scope changes; but the last of them can change, when what follows it now fits in
+  # it.
   #
   # A part reads alone only with its words. So a part ends with the words of its scope that its
   # statements use and that it does not define itself, each with its translations.
   # The list is last, so that no statement without a heading reads as part of it, and it counts
-  # in the budget's bytes. It takes half of them at most, and no more than the statements leave: a
-  # list repeated in each part must not be what a description is made of, and a word left out
-  # costs a reader less than a part over the budget.
+  # in the budget's bytes. It takes half of them at most, and no more than the statements leave:
+  # it stands in each part again, and a word left out costs a reader less than a part over the
+  # budget.
   @moduledoc false
 
   alias EhosContract.GraphRenderer.Business.Gloss

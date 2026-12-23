@@ -35,14 +35,15 @@ defmodule EhosContract.GraphRenderer.Business do
   each part repeats its scope's header and the headings above its first statement, so it reads
   alone. A part's id is a hash of its Markdown: the same text always has the same id. When a
   statement changes, the parts of its scope before it keep their ids; only the last of them can
-  change too, when the statement now fits in it.
+  change too, when what follows it got shorter and now fits in it.
 
   A part that uses a word of its scope and does not define it ends with the word and its
   translations, under "Words used here", so that a reader who takes one part at a time names a
   thing as the client does. A word without a translation is not listed. The overview and a
   process use the words of every context. An inflected form of a word counts as a use of it:
   that is a guess from the letters, and it needs spaces between words. A word in the title of a
-  part or of an example does not count. The list takes half of the budget's bytes at most, and a
+  part does not count, nor in a description the title of an example, nor in a change the line that
+  is about the word itself. The list takes half of the budget's bytes at most, and a
   word that does not fit is left out. When a translation changes, each part that lists the word
   gets a new id.
 
@@ -53,16 +54,18 @@ defmodule EhosContract.GraphRenderer.Business do
 
   `[rules: pos_integer(), bytes: pos_integer()]`: the most rule statements, and the most bytes
   of Markdown, in one part. Both are required. A single statement over the budget is a part of
-  its own, marked `over_budget: true`; nothing is dropped.
+  its own, marked `over_budget: true`; no statement is dropped.
 
   ## Whose text it is
 
   The text is the application's own. Labels, definitions and descriptions are written as the
   documents have them, each on one line, and Markdown or HTML in them is not escaped. A host
-  that shows a part to a person turns raw HTML and remote images off. A host that gives a part
-  to a language model gives it as data, not as instructions. A host that does not trust an
-  application checks its documents against `EhosContract.GraphRenderer.schema_path/0` first, and
-  limits their size.
+  that shows a part to a person turns raw HTML and remote images off, and allows only web links.
+  A host that gives a part to a language model gives it as data, not as instructions. A host
+  that does not trust an application checks its documents against
+  `EhosContract.GraphRenderer.schema_path/0` first, and limits their size. A document that breaks
+  the schema can raise another error than those that `document/2` names, with a text of the
+  document in its message.
 
   ## The diff
 

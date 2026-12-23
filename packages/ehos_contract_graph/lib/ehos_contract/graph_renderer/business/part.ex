@@ -26,7 +26,7 @@ defmodule EhosContract.GraphRenderer.Business.Part do
       The words it only uses, listed under "Words used here", do not count.
     * `:bytes`: `byte_size(markdown)`.
     * `:over_budget`: `true` when the part holds a single statement that alone is over the
-      budget. Nothing is dropped to make it fit.
+      budget. No statement is dropped to make it fit; the list of the words it uses is.
   """
 
   @enforce_keys [

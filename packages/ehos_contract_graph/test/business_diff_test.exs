@@ -495,6 +495,56 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
       assert diff(each, shared) == []
     end
+
+    test "when two decisions have it each, and one of them no longer does" do
+      own = "constraint:workshop.jobs:command:return_bike:mechanic_assigned"
+
+      each =
+        docs()
+        |> add("nodes", "constraint", node(own, "A mechanic is assigned", %{"of" => @return}))
+        |> add("relations", "refused_on", relation("refused_on", @return, own))
+
+      changed = [
+        "- Rule changed (Job): **A mechanic is assigned**",
+        "  - Refuses, no longer: Hand the bike back"
+      ]
+
+      assert [part] = diff(each, docs())
+      assert part.rules == 1
+      assert changes([part]) == changed
+
+      renamed = Workshop.rename(docs(), "workshop.jobs", "workshop.bikes")
+      repairs = Enum.filter(diff(each, renamed), &(&1.heading == "Repairs"))
+      assert Enum.take(changes(repairs), 2) == changed
+      refute text(repairs) =~ "Rule dropped"
+    end
+
+    test "when another rule of the unit now has its words" do
+      reworded =
+        docs()
+        |> put_node(@once, "label", "A mechanic is assigned")
+        |> drop("nodes", "constraint", &(&1["id"] == @assigned))
+        |> drop("relations", "refused_on", &(&1["to"] == @assigned))
+
+      changed = changes(diff(docs(), reworded))
+
+      assert "- Rule reworded (Job): A mechanic is assigned — was: A job is booked once" in changed
+
+      refute Enum.any?(changed, &(&1 =~ "Rule dropped"))
+    end
+
+    test "nor left out when a rule gives its words to one that is new" do
+      new = "invariant:workshop.jobs:unit:job:once_more"
+
+      swapped =
+        docs()
+        |> put_node(@once, "label", "A job has one bike")
+        |> add("nodes", "invariant", node(new, "A job is booked once", %{"of" => @job}))
+
+      changed = changes(diff(docs(), swapped))
+      assert "- Rule reworded (Job): A job has one bike — was: A job is booked once" in changed
+      assert "- New rule (Job): A job is booked once" in changed
+    end
   end
 
   describe "the words a change uses" do
