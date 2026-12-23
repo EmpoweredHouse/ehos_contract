@@ -64,6 +64,8 @@ entity :customer, "Customer", context: :rentals, identity: :customer_id, subject
 An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one, so
 that the person who approves the export sees it.
 
+<a id="what-does-the-compiler-refuse"></a>
+
 ## What does the compiler refuse?
 
 In a read model that leaves, the compiler refuses
