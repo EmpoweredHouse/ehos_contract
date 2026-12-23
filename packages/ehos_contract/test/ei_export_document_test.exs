@@ -339,7 +339,7 @@ defmodule EhosContract.EiExportDocumentTest do
 
     assert coded["format"] == plain["format"]
 
-    assert for(field <- coded["fields"], path <- texts(field["schema"], []), do: field["name"]) ==
+    assert for(field <- coded["fields"], _path <- texts(field["schema"], []), do: field["name"]) ==
              ["email"]
   end
 
