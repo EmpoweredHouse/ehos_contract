@@ -984,6 +984,12 @@ defmodule EhosContract.GraphRenderer.Business.Items do
     to = fn type -> for r <- rels(doc, type), r["to"] == id, l = label(ix, r["from"]), do: l end
     within = is_map(promise["within"]) && Words.duration(promise["within"])
     or_else = to.("or_else")
+
+    # Another event that also satisfies the promise, inside the same window. "Or else" reads as
+    # what happens once the window is missed.
+    kept_by =
+      if within, do: "Also kept, within the same time, by: ", else: "Also kept by: "
+
     waits = for r <- rels(doc, "waits_on"), r["from"] == id, l = label(ix, r["to"]), do: l
 
     text =
@@ -1005,7 +1011,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           if(promise["unverified"], do: " (not yet confirmed by the owner)", else: ""),
       sub:
         lines([
-          list("Or else settled by: ", or_else, ", ", "."),
+          list(kept_by, or_else, ", ", "."),
           list("It waits on: ", waits, ", ", ".")
         ]),
       facts: %{

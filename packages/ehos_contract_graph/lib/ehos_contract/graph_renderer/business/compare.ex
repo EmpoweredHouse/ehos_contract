@@ -102,7 +102,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     "accountable" => "Accountable",
     "deadline" => "A run should end within",
     "within" => "Within",
-    "or_else" => "Or else settled by",
+    "or_else" => "Also kept by",
     "waits_on" => "Waits on"
   }
 

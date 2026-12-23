@@ -25,6 +25,7 @@ The description says what an owner of the business would say:
 - what happens by itself: policies, process managers and their timers, and effects;
 - the questions the application answers, and its calculations;
 - each process: its stages, its deadline, its promises, and who is accountable for it;
+- for each promise: when it must be kept, and each other event that also keeps it in that time;
 - the external systems the application depends on;
 - the titles of the scenarios, as examples under what they illustrate.
 

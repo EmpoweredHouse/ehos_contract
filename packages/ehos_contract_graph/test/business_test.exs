@@ -200,6 +200,25 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
                "- Once Job booked, then Bike returned, within 7 days (not yet confirmed by the owner)"
     end
 
+    test "a promise's other event as one that keeps it, inside its window if it has one" do
+      kept = kept_by_a_note(Workshop.documents())
+
+      assert text(document(kept)) =~
+               "- Once Job booked, then Bike returned, within 7 days (not yet confirmed by the owner)\n" <>
+                 "  - Also kept, within the same time, by: Note added.\n"
+
+      no_window =
+        Workshop.update_node(
+          kept,
+          "promise:workshop.repair:returned_within_a_week",
+          &Map.delete(&1, "within")
+        )
+
+      assert text(document(no_window)) =~
+               "- Once Job booked, then Bike returned (not yet confirmed by the owner)\n" <>
+                 "  - Also kept by: Note added.\n"
+    end
+
     test "a contract or a process the domain names but the set lacks", %{text: text} do
       assert text =~
                "One of its contracts has no document here, so part of this context is not described."
@@ -498,5 +517,18 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
     [a, b] = Enum.filter(document([empty]), &(&1.heading == "Repairs"))
     assert a.markdown == b.markdown
     assert b.id == a.id <> "-2"
+  end
+
+  # The workshop's promise, which a note also satisfies.
+  defp kept_by_a_note(documents) do
+    relation = %{
+      "id" => "or_else:note",
+      "from" => "event:workshop.jobs:note_added",
+      "to" => "promise:workshop.repair:returned_within_a_week"
+    }
+
+    Workshop.update(documents, "process", "workshop.repair", fn doc ->
+      put_in(doc, ["relations", "or_else"], [relation])
+    end)
   end
 end

@@ -366,6 +366,29 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       assert text(parts) =~ "## Examples"
     end
 
+    test "another event that keeps a promise, given or taken away" do
+      kept =
+        Workshop.update(docs(), "process", "workshop.repair", fn doc ->
+          put_in(doc, ["relations", "or_else"], [
+            relation(
+              "or_else",
+              "event:workshop.jobs:note_added",
+              "promise:workshop.repair:returned_within_a_week"
+            )
+          ])
+        end)
+
+      assert changes(diff(docs(), kept)) == [
+               "- Promise changed: **Once Job booked, then Bike returned**",
+               "  - Also kept by, now also: Note added"
+             ]
+
+      assert changes(diff(kept, docs())) == [
+               "- Promise changed: **Once Job booked, then Bike returned**",
+               "  - Also kept by, no longer: Note added"
+             ]
+    end
+
     test "a deadline given to a process that had none" do
       none =
         Workshop.update(docs(), "process", "workshop.repair", fn doc ->
