@@ -514,6 +514,9 @@ defmodule EhosContract.Auth.BundleTaskTest do
       {out, output} = bundle(dir, [ShopDomain, ShopOrders, ShopStock])
       assert output =~ "written: a bundle of 3 graph documents in #{out}"
 
+      assert output =~
+               "written: #{Path.join(out, @export)}; EHOS's reader may read 1 of 1 read models"
+
       alone = Path.join(dir, "alone.json")
       capture_io(fn -> Mix.Tasks.EhosContract.EiExport.run(["--output", alone]) end)
       document = File.read!(Path.join(out, @export))
@@ -540,8 +543,12 @@ defmodule EhosContract.Auth.BundleTaskTest do
     test "is not in the bundle when no read model leaves: the index stays ehos.bundle/v3", %{
       tmp_dir: dir
     } do
-      for modules <- [[ShopDomain, ShopOrders, ShopStockBlocked], [ShopDomain, ShopOrders]] do
-        {out, _output} = bundle(dir, modules)
+      for {modules, views} <- [
+            {[ShopDomain, ShopOrders, ShopStockBlocked], 1},
+            {[ShopDomain, ShopOrders], 0}
+          ] do
+        {out, output} = bundle(dir, modules)
+        assert output =~ "no #{@export}: EHOS's reader may read none of the #{views} read models"
         refute File.exists?(Path.join(out, @export))
         index = Jason.decode!(File.read!(Path.join(out, "bundle.json")))
         assert index["schema"] == "ehos.bundle/v3"

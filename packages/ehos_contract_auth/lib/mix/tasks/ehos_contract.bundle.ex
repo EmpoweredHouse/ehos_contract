@@ -29,8 +29,12 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   capability another domain opens to an assistant is not offered under this application.
 
   EHOS takes a bundle of `ehos.bundle/v3` only once it reads that version, and one of
-  `ehos.bundle/v4` only once it reads that one. `ehosctl` sends a `v4` bundle as `v3`, without
-  the export document, to an EHOS that does not read `v4` yet.
+  `ehos.bundle/v4` only once it reads that one. An `ehosctl` that reads `v4` sends a `v4` bundle
+  as `v3`, without the export document, to an EHOS that does not read `v4` yet. An earlier
+  `ehosctl` refuses a `v4` bundle and sends nothing, so update `ehosctl` before this package.
+
+  The task says how many of the domain's read models EHOS's reader may read, and so whether the
+  bundle holds `ei_export.json`.
 
   It refuses a directory that holds anything, so a document of a contract removed since an earlier
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
@@ -203,9 +207,24 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         error in ArgumentError -> Mix.raise(Exception.message(error))
       end
 
+    views = document["views"]
+
     if EiExport.Document.leaves?(document) do
       create!(dir, @export, [EiExport.Document.encode(document), "\n"])
+      open = Enum.count(views, & &1["exportable"])
+
+      Mix.shell().info(
+        "written: #{Path.join(dir, @export)}; EHOS's reader may read #{open} of " <>
+          "#{length(views)} read models"
+      )
+
       @export
+    else
+      Mix.shell().info(
+        "no #{@export}: EHOS's reader may read none of the #{length(views)} read models"
+      )
+
+      nil
     end
   end
 
