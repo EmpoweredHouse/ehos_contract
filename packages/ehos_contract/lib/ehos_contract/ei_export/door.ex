@@ -56,7 +56,10 @@ defmodule EhosContract.EiExport.Door do
   # How long the keys of rows that left are kept, at the least. A read by changes from an
   # earlier date is answered `unknown_since`, so the reader reads the view whole. The first
   # page of a read deletes at most `@purged` of the older keys, and none that a writer
-  # holds now: a view nobody read for long drains over several reads, and neither waits.
+  # holds now: a view nobody read for long drains over several reads, while fewer than
+  # `@purged` of its rows leave between two reads. The purge never
+  # waits for a writer; a writer that removes one of those keys again waits for the
+  # purge's short transaction.
   @kept_days 14
   @purged 10_000
 

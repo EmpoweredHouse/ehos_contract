@@ -135,7 +135,9 @@ exists, `mix ehos_contract.gen.migration --all` writes a migration that calls
 `EhosContract.Migrations.record_changes/2`. Both need the engine's storage at version 9.
 `EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves and has no
 record. When the key of a view changes, add a migration that calls `record_changes/2` again with
-the new key. The record then begins again, and the reader reads the view whole.
+the new key. The record then begins again, and the reader reads the view whole. Add it after the
+columns of the new key, and before a change to a column of the old key. Record the new key in
+`up/0` and the old key in `down/0`: a rollback of `change/0` removes the record.
 
 <!-- not compiled: a migration of the host -->
 ```elixir
@@ -151,10 +153,11 @@ its last read, and the keys of the rows that left the view.
 
 1. The reader asks for the first page of the view, with no `since`.
 2. The first page reads the clock, then checks that no other transaction is writing to the table.
-   While one is, it reads both again, for up to 2 seconds. It never makes a writer wait. The time
-   it read last is `read_at`. Each page of one read gives the same `read_at`.
+   While one is, it reads both again, for up to 2 seconds. It does not hold up a writer of rows.
+   The time it read last is `read_at`. Each page of one read gives the same `read_at`.
 3. The first page records that it gave out `read_at`. It also deletes up to 10,000 keys of the
-   rows that left the table more than 14 days ago.
+   rows that left the table more than 14 days ago. A writer that removes one of those keys again
+   waits until the page has recorded.
 4. Each page holds rows in key order. For the next page, the reader sends only the `cursor`. The
    cursor carries the date.
 5. A projection, or a person in SQL, writes a row. The database dates the row with the time of the
@@ -190,11 +193,14 @@ A read by changes gets `503 not_ready` with the state `busy` in the last case. T
 again later, and loses nothing: its date stays where it was.
 
 The application keeps the key of a removed row for at least 14 days. The first page of each read
-deletes up to 10,000 of the older keys, so a view that nobody reads keeps all its keys.
+that gives a `read_at` deletes up to 10,000 of the older keys. A view that nobody reads keeps all
+its keys. If more than 10,000 rows of a view leave between two reads, the view keeps more keys
+after each read.
 
 A `reset/0` that deletes the rows keeps the key of each of them, and a rebuild runs a trigger for
 each row. For a large table, empty it with `TRUNCATE` in `reset/0`: the record begins again, and
-the reader reads the view whole once.
+the reader reads the view whole once. `TRUNCATE` locks the whole table. It waits for each open read
+of the table, a page of the reader too, and each new read waits for it.
 
 A writer that turns the triggers off, such as `pg_restore --disable-triggers`, writes no dates.
 The dates come from the clock of the database server. If that clock steps back, a write can get

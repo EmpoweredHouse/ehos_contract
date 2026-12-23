@@ -132,7 +132,7 @@
     <text class="keyt" x="60" y="748">The page reads the clock, then checks that no writer holds the table.</text>
     <circle class="badge" cx="46" cy="768" r="6"/>
     <text class="badget" x="46" y="771" text-anchor="middle">3</text>
-    <text class="keyt" x="60" y="772">The page records read_at, and deletes keys older than 14 days.</text>
+    <text class="keyt" x="60" y="772">The page records read_at, and deletes up to 10,000 keys past 14 days.</text>
     <circle class="badge" cx="46" cy="792" r="6"/>
     <text class="badget" x="46" y="795" text-anchor="middle">4</text>
     <text class="keyt" x="60" y="796">Each page gives rows in key order, read_at, and a cursor to go on.</text>

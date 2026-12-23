@@ -251,7 +251,7 @@ defmodule EhosContract.Migrations do
   @doc """
   Adds the record of changes to `table`, the table of a read model that leaves to
   EHOS's reader, in a migration of the host's own. `key:` is the read model's key, in
-  its order. Reversible inside `change/0`.
+  its order. Reversible inside `change/0`, for the first call on a table.
 
       def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
 
@@ -268,8 +268,19 @@ defmodule EhosContract.Migrations do
 
   The table and the storage at version 9 must exist before it runs. The read model's
   projection writes no date, and needs no change. A field named `ehos_changed_at` cannot
-  be recorded. When the read model's key changes, call it again with the new key in a
-  migration of its own: it replaces the triggers, and the record begins again.
+  be recorded.
+
+  When the read model's key changes, call it again: it replaces the triggers, and the
+  record begins again. Call it after the columns of the new key exist, and before a
+  column of the old key is dropped or changed: a trigger depends on those columns.
+  Record the new key in `up/0` and the old key in `down/0`, because a rollback of
+  `change/0` removes the record:
+
+      def up, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id, :line])
+      def down, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+
+  Keep the migration's transaction, as a migration does by default. Without it, a
+  statement that fails can leave the table with no triggers.
   """
   @spec record_changes(atom() | String.t(), keyword()) :: :ok
   def record_changes(table, opts) when (is_atom(table) or is_binary(table)) and is_list(opts) do
