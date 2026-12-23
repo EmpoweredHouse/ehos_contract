@@ -67,7 +67,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     "decided_by" => "Decided by",
     "automatic" => "Done automatically",
     "only_while" => "Only while",
-    "refused_on" => "Refused when it would break",
+    "refuses" => "Refuses",
     "records" => "Records",
     "state" => "Starts as",
     "when" => "When",
@@ -282,7 +282,8 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
         extra
 
       sub ->
-        [line(a, :own, "#{cap(noun(a))} changed#{where(a)}: **#{summary(a)}**", sub, 0)] ++ extra
+        head = "#{cap(noun(a))} changed#{where(a)}: **#{summary(a)}**"
+        [line(a, :own, head, sub, counted(a))] ++ extra
     end
   end
 
@@ -377,8 +378,13 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
         :own,
         "#{cap(noun(b))} dropped#{where(b)}: #{summary(b)}",
         [],
-        if(b.kind == :rule, do: 1, else: 0)
+        counted(b)
       )
+
+  # What a line about `item` counts for among the rules: one for a rule or a promise, whatever
+  # the line says of it, so that a reader who counts the lines finds the part's number.
+  defp counted(%Item{kind: kind}) when kind in [:rule, :promise], do: 1
+  defp counted(_item), do: 0
 
   # A line of a change: a bullet in the section of `section`, or of the item's kind for `:own`.
   defp line(%Item{} = item, section, head, sub, rules) do
@@ -435,7 +441,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
             facts ->
               sub = for {fact, value} <- facts, do: "#{name(fact)}: #{newly_value(value)}"
-              rules = Enum.sum(for {"rules", value} <- facts, do: map_size(value))
+              rules = counted(item) + Enum.sum(for {"rules", value} <- facts, do: map_size(value))
 
               [
                 line(

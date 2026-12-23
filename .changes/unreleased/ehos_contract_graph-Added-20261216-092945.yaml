@@ -1,6 +1,6 @@
 project: ehos_contract_graph
 kind: Added
-body: Writes the graph.v1 documents of an application as a description of its business, in Markdown parts within a budget of rules and bytes, each with an id that is a hash of its text (`EhosContract.GraphRenderer.Business.document/2`), and writes what changed for the business between two sets of them (`EhosContract.GraphRenderer.Business.diff/3`), where a document's shape, version or code gives no change.
+body: Writes the graph.v1 documents of an application as a description of its business, in Markdown parts within a budget of rules and bytes, each with an id that is a hash of its text (`EhosContract.GraphRenderer.Business.document/2`), and writes what changed for the business between two sets of them (`EhosContract.GraphRenderer.Business.diff/3`), where a document's shape, version or code gives no change. A part has each rule on a line of its own with the decisions it refuses, ends with the words it uses and does not define with their translations, and counts the rules it holds and the words it defines (`EhosContract.GraphRenderer.Business.Part`).
 time: 2026-12-16T09:29:45.487528+01:00
 custom:
     Breaking: "No"

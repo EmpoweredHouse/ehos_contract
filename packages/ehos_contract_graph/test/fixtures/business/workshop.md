@@ -1,4 +1,4 @@
-<!-- part 75005190ee677930: domain Workshop.Domain, 1 of 1, 0 rules, 897 bytes -->
+<!-- part 75005190ee677930: domain Workshop.Domain, 1 of 1, 0 rules, 0 words, 897 bytes -->
 # Overview
 
 The business of this application as a whole: its contexts and processes, who acts in it, and the systems it depends on.
@@ -39,7 +39,7 @@ The business of this application as a whole: its contexts and processes, who act
 
 - **Priority**, one of: Same day, This week
 
-<!-- part c134185a90b9e96e: context context:Workshop.Domain:repairs, 1 of 2, 5 rules, 2997 bytes -->
+<!-- part 4f4a51a738289805: context context:Workshop.Domain:repairs, 1 of 2, 5 rules, 1 words, 2996 bytes -->
 # Repairs
 
 A context of the application, in its core subdomain Bicycle repairs.
@@ -57,7 +57,7 @@ Takes a bike in, repairs it, and hands it back.
 ## Values
 
 - **Repair time**, in minutes
-  - Rules: A repair time is more than zero minutes
+  - Rule: A repair time is more than zero minutes
 
 ## Job
 
@@ -73,19 +73,19 @@ Takes a bike in, repairs it, and hands it back.
 ### Rules
 
 - A job is booked once
+  - Refuses: Book a bike in, Start the repair.
+- A mechanic is assigned
+  - Refuses: Start the repair.
 
 ### Decisions
 
 - **Book a bike in**: Takes a bike in for a repair
   - Decided by: Customer, only the one the Job names.
-  - Refused when it would break: A job is booked once
   - Records: Job booked.
   - Examples: a customer books a bike in; a job is not booked twice
 - **Start the repair**
   - Decided by: Mechanic.
   - Only while: Booked.
-  - Refused when it would break: A job is booked once
-  - Its own rules: A mechanic is assigned
   - Records: Repair started.
   - Examples: a mechanic starts the repair
 - **Hand the bike back**
@@ -114,6 +114,7 @@ Takes a bike in, repairs it, and hands it back.
 ### Rules
 
 - A quote is accepted once
+  - Refuses: Accept the quote.
 
 ### Decisions
 
@@ -123,7 +124,6 @@ Takes a bike in, repairs it, and hands it back.
 - **Accept the quote**
   - Decided by: Customer.
   - Only while: Draft.
-  - Refused when it would break: A quote is accepted once
   - Records: Quote accepted.
 
 ### Recorded facts
@@ -141,30 +141,25 @@ Takes a bike in, repairs it, and hands it back.
 ### Collection chase
 
 - A run starts when Job booked and ends when Bike returned
-  - Its own rules: A run chases one job
+  - Rule: A run chases one job
   - Examples: a booked job is chased after two days
 - When Job booked, as a run starts: it sets Reminder
 - When Repair started, during a run: it issues remind customer; it sets Collection deadline
 - When Reminder rings, during a run: it issues remind customer
 - When Bike returned, during a run: it cancels Reminder
 - **Reminder** rings after 2 days, then remind customer
+- **Collection deadline** rings at a moment the run holds, then Hand the bike back
 
-<!-- part 28c03f98e6720cfe: context context:Workshop.Domain:repairs, 2 of 2, 2 rules, 522 bytes -->
+<!-- part 9ce8c95faa955719: context context:Workshop.Domain:repairs, 2 of 2, 2 rules, 0 words, 524 bytes -->
 # Repairs
 
 A context of the application, in its core subdomain Bicycle repairs.
-
-## What happens by itself
-
-### Collection chase
-
-- **Collection deadline** rings at a moment the run holds, then Hand the bike back
 
 ## Questions it answers
 
 - **Open jobs**: The bikes in the workshop now
   - Asked by: Mechanic.
-  - Its own rules: Only bikes not yet returned
+  - Rule: Only bikes not yet returned
   - Examples: open jobs list the bikes not yet returned
 
 ## Calculations
@@ -172,9 +167,16 @@ A context of the application, in its core subdomain Bicycle repairs.
 ### Repair time
 
 - **Estimate a repair**
-  - Rules: Every repair takes at least 15 minutes
+  - Rule: Every repair takes at least 15 minutes
 
-<!-- part 587d8a8d7990aa79: context context:Workshop.Domain:parts, 1 of 1, 0 rules, 678 bytes -->
+## Words used here
+
+These words are defined in another part of this description.
+
+- **Job**
+  - In pl: **Zlecenie**: Rower przyjęty do naprawy
+
+<!-- part 587d8a8d7990aa79: context context:Workshop.Domain:parts, 1 of 1, 0 rules, 1 words, 678 bytes -->
 # Parts
 
 A context of the application, in its supporting subdomain Spare parts.
@@ -209,7 +211,7 @@ Keeps the spare parts the workshop fits.
   - Only while: Ordered.
   - Records: Part received.
 
-<!-- part e8c55cbca2041361: process process:workshop.repair, 1 of 1, 1 rules, 518 bytes -->
+<!-- part 8fa30708aebdc78e: process process:workshop.repair, 1 of 1, 1 rules, 0 words, 663 bytes -->
 # A repair, from booking to collection
 
 A process of the application, which runs across its contexts.
@@ -230,7 +232,14 @@ A run should end within 7 days of its start, not yet confirmed by the owner.
 
 - Once Job booked, then Bike returned, within 7 days (not yet confirmed by the owner)
 
-<!-- part eb7ee12d6ba42dd2: process process:workshop.warranty, 1 of 1, 0 rules, 132 bytes -->
+## Words used here
+
+These words are defined in another part of this description.
+
+- **Job**
+  - In pl: **Zlecenie**: Rower przyjęty do naprawy
+
+<!-- part eb7ee12d6ba42dd2: process process:workshop.warranty, 1 of 1, 0 rules, 0 words, 132 bytes -->
 # A warranty claim
 
 A process of the application, which runs across its contexts.

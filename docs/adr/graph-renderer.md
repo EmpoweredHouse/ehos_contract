@@ -447,6 +447,27 @@ contract gained or lost.
 
 Recorded on [#807](https://github.com/EmpoweredHouse/ehos_contract/issues/807).
 
+## Amendment, 23 December 2026: a part is read alone, one statement at a time
+
+The amendment above cut the description into parts that read alone, and its first text did not hold to that.
+Trials in December gave the parts, one at a time, to a language model that writes a statement for each rule and
+each word. Four things in the text stood in its way, and each changed.
+
+- **The rules of one thing stood on one line, joined with semicolons**, and a rule can hold a semicolon. Each
+  rule is now a line of its own.
+- **A decision listed the rules that refuse it**, so one rule stood in the text once and again under each
+  decision. A rule now names the decisions it refuses, and a decision names no rule. A decision's own rule is
+  listed with the rules of its unit. A rule reworded is then one line of a change, not one for each decision.
+- **A part used words that another part defines**, and a reader who sees one part at a time gave them names of
+  its own. A part now ends with the words it uses and does not define, each with its translations. An inflected
+  form counts as a use, by a guess from the letters: the package knows no language and depends on no dictionary,
+  so it misses some forms and lists some words a part does not need. The price is that a translation reworded
+  changes the id of each part that has the word.
+- **A reader could not tell whether it took every word**, as it could for the rules. A part now counts the words
+  it defines beside its rules.
+
+Part of [#807](https://github.com/EmpoweredHouse/ehos_contract/issues/807).
+
 ## Sources
 
 - npm registry, versions, licences and dependencies as of 7 October 2026; bundles built and scanned with

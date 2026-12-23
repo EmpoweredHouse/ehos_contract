@@ -19,7 +19,10 @@ defmodule EhosContract.GraphRenderer.Business.Part do
       parts the scope has. They are not in the Markdown, so a part that keeps its text keeps its
       id when the parts after it change.
     * `:markdown`: the text.
-    * `:rules`: how many rule statements it holds, as the budget counts them.
+    * `:rules`: how many rules it holds, as the budget counts them. A promise counts as a rule. In
+      a change, each line about a rule or a promise counts.
+    * `:words`: how many words it defines; in a change, how many of its lines are about a word.
+      The words it only uses, listed under "Words used here", do not count.
     * `:bytes`: `byte_size(markdown)`.
     * `:over_budget`: `true` when the part holds a single statement that alone is over the
       budget. Nothing is dropped to make it fit.
@@ -34,6 +37,7 @@ defmodule EhosContract.GraphRenderer.Business.Part do
     :count,
     :markdown,
     :rules,
+    :words,
     :bytes,
     :over_budget
   ]
@@ -48,6 +52,7 @@ defmodule EhosContract.GraphRenderer.Business.Part do
           count: pos_integer(),
           markdown: String.t(),
           rules: non_neg_integer(),
+          words: non_neg_integer(),
           bytes: non_neg_integer(),
           over_budget: boolean()
         }

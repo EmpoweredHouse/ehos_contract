@@ -21,7 +21,7 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
   defp golden(parts) do
     Enum.map_join(parts, "\n", fn part ->
       "<!-- part #{part.id}: #{part.scope} #{part.key}, #{part.index} of #{part.count}, " <>
-        "#{part.rules} rules, #{part.bytes} bytes -->\n" <> part.markdown
+        "#{part.rules} rules, #{part.words} words, #{part.bytes} bytes -->\n" <> part.markdown
     end)
   end
 
@@ -134,18 +134,43 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
       assert text =~ "Examples: open jobs list the bikes not yet returned"
     end
 
-    test "rules of a unit, a command, a manager, a query, a value and a calculation", %{
-      text: text
-    } do
+    test "a rule of a unit and a decision's own rule, each on a line with the decisions it refuses",
+         %{text: text} do
+      assert text =~
+               "### Rules\n\n" <>
+                 "- A job is booked once\n  - Refuses: Book a bike in, Start the repair.\n" <>
+                 "- A mechanic is assigned\n  - Refuses: Start the repair.\n"
+
+      refute text =~ "Refused when it would break"
+    end
+
+    test "a rule of a manager, a query, a value and a calculation, each on a line", %{text: text} do
       for rule <- [
-            "A job is booked once",
-            "Its own rules: A mechanic is assigned",
-            "Its own rules: A run chases one job",
-            "Its own rules: Only bikes not yet returned",
-            "Rules: A repair time is more than zero minutes",
-            "Rules: Every repair takes at least 15 minutes"
+            "  - Rule: A run chases one job\n",
+            "  - Rule: Only bikes not yet returned\n",
+            "  - Rule: A repair time is more than zero minutes\n",
+            "  - Rule: Every repair takes at least 15 minutes\n"
           ],
           do: assert(text =~ rule)
+
+      refute text =~ "Its own rules"
+      refute text =~ "Rules: "
+    end
+
+    test "two rules of one thing on two lines, whatever punctuation a rule holds" do
+      two =
+        Workshop.update_node(Workshop.documents(), "value:Workshop.Domain:repair_minutes", fn v ->
+          update_in(
+            v,
+            ["invariants"],
+            &(&1 ++ [%{"name" => "whole", "label" => "Whole minutes; no seconds"}])
+          )
+        end)
+
+      assert text(document(two)) =~
+               "- **Repair time**, in minutes\n" <>
+                 "  - Rule: A repair time is more than zero minutes\n" <>
+                 "  - Rule: Whole minutes; no seconds\n"
     end
 
     test "a value with its unit or its members' labels, and none with neither", %{text: text} do
@@ -186,6 +211,115 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
 
     test "a label in another language as it was written", %{text: text} do
       assert text =~ "- **Zamów z wysyłką**"
+    end
+  end
+
+  describe "the words a part uses" do
+    @gloss "## Words used here\n\nThese words are defined in another part of this description.\n\n" <>
+             "- **Job**\n  - In pl: **Zlecenie**: Rower przyjęty do naprawy\n"
+
+    test "are listed with their translations in a part that does not define them" do
+      parts = document(Workshop.documents(), rules: 60, bytes: 3_000)
+      [first, second] = Enum.filter(parts, &(&1.heading == "Repairs"))
+      process = Enum.find(parts, &(&1.heading == "A repair, from booking to collection"))
+
+      assert first.markdown =~ "## Words\n\n- **Job**: A bike taken in for a repair"
+      refute first.markdown =~ "## Words used here"
+
+      assert String.ends_with?(second.markdown, "\n\n" <> @gloss)
+      assert String.ends_with?(process.markdown, "\n\n" <> @gloss)
+    end
+
+    test "not a word the part does not use, nor a word without a translation" do
+      parts = document()
+      overview = Enum.find(parts, &(&1.heading == "Overview"))
+      refute overview.markdown =~ "## Words used here"
+
+      # "Spare part" has no translation, and the overview names the context "Parts".
+      refute text(parts) =~ "- **Spare part**\n"
+    end
+
+    test "an inflected form of a word is a use of it" do
+      inflected =
+        Workshop.documents()
+        |> Workshop.update("domain", nil, fn domain ->
+          update_in(domain, ["nodes", "context", Access.at(0), "terms"], fn terms ->
+            terms ++
+              [
+                %{
+                  "text" => "Dętka",
+                  "definition" => "Guma pod oponą, która trzyma powietrze",
+                  "avoid" => [],
+                  "translations" => [%{"language" => "en", "text" => "Inner tube", "avoid" => []}]
+                }
+              ]
+          end)
+        end)
+        |> Workshop.update_node("domain_service:workshop.jobs:repair_time", fn service ->
+          update_in(
+            service,
+            ["functions", Access.at(0), "rules", Access.at(0), "label"],
+            fn _label -> "Na dętkę mechanik ma 20 minut" end
+          )
+        end)
+
+      [_first, second] =
+        Enum.filter(document(inflected, rules: 60, bytes: 3_000), &(&1.heading == "Repairs"))
+
+      assert second.markdown =~ "- **Dętka**\n  - In en: **Inner tube**\n"
+    end
+
+    test "a translation reworded changes each part that has the word, and no other" do
+      budget = [rules: 60, bytes: 3_000]
+
+      reworded =
+        Workshop.update(Workshop.documents(), "domain", nil, fn domain ->
+          put_in(
+            domain,
+            [
+              "nodes",
+              "context",
+              Access.at(0),
+              "terms",
+              Access.at(0),
+              "translations",
+              Access.at(0),
+              "text"
+            ],
+            "Naprawa"
+          )
+        end)
+
+      before = document(Workshop.documents(), budget)
+
+      changed =
+        for {b, a} <- Enum.zip(before, document(reworded, budget)),
+            b.id != a.id,
+            do: {a.heading, a.index}
+
+      assert changed == [
+               {"Repairs", 1},
+               {"Repairs", 2},
+               {"A repair, from booking to collection", 1}
+             ]
+    end
+
+    test "count in the budget of bytes" do
+      for bytes <- [600, 1_000, 3_000],
+          part <- document(Workshop.documents(), rules: 60, bytes: bytes) do
+        assert part.over_budget or part.bytes <= bytes
+        assert part.bytes == byte_size(part.markdown)
+      end
+    end
+
+    test "a part counts the words it defines" do
+      assert for(part <- document(), do: {part.heading, part.words}) == [
+               {"Overview", 0},
+               {"Repairs", 1},
+               {"Parts", 1},
+               {"A repair, from booking to collection", 0},
+               {"A warranty claim", 0}
+             ]
     end
   end
 

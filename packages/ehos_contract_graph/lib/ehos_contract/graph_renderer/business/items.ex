@@ -5,6 +5,10 @@ defmodule EhosContract.GraphRenderer.Business.Items do
   # its examples, a stage. It holds its Markdown, what the budget counts, and the facts a diff
   # compares (#807).
   #
+  # A rule is one line, never two rules joined on one: under a unit a bullet, with the decisions
+  # it refuses, and under a value, a reaction, a question or a calculation a line "Rule: ...". A
+  # decision's own rule is a rule of its unit, so a decision's block holds no rule.
+  #
   # Only what a business reader needs is printed: labels, descriptions, terms, scenario titles,
   # durations and the labels of enum members. Never an id, a name a label stands for, a field,
   # `source`, delivery, the seed or the wire. A declaration without a label is written by its
@@ -16,7 +20,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
 
   defmodule Scope do
     @moduledoc false
-    defstruct [:kind, :key, :heading, :title, :frame, items: []]
+    defstruct [:kind, :key, :heading, :title, :frame, items: [], words: []]
 
     @type t :: %__MODULE__{
             kind: :domain | :context | :process,
@@ -24,7 +28,8 @@ defmodule EhosContract.GraphRenderer.Business.Items do
             heading: String.t(),
             title: String.t() | nil,
             frame: String.t(),
-            items: [EhosContract.GraphRenderer.Business.Items.Item.t()]
+            items: [EhosContract.GraphRenderer.Business.Items.Item.t()],
+            words: [%{key: term(), text: String.t(), head: String.t(), sub: [String.t()]}]
           }
   end
 
@@ -120,7 +125,8 @@ defmodule EhosContract.GraphRenderer.Business.Items do
       "Overview",
       "The business of this application as a whole: its contexts and processes, who acts in it, " <>
         "and the systems it depends on.",
-      items
+      items,
+      words(nodes(d, "context"))
     )
   end
 
@@ -247,7 +253,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           "**#{title(value)}**" <>
             if(value["unit"], do: ", in #{value["unit"]}", else: "") <>
             if(members != [], do: ", one of: #{Enum.join(members, ", ")}", else: ""),
-        sub: lines([list("Rules: ", Enum.map(rules, &title/1))]),
+        sub: rule_lines(rules),
         facts: %{
           "label" => title(value),
           "unit" => value["unit"],
@@ -308,7 +314,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           else: "."
         )
 
-    scope(:context, context["id"], title(context), frame, items)
+    scope(:context, context["id"], title(context), frame, items, words([context]))
   end
 
   # The contracts of a context, `{name, document or nil}`: those the domain names, in its order,
@@ -388,17 +394,22 @@ defmodule EhosContract.GraphRenderer.Business.Items do
       statuses = for status <- nodes(c, "status"), status["unit"] == unit["id"], do: status
       ids = MapSet.new(statuses, & &1["id"])
       under = [anchor: unit["id"], where: title(unit)]
+      commands = for command <- nodes(c, "command"), command["unit"] == unit["id"], do: command
+
+      # A decision's own rules, after the unit's: each is a rule line that names the decision.
+      own =
+        for command <- commands,
+            constraint <- nodes(c, "constraint"),
+            constraint["of"] == command["id"],
+            do: constraint
 
       [item(kind: :unit, key: unit["id"], path: at, facts: %{"label" => title(unit)})] ++
         Enum.map(statuses, &status(&1, at, under)) ++
         for(r <- rels(c, "enters"), r["to"] in ids, i = enters(ix, r, at, under), do: i) ++
         for(r <- rels(c, "transition"), r["from"] in ids, i = transition(ix, r, at, under), do: i) ++
-        for(i <- nodes(c, "invariant"), i["of"] == unit["id"], do: rule(i, at, under)) ++
-        for(
-          cmd <- nodes(c, "command"),
-          cmd["unit"] == unit["id"],
-          do: command(ix, c, cmd, at, unit)
-        ) ++
+        for(i <- nodes(c, "invariant"), i["of"] == unit["id"], do: rule(ix, c, i, at, under)) ++
+        Enum.map(own, &rule(ix, c, &1, at, under)) ++
+        Enum.map(commands, &command(ix, c, &1, at, unit)) ++
         recorded(ix, c, unit, at, under)
     end)
   end
@@ -448,17 +459,28 @@ defmodule EhosContract.GraphRenderer.Business.Items do
       )
   end
 
-  defp rule(invariant, at, under) do
+  defp rule(ix, c, rule, at, under) do
+    refuses = refuses(ix, c, rule)
+
     item(
       [
         kind: :rule,
-        key: invariant["id"],
+        key: rule["id"],
         path: at ++ ["### Rules"],
-        head: title(invariant),
-        facts: %{"label" => title(invariant)},
+        head: title(rule),
+        sub: lines([list("Refuses: ", refuses, ", ", ".")]),
+        facts: %{"label" => title(rule), "refuses" => set(refuses)},
         rules: 1
       ] ++ under
     )
+  end
+
+  # The decisions refused when `rule` would be broken: the one it is a rule of, then those a
+  # `refused_on` relation names.
+  defp refuses(ix, c, rule) do
+    of = if is_binary(rule["of"]) and kind(rule["of"]) == "command", do: [rule["of"]], else: []
+    named = for r <- rels(c, "refused_on"), r["to"] == rule["id"], do: r["from"]
+    for id <- Enum.uniq(of ++ named), l = label(ix, id), do: l
   end
 
   defp command(ix, c, command, at, unit) do
@@ -474,18 +496,6 @@ defmodule EhosContract.GraphRenderer.Business.Items do
     named? = is_binary(command["actor_is"])
     automatic = Enum.uniq(automatic(ix, id) ++ fired(ix, c, id))
     only_while = for r <- rels(c, "allowed_in"), r["from"] == id, l = label(ix, r["to"]), do: l
-    own = for constraint <- nodes(c, "constraint"), constraint["of"] == id, do: constraint
-    own_ids = MapSet.new(own, & &1["id"])
-
-    refused =
-      Enum.uniq(
-        for r <- rels(c, "refused_on"),
-            r["from"] == id,
-            r["to"] not in own_ids,
-            l = label(ix, r["to"]),
-            do: l
-      )
-
     records = for r <- rels(c, "emits"), r["from"] == id, l = label(ix, r["to"]), do: l
 
     examples =
@@ -513,8 +523,6 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           decided_line,
           list("Done automatically: ", automatic, "; ", "."),
           list("Only while: ", only_while, ", ", "."),
-          list("Refused when it would break: ", refused),
-          list("Its own rules: ", Enum.map(own, &title/1)),
           list("Records: ", records, ", ", "."),
           list("Examples: ", examples)
         ]),
@@ -525,12 +533,9 @@ defmodule EhosContract.GraphRenderer.Business.Items do
         "only_named" => named?,
         "automatic" => set(automatic),
         "only_while" => set(only_while),
-        "refused_on" => set(refused),
-        "rules" => named(own),
         "records" => set(records),
         "examples" => set(examples)
-      },
-      rules: length(own)
+      }
     )
   end
 
@@ -636,11 +641,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           "**#{title(policy)}**" <>
             if(events != [], do: ": when #{Enum.join(events, " or ")}", else: "") <>
             if(issues != [], do: ", it issues #{Enum.join(issues, ", ")}", else: ""),
-        sub:
-          lines([
-            list("Its own rules: ", Enum.map(rules, &title/1)),
-            list("Examples: ", examples)
-          ]),
+        sub: rule_lines(rules) ++ lines([list("Examples: ", examples)]),
         facts: %{
           "label" => title(policy),
           "when" => set(events),
@@ -668,7 +669,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           "**#{title(effect)}**" <>
             if(events != [], do: ": when #{Enum.join(events, " or ")}", else: "") <>
             if(asks != [], do: ", it asks #{Enum.join(asks, "; ")}", else: ""),
-        sub: lines([list("Its own rules: ", Enum.map(rules, &title/1))]),
+        sub: rule_lines(rules),
         facts: %{
           "label" => title(effect),
           "when" => set(events),
@@ -714,11 +715,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           key: id,
           path: at,
           head: head,
-          sub:
-            lines([
-              list("Its own rules: ", Enum.map(rules, &title/1)),
-              list("Examples: ", examples)
-            ]),
+          sub: rule_lines(rules) ++ lines([list("Examples: ", examples)]),
           facts: %{
             "label" => name,
             "starts" => set(starts),
@@ -831,11 +828,8 @@ defmodule EhosContract.GraphRenderer.Business.Items do
         path: ["## Questions it answers"],
         head: "**#{title(query)}**" <> described(query["description"]),
         sub:
-          lines([
-            list("Asked by: ", asked, ", ", "."),
-            list("Its own rules: ", Enum.map(rules, &title/1)),
-            list("Examples: ", examples)
-          ]),
+          lines([list("Asked by: ", asked, ", ", ".")]) ++
+            rule_lines(rules) ++ lines([list("Examples: ", examples)]),
         facts: %{
           "label" => title(query),
           "description" => query["description"],
@@ -874,7 +868,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
             where: title(service),
             path: at,
             head: "**#{title(function)}**",
-            sub: lines([list("Rules: ", Enum.map(rules, &title/1))]),
+            sub: rule_lines(rules),
             facts: %{"label" => title(function), "rules" => named(rules)},
             rules: length(rules)
           )
@@ -910,7 +904,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
         note: true
       )
 
-    scope(:process, process["id"], title(process), @process_frame, [note])
+    scope(:process, process["id"], title(process), @process_frame, [note], [])
   end
 
   defp process(ix, process, doc) do
@@ -948,7 +942,14 @@ defmodule EhosContract.GraphRenderer.Business.Items do
         for({stage, n} <- Enum.with_index(stages, 1), do: stage(ix, doc, stage, n)) ++
         for(promise <- nodes(doc, "promise"), do: promise(ix, doc, promise))
 
-    scope(:process, process["id"], title(process), @process_frame, items)
+    scope(
+      :process,
+      process["id"],
+      title(process),
+      @process_frame,
+      items,
+      words(nodes(ix.domain, "context"))
+    )
   end
 
   defp stage(ix, doc, stage, n) do
@@ -1020,15 +1021,38 @@ defmodule EhosContract.GraphRenderer.Business.Items do
 
   # ---- helpers ------------------------------------------------------------------------------------
 
-  defp scope(kind, key, heading, frame, items) do
+  defp scope(kind, key, heading, frame, items, words) do
     %Scope{
       kind: kind,
       key: key,
       heading: heading,
       frame: frame,
-      items: Enum.map(items, &%{&1 | scope: key})
+      items: Enum.map(items, &%{&1 | scope: key}),
+      words: words
     }
   end
+
+  # The words of `contexts` that have a translation, each as a part that uses the word and does
+  # not define it carries it: the word, and its translations as "Words" writes them. A word two
+  # of the contexts define says whose it is.
+  defp words(contexts) do
+    terms = for context <- contexts, term <- context["terms"] || [], do: {context, term}
+    times = Enum.frequencies_by(terms, fn {_context, term} -> term["text"] end)
+
+    for {context, term} <- terms, translations = term["translations"] || [], translations != [] do
+      whose = if times[term["text"]] > 1, do: " (#{title(context)})", else: ""
+
+      %{
+        key: {context["id"], term["text"]},
+        text: term["text"],
+        head: "**#{term["text"]}**" <> whose,
+        sub: Enum.map(translations, &translation/1)
+      }
+    end
+  end
+
+  # One line for each rule, whatever punctuation a rule holds.
+  defp rule_lines(rules), do: Enum.map(rules, &("Rule: " <> title(&1)))
 
   defp item(fields), do: struct!(Item, fields)
 

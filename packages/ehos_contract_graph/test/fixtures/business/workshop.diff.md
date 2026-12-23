@@ -1,4 +1,4 @@
-<!-- part b12c642716eaa9c7: domain Workshop.Domain, 1 of 1, 0 rules, 167 bytes -->
+<!-- part b12c642716eaa9c7: domain Workshop.Domain, 1 of 1, 0 rules, 0 words, 167 bytes -->
 # Overview — what changed
 
 What changed in the application as a whole since the earlier description.
@@ -8,7 +8,7 @@ What changed in the application as a whole since the earlier description.
 - Role changed: **Rider**
   - Was called Customer
 
-<!-- part 4e7b9bfcd7088ec9: context context:Workshop.Domain:repairs, 1 of 1, 1 rules, 833 bytes -->
+<!-- part de85c345f04fbbc7: context context:Workshop.Domain:repairs, 1 of 1, 1 rules, 0 words, 710 bytes -->
 # Repairs — what changed
 
 What changed in this context since the earlier description.
@@ -22,12 +22,8 @@ What changed in this context since the earlier description.
 - Decision changed (Job): **Book a bike in**
   - Decided by, now also: Rider
   - Decided by, no longer: Customer
-  - Refused when it would break, now also: A job is booked only once
-  - Refused when it would break, no longer: A job is booked once
 - Decision changed (Job): **Start the repair**
   - Decided by, now also: Rider
-  - Refused when it would break, now also: A job is booked only once
-  - Refused when it would break, no longer: A job is booked once
 - Decision changed (Quote): **Accept the quote**
   - Decided by, now also: Rider
   - Decided by, no longer: Customer
@@ -36,3 +32,10 @@ What changed in this context since the earlier description.
 
 - State changed (Job): **In repair**
   - Now final
+
+## Words used here
+
+These words are defined in another part of this description.
+
+- **Job**
+  - In pl: **Zlecenie**: Rower przyjęty do naprawy

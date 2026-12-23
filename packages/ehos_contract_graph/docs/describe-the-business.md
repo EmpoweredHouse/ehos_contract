@@ -17,8 +17,10 @@ The description says what an owner of the business would say:
 - who acts in the application, and what each person or system answers for;
 - the values of the business that have a unit, labelled members or rules;
 - for each unit: its states, its rules, and its decisions;
+- for each rule of a unit: the decisions that it refuses. A rule that belongs to one decision is
+  a rule of the unit of that decision;
 - for each decision: who makes it, when it is done automatically, the states it is allowed in,
-  the rules that refuse it, and what it records;
+  and what it records;
 - the facts that people or systems record;
 - what happens by itself: policies, process managers and their timers, and effects;
 - the questions the application answers, and its calculations;
@@ -66,11 +68,27 @@ Each part starts with the heading of its scope and one sentence, so it reads alo
 the budget is cut into parts, in order, each as full as the budget allows. A statement is never
 cut. A single statement over the budget is a part of its own, with `over_budget: true`.
 
+Each rule is on a line of its own: a line under "Rules", or a line that starts with "Rule:".
+
+A part ends with the words that it uses and does not define, under "Words used here". Each word
+has its translations there. A word without a translation is not in the list. The overview and a
+process use the words of all the contexts. The list counts in the bytes of the budget.
+
+A part uses a word when it has the word or an inflected form of it. The library finds an inflected
+form from the letters, in any language. So it can miss a form, and it can take one word for another.
+
+A part has two counts. `rules` is the number of rules it holds, and a promise counts as a rule.
+`words` is the number of words it defines. A reader that must take each one can check its work
+against them.
+
 ## Ids that stay the same
 
 A part's id is the first 16 hexadecimal characters of the SHA-256 of its Markdown. The same text
 always has the same id, whatever the order of the documents. When a scope changes, the parts before
 the first statement that changed keep their ids.
+
+The list of the words that a part uses is part of its text. When the translation of a word
+changes, each part that has the word gets a new id.
 
 The id holds no position, so `index` and `count` are fields of the part, not part of its text.
 
@@ -87,7 +105,8 @@ The result has parts of the same kind, under the heading of each scope followed 
 It is `[]` when nothing changed for the business. The diff compares the documents by the ids of
 their nodes and writes:
 
-- the rules that are new, dropped or reworded;
+- the rules that are new, dropped or reworded, and the decisions that a rule refuses now or no
+  longer;
 - the decisions that are new, dropped or changed, and what changed in each;
 - the states and the moves between them;
 - the other statements: words, values, roles, reactions, questions, calculations, stages,
@@ -95,7 +114,8 @@ their nodes and writes:
 - the examples, last.
 
 A statement that names another one changes with it. When an actor gets a new label, every
-decision the actor makes changes too.
+decision the actor makes changes too. A rule names the decisions that it refuses, so a decision
+does not change when one of its rules changes.
 
 These are not changes of the business, and give nothing:
 

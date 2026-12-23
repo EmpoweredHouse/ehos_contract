@@ -11,8 +11,9 @@ defmodule EhosContract.GraphRenderer.Business do
 
     * the contexts and their words;
     * who acts, and what each answers for;
-    * the decisions, who makes them and when they are refused;
-    * the rules, the states, and what happens by itself;
+    * the decisions, and who makes them;
+    * the rules, each on a line of its own, and the decisions they refuse;
+    * the states, and what happens by itself;
     * the questions the application answers, its calculations and processes;
     * the scenarios' titles, as examples.
 
@@ -35,6 +36,16 @@ defmodule EhosContract.GraphRenderer.Business do
   alone. A part's id is a hash of its Markdown: the same text always has the same id, and the
   parts of a scope before the first statement that changed keep theirs.
 
+  A part that uses a word of its scope and does not define it ends with the word and its
+  translations, under "Words used here", so that a reader who takes one part at a time names a
+  thing as the client does. A word without a translation is not listed. The overview and a
+  process use the words of every context. An inflected form of a word counts as a use of it:
+  that is a guess from the letters, in any language. When a translation changes, each part that
+  has the word gets a new id.
+
+  A part also says how many rules it holds (`:rules`) and how many words it defines (`:words`),
+  so that a reader can check that it took them all.
+
   ## The budget
 
   `[rules: pos_integer(), bytes: pos_integer()]`: the most rule statements, and the most bytes
@@ -46,7 +57,7 @@ defmodule EhosContract.GraphRenderer.Business do
   `diff/3` compares two sets of the same application by node id and writes, per scope, what
   changed:
 
-    * rules new, dropped or reworded;
+    * rules new, dropped or reworded, and the decisions each refuses now or no longer;
     * decisions new, dropped or changed, with who makes them now;
     * states and moves between them;
     * then words, roles, reactions, questions, calculations, stages and promises, external

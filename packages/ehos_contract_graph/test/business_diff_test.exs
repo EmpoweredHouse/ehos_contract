@@ -17,12 +17,14 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
   defp text(parts), do: Enum.map_join(parts, "\n", & &1.markdown)
 
-  # The lines of change, without the headers and the section headings.
+  # The lines of change, without the headers, the section headings and the words a part uses,
+  # which are always its end.
   defp changes(parts) do
-    parts
-    |> text()
-    |> String.split("\n")
-    |> Enum.filter(&(String.starts_with?(&1, "- ") or String.starts_with?(&1, "  - ")))
+    for part <- parts,
+        [changed | _words] = String.split(part.markdown, "\n## Words used here\n"),
+        line <- String.split(changed, "\n"),
+        String.starts_with?(line, ["- ", "  - "]),
+        do: line
   end
 
   defp docs, do: Workshop.documents()
@@ -98,6 +100,7 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
     test "ids renamed in code, with the same words: a command, a unit, a context, a process" do
       assert diff(docs(), Workshop.rename(docs(), "book_job", "book_bike")) == []
+      assert diff(docs(), Workshop.rename(docs(), "start_repair", "begin_repair")) == []
       assert diff(docs(), Workshop.rename(docs(), @job, "unit:workshop.jobs:bike_job")) == []
 
       assert diff(
@@ -170,17 +173,11 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
   describe "each change alone gives its line" do
     test "a rule reworded, new or dropped" do
-      # The decisions refused on it name it, and their claims change with it.
+      # The rule's own line says which decisions it refuses, so no decision changes with it.
       reworded = put_node(docs(), @once, "label", "A job is booked only once")
 
       assert changes(diff(docs(), reworded)) == [
-               "- Rule reworded (Job): A job is booked only once — was: A job is booked once",
-               "- Decision changed (Job): **Book a bike in**",
-               "  - Refused when it would break, now also: A job is booked only once",
-               "  - Refused when it would break, no longer: A job is booked once",
-               "- Decision changed (Job): **Start the repair**",
-               "  - Refused when it would break, now also: A job is booked only once",
-               "  - Refused when it would break, no longer: A job is booked once"
+               "- Rule reworded (Job): A job is booked only once — was: A job is booked once"
              ]
 
       added =
@@ -195,6 +192,57 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
       assert changes(diff(docs(), added)) == ["- New rule (Job): A job is for one bike"]
       assert changes(diff(added, docs())) == ["- Rule dropped (Job): A job is for one bike"]
+    end
+
+    test "a decision's own rule reworded, new or dropped is a rule of its unit" do
+      assigned = "constraint:workshop.jobs:command:start_repair:mechanic_assigned"
+      reworded = put_node(docs(), assigned, "label", "A mechanic is named")
+
+      assert changes(diff(docs(), reworded)) == [
+               "- Rule reworded (Job): A mechanic is named — was: A mechanic is assigned"
+             ]
+
+      without =
+        docs()
+        |> drop("nodes", "constraint", &(&1["id"] == assigned))
+        |> drop("relations", "refused_on", &(&1["to"] == assigned))
+
+      assert changes(diff(without, docs())) == [
+               "- New rule (Job): A mechanic is assigned",
+               "  - Refuses: Start the repair."
+             ]
+
+      assert changes(diff(docs(), without)) == ["- Rule dropped (Job): A mechanic is assigned"]
+    end
+
+    test "each line about a rule or a promise counts as a rule, and none about a decision" do
+      without = drop(docs(), "relations", "refused_on", &(&1["to"] == @once))
+      [part] = diff(without, docs())
+
+      assert changes([part]) == [
+               "- Rule changed (Job): **A job is booked once**",
+               "  - Refuses, now also: Book a bike in; Start the repair"
+             ]
+
+      assert part.rules == 1
+
+      no_promise =
+        Workshop.update(docs(), "process", "workshop.repair", fn doc ->
+          put_in(doc, ["nodes", "promise"], [])
+        end)
+
+      assert [%{rules: 1}] = diff(no_promise, docs())
+      assert [%{rules: 1}] = diff(docs(), no_promise)
+
+      decided =
+        add(
+          docs(),
+          "relations",
+          "may_issue",
+          relation("may_issue", "actor:Workshop.Domain:customer", @start)
+        )
+
+      assert [%{rules: 0}] = diff(docs(), decided)
     end
 
     test "a decision new or dropped" do
@@ -238,8 +286,8 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
         drop(docs(), "relations", "refused_on", &(&1["from"] == @start and &1["to"] == @once))
 
       assert changes(diff(refused, docs())) == [
-               "- Decision changed (Job): **Start the repair**",
-               "  - Refused when it would break, now also: A job is booked once"
+               "- Rule changed (Job): **A job is booked once**",
+               "  - Refuses, now also: Start the repair"
              ]
 
       records =
@@ -398,7 +446,10 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       with_bay = add(docs(), "nodes", "unit", bay)
       moved = put_node(with_bay, @start, "unit", "unit:workshop.jobs:bay")
 
+      # The decision's own rule is a rule of its unit, and moves with it.
       assert changes(diff(with_bay, moved)) == [
+               "- Rule changed (Work bay): **A mechanic is assigned**",
+               "  - Moved from Job",
                "- Decision changed (Work bay): **Start the repair**",
                "  - Moved from Job"
              ]
@@ -451,7 +502,7 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
     actual =
       Enum.map_join(parts, "\n", fn part ->
         "<!-- part #{part.id}: #{part.scope} #{part.key}, #{part.index} of #{part.count}, " <>
-          "#{part.rules} rules, #{part.bytes} bytes -->\n" <> part.markdown
+          "#{part.rules} rules, #{part.words} words, #{part.bytes} bytes -->\n" <> part.markdown
       end)
 
     if System.get_env("UPDATE_GOLDEN"), do: File.write!(@golden, actual)

@@ -6,10 +6,18 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
   # budget's bytes or rules (greedy), and an item is never cut: one that alone is over the budget
   # is a part of its own, marked. Greedy keeps every part before the first changed item, and its
   # id, when a scope changes.
+  #
+  # A part reads alone only with its words. So a part ends with the words of its scope that its
+  # statements use and that it does not define itself, each with its translations.
+  # The list is last, so that no statement without a heading reads as part of it, and it counts
+  # in the budget's bytes.
   @moduledoc false
 
+  alias EhosContract.GraphRenderer.Business.Gloss
   alias EhosContract.GraphRenderer.Business.Items.{Item, Scope}
   alias EhosContract.GraphRenderer.Business.Part
+
+  @words_used "\n## Words used here\n\nThese words are defined in another part of this description.\n\n"
 
   @doc "The parts of `scopes` within `budget`, in order, each with its id."
   @spec parts([Scope.t()], keyword()) :: [Part.t()]
@@ -20,46 +28,98 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
   end
 
   defp scope_parts(%Scope{} = scope, budget) do
-    groups = scope.items |> Enum.filter(&printed?/1) |> pack(header(scope), budget)
+    glossary = Gloss.index(scope.words)
+
+    groups =
+      scope.items
+      |> Enum.filter(&printed?/1)
+      |> Enum.map(&{&1, Gloss.used(glossary, said(&1)), defined(&1)})
+      |> pack(scope, budget)
+
     count = length(groups)
 
     for {group, index} <- Enum.with_index(groups, 1) do
       markdown = render(scope, group)
-      rules = group |> Enum.map(& &1.rules) |> Enum.sum()
-      over? = byte_size(markdown) > budget[:bytes] or rules > budget[:rules]
+      words = Enum.count(group.items, &(&1.kind == :term))
+      over? = byte_size(markdown) > budget[:bytes] or group.rules > budget[:rules]
 
-      {scope, index, count, markdown, rules, match?([_one], group) and over?}
+      {scope, index, count, markdown, group.rules, words, match?([_one], group.items) and over?}
     end
   end
 
-  defp pack(items, header, budget) do
-    start = fn item -> {[item], byte_size(header) + size(nil, item), item.rules} end
+  # A group is a part to be: its items, the last first, the bytes of its header and items, its
+  # rules, and the words its items use and define.
+  defp pack(entries, scope, budget) do
+    {done, last} =
+      Enum.reduce(entries, {[], nil}, fn
+        entry, {done, nil} ->
+          {done, start(scope, entry)}
 
-    {done, current} =
-      Enum.reduce(items, {[], nil}, fn
-        item, {done, nil} ->
-          {done, start.(item)}
+        entry, {done, group} ->
+          grown = grow(group, entry)
 
-        item, {done, {[previous | _] = group, bytes, rules}} ->
-          cost = size(previous, item)
-
-          if bytes + cost <= budget[:bytes] and rules + item.rules <= budget[:rules],
-            do: {done, {[item | group], bytes + cost, rules + item.rules}},
-            else: {[Enum.reverse(group) | done], start.(item)}
+          if fits?(grown, scope, budget),
+            do: {done, grown},
+            else: {[group | done], start(scope, entry)}
       end)
 
-    case current do
-      nil -> Enum.reverse(done)
-      {group, _bytes, _rules} -> Enum.reverse([Enum.reverse(group) | done])
-    end
+    for group <- Enum.reverse(List.wrap(last) ++ done),
+        do: %{group | items: Enum.reverse(group.items)}
   end
 
-  defp render(scope, items) do
-    {pieces, _previous} = Enum.map_reduce(items, nil, &{piece(&2, &1), &1})
-    IO.iodata_to_binary([header(scope) | pieces])
+  defp start(scope, {item, used, defined}) do
+    bytes = byte_size(header(scope)) + size(nil, item)
+    %{items: [item], bytes: bytes, rules: item.rules, used: used, defined: defined}
+  end
+
+  defp grow(%{items: [previous | _]} = group, {item, used, defined}) do
+    %{
+      items: [item | group.items],
+      bytes: group.bytes + size(previous, item),
+      rules: group.rules + item.rules,
+      used: MapSet.union(group.used, used),
+      defined: MapSet.union(group.defined, defined)
+    }
+  end
+
+  defp fits?(group, scope, budget) do
+    list = scope |> words_used(group) |> IO.iodata_length()
+    group.bytes + list <= budget[:bytes] and group.rules <= budget[:rules]
+  end
+
+  defp render(scope, group) do
+    {pieces, _previous} = Enum.map_reduce(group.items, nil, &{piece(&2, &1), &1})
+    IO.iodata_to_binary([header(scope), pieces, words_used(scope, group)])
   end
 
   defp header(%Scope{} = scope), do: "# #{scope.title || scope.heading}\n\n#{scope.frame}\n"
+
+  # The words of the scope that the group uses and does not define, in the scope's order; nothing
+  # when there is none.
+  defp words_used(%Scope{words: words}, group) do
+    keys = MapSet.difference(group.used, group.defined)
+
+    lines =
+      for word <- words, MapSet.member?(keys, word.key) do
+        ["- ", word.head, "\n" | Enum.map(word.sub, &["  - ", &1, "\n"])]
+      end
+
+    if lines == [], do: [], else: [@words_used | lines]
+  end
+
+  # What an item says, for the words it uses: its headings and its lines. A description leaves out
+  # its examples, the titles of test cases. A change does not: there an example is an item, whose
+  # line says what is new.
+  defp said(%Item{path: path, head: head, sub: sub}) do
+    Enum.filter(
+      path ++ [head | sub],
+      &(is_binary(&1) and not String.starts_with?(&1, "Examples: "))
+    )
+  end
+
+  # The word an item is about: a term, or in a change the line of one.
+  defp defined(%Item{kind: :term, key: key}), do: MapSet.new([key])
+  defp defined(_item), do: MapSet.new()
 
   defp size(previous, item), do: IO.iodata_length(piece(previous, item))
 
@@ -92,7 +152,7 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
 
   defp ids(parts) do
     {parts, _seen} =
-      Enum.map_reduce(parts, %{}, fn {scope, index, count, markdown, rules, over?}, seen ->
+      Enum.map_reduce(parts, %{}, fn {scope, index, count, markdown, rules, words, over?}, seen ->
         hash =
           :sha256 |> :crypto.hash(markdown) |> Base.encode16(case: :lower) |> binary_part(0, 16)
 
@@ -107,6 +167,7 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
           count: count,
           markdown: markdown,
           rules: rules,
+          words: words,
           bytes: byte_size(markdown),
           over_budget: over?
         }
