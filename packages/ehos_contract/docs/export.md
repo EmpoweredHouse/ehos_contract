@@ -11,8 +11,8 @@ words of the contract.
 ## What does the reader take?
 
 The reader takes the rows of each read model that has a `table:`, page by page, through the query
-`ehos_export` (`EhosContract.EiExport`). It takes nothing else: no event of the log, and no read
-model without a table.
+`ehos_export` (`EhosContract.EiExport`). The query calls such a read model a view, and names it by
+its table. The reader takes nothing else: no event of the log, and no read model without a table.
 
 - A read model with a `table:` leaves. `ei: :blocked` keeps it in the application.
 - A field of a read model that leaves leaves too, unless a rule below keeps it.
@@ -20,17 +20,26 @@ model without a table.
 
 ## How does a field decide what leaves?
 
-The first rule that applies decides:
+Three checks decide what of a field leaves, in order. The first check that answers yes decides.
 
-1. A field with `ei: :blocked` does not leave.
-2. A value of the domain with `ei: :blocked` does not leave, at any depth. A field or a member that
-   holds it does not leave.
-3. A member of a value with `personal:` does not leave. No mark of the field lets it leave.
-4. A field with `ei: :allowed` leaves as it is, also when it is personal.
-5. A field with `ei: :ehos_person` holds the id of a person of EHOS, an actor's `sub`. It leaves as a
-   pseudonym.
-6. A field with `personal:` does not leave.
-7. Any other field leaves.
+![Checks keep blocked and unmarked personal fields, send ids that could be a person's as pseudonyms, refuse unmarked free text, and send the rest.](img/export-fields.svg)
+
+1. Each field of a read model that leaves takes the checks in order. Each member of a value that
+   the field holds takes them too.
+2. Nothing of the field leaves when one of these is true:
+   - the field has `ei: :blocked`;
+   - its value has `ei: :blocked`, at any depth;
+   - it is a member of a value, and the member has `personal:`. No mark of the field lets it leave;
+   - the field has `personal:`, and neither `ei: :allowed` nor `ei: :ehos_person`.
+3. Any other field goes to the next check.
+4. An id that could be the id of a person leaves as a pseudonym. The next section says which ids.
+   `ei: :allowed` lets an id that refers to nothing leave as it is, but not the id of a subject.
+5. Any other field goes to the last check.
+6. Free text fails the compile: a `:string` that is not a code of the domain, in a field without
+   `ei: :allowed`. [What does the compiler refuse?](#what-does-the-compiler-refuse) gives the other
+   refusals.
+7. Any other field leaves as the read model holds it. Examples: an enum, a code of the domain, a
+   number, the id of a unit, and a personal field or free text with `ei: :allowed`.
 
 ## Which ids leave as pseudonyms?
 
@@ -134,25 +143,38 @@ def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
 The reader reads a view whole the first time. After that, it reads only the rows that changed since
 its last read, and the keys of the rows that left the view.
 
-1. Read the `read_at` of the first page. Each page of one read gives the same date.
-2. On the next read, send that date back as `since`, on the first page only:
+![The first read takes the view whole and gets a date; a later read sends the date back and gets only the changes.](img/export-reads.svg)
+
+1. The reader asks for the first page of the view, with no `since`.
+2. The first page waits, for up to 2 seconds, until no other transaction is writing to the table.
+   It never makes a writer wait. Then it gives the time of the clock as `read_at`. Each page of one
+   read gives the same `read_at`.
+3. The first page records that it gave out `read_at`. It also deletes the keys of the rows that
+   left the table more than 14 days ago.
+4. Each page holds rows in key order. For the next page, the reader sends only the `cursor`. The
+   cursor carries the date.
+5. A projection, or a person in SQL, writes a row. The database dates the row with the time of the
+   write, not with the time when its transaction began.
+6. When a row leaves the table, the database keeps its key and the time it left.
+7. On the next read, the reader sends the `read_at` of its last finished read back as `since`, on
+   the first page only:
 
    ```text
    GET <mount>/queries/ehos_export?view=loans&since=2026-12-22T09:10:00.123456Z
    ```
 
-3. Read each page. It holds each row whose last change is at or after `since`. Its `removed` holds
-   the key of each row that left the view since then. Rows and keys come in one key order, and
-   `limit` counts both.
-4. On a later page, send only the `cursor`. The cursor carries the date.
+8. The first page checks that the record of changes goes back to `since`. If it does not, the page
+   answers `409 unknown_since`, and the reader reads the view whole. The first page also does
+   steps 2 and 3.
+9. The page reads each row whose last change is at or after `since`, and the key of each row that
+   left the view since then.
+10. The page gives the rows, and the keys in `removed`, in one key order. `limit` counts both.
 
 The result: the reader writes each row by its key, and deletes the row of each removed key. Its
 copy then equals the view.
 
 Every change that committed before the first page of a read is in that read or in an earlier one.
-A change that commits while the read runs is in that read or in the next one. The application
-dates each row when the row is written, not when its transaction began. The first page waits, for
-up to 2 seconds, until no other transaction is writing to the table. It never makes a writer wait.
+A change that commits while the read runs is in that read or in the next one.
 
 `read_at` is `null` when the application has no date to give, and only in a whole read:
 
@@ -163,9 +185,9 @@ up to 2 seconds, until no other transaction is writing to the table. It never ma
 A read by changes gets `503 not_ready` with the state `busy` in the last case. The reader asks
 again later, and loses nothing: its date stays where it was.
 
-The application keeps the key of a removed row for 14 days. The first page of each read deletes
-the older keys. A writer that turns the triggers off, such as `pg_restore --disable-triggers`,
-writes no dates. Read the view whole from time to time to take what such a writer changed.
+The application keeps the key of a removed row for 14 days. A writer that turns the triggers off,
+such as `pg_restore --disable-triggers`, writes no dates. Read the view whole from time to time to
+take what such a writer changed.
 
 ## What does the export document say?
 

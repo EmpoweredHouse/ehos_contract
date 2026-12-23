@@ -1,0 +1,179 @@
+<!-- title: The reader takes a view whole once, then only what changed since its last read -->
+<!-- desc: The first read takes the view whole and gets a date; a later read sends the date back and gets only the changes. -->
+<!-- words: read model -->
+<!-- technical: EHOS's reader, ehos_export, Record of changes, Writer -->
+<!-- verbs: asks, waits, records, answers, writes, keeps, checks, reads -->
+<!-- parts: reader = -, door = -, record = -, table = -, writer = - -->
+<svg viewBox="0 0 1000 896" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="export-reads-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="head" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- The first read, the writes meanwhile, a later read -->
+  <rect class="zone" x="40" y="144" width="700" height="176" rx="8"/>
+  <rect class="mask" x="56" y="138" width="120" height="12" rx="2"/>
+  <text class="zlabel" x="60" y="147">THE FIRST READ: WHOLE</text>
+
+  <rect class="zone" x="440" y="336" width="520" height="104" rx="8"/>
+  <rect class="mask" x="456" y="330" width="56" height="12" rx="2"/>
+  <text class="zlabel" x="460" y="339">MEANWHILE</text>
+
+  <rect class="zone" x="40" y="456" width="700" height="176" rx="8"/>
+  <rect class="mask" x="56" y="450" width="168" height="12" rx="2"/>
+  <text class="zlabel" x="60" y="459">A LATER READ: ONLY THE CHANGES</text>
+
+  <!-- Lifelines -->
+  <line class="rule" x1="100" y1="120" x2="100" y2="648"/>
+  <line class="rule" x1="300" y1="120" x2="300" y2="648"/>
+  <line class="rule" x1="500" y1="120" x2="500" y2="648"/>
+  <line class="rule" x1="700" y1="120" x2="700" y2="648"/>
+  <line class="rule" x1="900" y1="120" x2="900" y2="648"/>
+
+  <!-- Messages, top to bottom -->
+  <line class="arr" x1="100" y1="176" x2="299" y2="176" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="216" x2="699" y2="216" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="256" x2="499" y2="256" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="296" x2="101" y2="296" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="900" y1="372" x2="701" y2="372" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="700" y1="412" x2="501" y2="412" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="100" y1="488" x2="299" y2="488" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="528" x2="499" y2="528" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="568" x2="699" y2="568" marker-end="url(#export-reads-arrow)"/>
+  <line class="arr" x1="300" y1="608" x2="101" y2="608" marker-end="url(#export-reads-arrow)"/>
+
+  <!-- Connector labels, numbered to match the key -->
+  <rect class="mask" x="112" y="154" width="52" height="14" rx="2"/>
+  <circle class="badge" cx="122" cy="161" r="6"/>
+  <text class="badget" x="122" y="164" text-anchor="middle">1</text>
+  <text class="lbl" x="134" y="164">ASKS</text>
+
+  <rect class="mask" x="312" y="194" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="201" r="6"/>
+  <text class="badget" x="322" y="204" text-anchor="middle">2</text>
+  <text class="lbl" x="334" y="204">WAITS</text>
+
+  <rect class="mask" x="312" y="234" width="68" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="241" r="6"/>
+  <text class="badget" x="322" y="244" text-anchor="middle">3</text>
+  <text class="lbl" x="334" y="244">RECORDS</text>
+
+  <rect class="mask" x="112" y="274" width="68" height="14" rx="2"/>
+  <circle class="badge" cx="122" cy="281" r="6"/>
+  <text class="badget" x="122" y="284" text-anchor="middle">4</text>
+  <text class="lbl" x="134" y="284">ANSWERS</text>
+
+  <rect class="mask" x="712" y="350" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="722" cy="357" r="6"/>
+  <text class="badget" x="722" y="360" text-anchor="middle">5</text>
+  <text class="lbl" x="734" y="360">WRITES</text>
+
+  <rect class="mask" x="512" y="390" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="522" cy="397" r="6"/>
+  <text class="badget" x="522" y="400" text-anchor="middle">6</text>
+  <text class="lbl" x="534" y="400">KEEPS</text>
+
+  <rect class="mask" x="112" y="466" width="52" height="14" rx="2"/>
+  <circle class="badge" cx="122" cy="473" r="6"/>
+  <text class="badget" x="122" y="476" text-anchor="middle">7</text>
+  <text class="lbl" x="134" y="476">ASKS</text>
+
+  <rect class="mask" x="312" y="506" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="513" r="6"/>
+  <text class="badget" x="322" y="516" text-anchor="middle">8</text>
+  <text class="lbl" x="334" y="516">CHECKS</text>
+
+  <rect class="mask" x="312" y="546" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="553" r="6"/>
+  <text class="badget" x="322" y="556" text-anchor="middle">9</text>
+  <text class="lbl" x="334" y="556">READS</text>
+
+  <rect class="mask" x="112" y="586" width="72" height="14" rx="2"/>
+  <circle class="badge" cx="124" cy="593" r="7"/>
+  <text class="badget" x="124" y="596" text-anchor="middle">10</text>
+  <text class="lbl" x="138" y="596">ANSWERS</text>
+
+  <!-- EHOS's reader -->
+  <rect class="knock" x="24" y="64" width="152" height="56" rx="6"/>
+  <rect id="export-reads-reader" class="n-ext" x="24" y="64" width="152" height="56" rx="6"/>
+  <text class="name" x="100" y="88" text-anchor="middle">EHOS's reader</text>
+  <text class="sub" x="100" y="106" text-anchor="middle">keeps a copy of the view</text>
+
+  <!-- The query of the export -->
+  <rect class="knock" x="224" y="64" width="152" height="56" rx="6"/>
+  <rect id="export-reads-door" class="n-focal" x="224" y="64" width="152" height="56" rx="6"/>
+  <text class="name" x="300" y="88" text-anchor="middle">ehos_export</text>
+  <text class="sub" x="300" y="106" text-anchor="middle">the query of the export</text>
+
+  <!-- The record of changes -->
+  <rect class="knock" x="424" y="64" width="152" height="56" rx="6"/>
+  <rect id="export-reads-record" class="n-store" x="424" y="64" width="152" height="56" rx="6"/>
+  <text class="name" x="500" y="88" text-anchor="middle">Record of changes</text>
+  <text class="sub" x="500" y="106" text-anchor="middle">two tables of the engine</text>
+
+  <!-- The table of the read model -->
+  <rect class="knock" x="624" y="64" width="152" height="56" rx="6"/>
+  <rect id="export-reads-table" class="n-store" x="624" y="64" width="152" height="56" rx="6"/>
+  <text class="name" x="700" y="88" text-anchor="middle">Read model</text>
+  <text class="sub" x="700" y="106" text-anchor="middle">its table, dated</text>
+
+  <!-- A writer -->
+  <rect class="knock" x="824" y="64" width="152" height="56" rx="6"/>
+  <rect id="export-reads-writer" class="n-back" x="824" y="64" width="152" height="56" rx="6"/>
+  <text class="name" x="900" y="88" text-anchor="middle">Writer</text>
+  <text class="sub" x="900" y="106" text-anchor="middle">a projection, or SQL</text>
+
+  <!-- Key: the numbered connectors in words -->
+  <g class="key">
+  <line class="rule" x1="40" y1="680" x2="960" y2="680"/>
+  <text class="eyes" x="40" y="700">HOW TO READ IT</text>
+
+  <circle class="badge" cx="46" cy="720" r="6"/>
+  <text class="badget" x="46" y="723" text-anchor="middle">1</text>
+  <text class="keyt" x="60" y="724">The reader asks for the first page of the view, with no since.</text>
+  <circle class="badge" cx="46" cy="744" r="6"/>
+  <text class="badget" x="46" y="747" text-anchor="middle">2</text>
+  <text class="keyt" x="60" y="748">Once no writer holds the table, the page takes the clock as read_at.</text>
+  <circle class="badge" cx="46" cy="768" r="6"/>
+  <text class="badget" x="46" y="771" text-anchor="middle">3</text>
+  <text class="keyt" x="60" y="772">The page records read_at, and deletes keys older than 14 days.</text>
+  <circle class="badge" cx="46" cy="792" r="6"/>
+  <text class="badget" x="46" y="795" text-anchor="middle">4</text>
+  <text class="keyt" x="60" y="796">Each page gives rows in key order, read_at, and a cursor to go on.</text>
+  <circle class="badge" cx="46" cy="816" r="6"/>
+  <text class="badget" x="46" y="819" text-anchor="middle">5</text>
+  <text class="keyt" x="60" y="820">A projection or SQL writes a row, and the database dates it.</text>
+
+  <circle class="badge" cx="526" cy="720" r="6"/>
+  <text class="badget" x="526" y="723" text-anchor="middle">6</text>
+  <text class="keyt" x="540" y="724">The database keeps the key of each row that leaves, with its date.</text>
+  <circle class="badge" cx="526" cy="744" r="6"/>
+  <text class="badget" x="526" y="747" text-anchor="middle">7</text>
+  <text class="keyt" x="540" y="748">The reader sends the read_at of its last read back as since.</text>
+  <circle class="badge" cx="526" cy="768" r="6"/>
+  <text class="badget" x="526" y="771" text-anchor="middle">8</text>
+  <text class="keyt" x="540" y="772">The page checks that the record of changes goes back to since.</text>
+  <circle class="badge" cx="526" cy="792" r="6"/>
+  <text class="badget" x="526" y="795" text-anchor="middle">9</text>
+  <text class="keyt" x="540" y="796">The page reads the rows changed since then, and the keys that left.</text>
+  <circle class="badge" cx="526" cy="816" r="7"/>
+  <text class="badget" x="526" y="819" text-anchor="middle">10</text>
+  <text class="keyt" x="540" y="820">The page gives both in one key order, with a new read_at.</text>
+  </g>
+
+  <!-- Legend strip -->
+  <g class="legend">
+  <line class="rule" x1="40" y1="852" x2="960" y2="852"/>
+  <rect class="n-focal" x="40" y="868" width="14" height="10" rx="2"/>
+  <text class="legt" x="60" y="877">The query</text>
+  <rect class="n-back" x="150" y="868" width="14" height="10" rx="2"/>
+  <text class="legt" x="170" y="877">Your code, or a person</text>
+  <rect class="n-store" x="330" y="868" width="14" height="10" rx="2"/>
+  <text class="legt" x="350" y="877">Kept in the database</text>
+  <rect class="n-ext" x="500" y="868" width="14" height="10" rx="2"/>
+  <text class="legt" x="520" y="877">Outside the application</text>
+  <line class="arr" x1="690" y1="873" x2="717" y2="873" marker-end="url(#export-reads-arrow)"/>
+  <text class="legt" x="726" y="877">A call</text>
+  </g>
+</svg>

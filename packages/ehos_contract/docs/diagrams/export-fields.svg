@@ -1,0 +1,146 @@
+<!-- title: A field leaves as it is, as a pseudonym or not at all, and unmarked free text does not compile -->
+<!-- desc: Checks keep blocked and unmarked personal fields, send ids that could be a person's as pseudonyms, refuse unmarked free text, and send the rest. -->
+<!-- words: application, refusal -->
+<!-- technical: Field, Blocked or personal?, Could it be a person's id?, Free text?, Leaves as it is, Leaves as a pseudonym -->
+<!-- verbs: enters, keeps, passes, marks, fails, sends -->
+<!-- parts: field = -, kept = -, person = -, text = -, plain = -, stays = -, pseudonym = -, refused = - -->
+<svg viewBox="0 0 1000 788" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="export-fields-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="head" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- Connectors: "no" goes down to the next check, "yes" goes right to what follows -->
+  <line class="arr" x1="300" y1="96" x2="300" y2="143" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="440" y1="180" x2="599" y2="180" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="300" y1="216" x2="300" y2="263" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="440" y1="300" x2="599" y2="300" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="300" y1="336" x2="300" y2="383" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="440" y1="420" x2="599" y2="420" marker-end="url(#export-fields-arrow)"/>
+  <line class="arr" x1="300" y1="456" x2="300" y2="503" marker-end="url(#export-fields-arrow)"/>
+
+  <!-- Connector labels, numbered to match the key -->
+  <rect class="mask" x="312" y="113" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="120" r="6"/>
+  <text class="badget" x="322" y="123" text-anchor="middle">1</text>
+  <text class="lbl" x="334" y="123">ENTERS</text>
+
+  <rect class="mask" x="452" y="158" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="462" cy="165" r="6"/>
+  <text class="badget" x="462" y="168" text-anchor="middle">2</text>
+  <text class="lbl" x="474" y="168">KEEPS</text>
+
+  <rect class="mask" x="312" y="233" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="240" r="6"/>
+  <text class="badget" x="322" y="243" text-anchor="middle">3</text>
+  <text class="lbl" x="334" y="243">PASSES</text>
+
+  <rect class="mask" x="452" y="278" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="462" cy="285" r="6"/>
+  <text class="badget" x="462" y="288" text-anchor="middle">4</text>
+  <text class="lbl" x="474" y="288">MARKS</text>
+
+  <rect class="mask" x="312" y="353" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="360" r="6"/>
+  <text class="badget" x="322" y="363" text-anchor="middle">5</text>
+  <text class="lbl" x="334" y="363">PASSES</text>
+
+  <rect class="mask" x="452" y="398" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="462" cy="405" r="6"/>
+  <text class="badget" x="462" y="408" text-anchor="middle">6</text>
+  <text class="lbl" x="474" y="408">FAILS</text>
+
+  <rect class="mask" x="312" y="473" width="56" height="14" rx="2"/>
+  <circle class="badge" cx="322" cy="480" r="6"/>
+  <text class="badget" x="322" y="483" text-anchor="middle">7</text>
+  <text class="lbl" x="334" y="483">SENDS</text>
+
+  <!-- The field: one of a read model that leaves, or a member of its value -->
+  <rect class="knock" x="200" y="40" width="200" height="56" rx="6"/>
+  <rect id="export-fields-field" class="n-focal" x="200" y="40" width="200" height="56" rx="6"/>
+  <text class="name" x="300" y="64" text-anchor="middle">Field</text>
+  <text class="sub" x="300" y="82" text-anchor="middle">of a read model that leaves</text>
+
+  <!-- The three checks, in order -->
+  <rect class="knock" x="160" y="144" width="280" height="72" rx="6"/>
+  <rect id="export-fields-kept" class="n-back" x="160" y="144" width="280" height="72" rx="6"/>
+  <text class="name" x="300" y="168" text-anchor="middle">Blocked or personal?</text>
+  <text class="sub" x="300" y="186" text-anchor="middle">ei: :blocked, or personal: without</text>
+  <text class="sub" x="300" y="202" text-anchor="middle">ei: :allowed or ei: :ehos_person</text>
+
+  <rect class="knock" x="160" y="264" width="280" height="72" rx="6"/>
+  <rect id="export-fields-person" class="n-back" x="160" y="264" width="280" height="72" rx="6"/>
+  <text class="name" x="300" y="288" text-anchor="middle">Could it be a person's id?</text>
+  <text class="sub" x="300" y="306" text-anchor="middle">ei: :ehos_person, a subject's id,</text>
+  <text class="sub" x="300" y="322" text-anchor="middle">or an :id that refers to nothing</text>
+
+  <rect class="knock" x="160" y="384" width="280" height="72" rx="6"/>
+  <rect id="export-fields-text" class="n-back" x="160" y="384" width="280" height="72" rx="6"/>
+  <text class="name" x="300" y="408" text-anchor="middle">Free text?</text>
+  <text class="sub" x="300" y="426" text-anchor="middle">a :string that is not a code,</text>
+  <text class="sub" x="300" y="442" text-anchor="middle">without ei: :allowed</text>
+
+  <!-- What follows -->
+  <rect class="knock" x="160" y="504" width="280" height="56" rx="6"/>
+  <rect id="export-fields-plain" class="n-shared" x="160" y="504" width="280" height="56" rx="6"/>
+  <text class="name" x="300" y="528" text-anchor="middle">Leaves as it is</text>
+  <text class="sub" x="300" y="546" text-anchor="middle">an enum, a code, a number, a unit's id</text>
+
+  <rect class="knock" x="600" y="152" width="280" height="56" rx="6"/>
+  <rect id="export-fields-stays" class="n-shared" x="600" y="152" width="280" height="56" rx="6"/>
+  <text class="name" x="740" y="176" text-anchor="middle">Stays in the application</text>
+  <text class="sub" x="740" y="194" text-anchor="middle">the reader does not get it</text>
+
+  <rect class="knock" x="600" y="272" width="280" height="56" rx="6"/>
+  <rect id="export-fields-pseudonym" class="n-shared" x="600" y="272" width="280" height="56" rx="6"/>
+  <text class="name" x="740" y="296" text-anchor="middle">Leaves as a pseudonym</text>
+  <text class="sub" x="740" y="314" text-anchor="middle">EHOS replaces the id</text>
+
+  <rect class="knock" x="600" y="392" width="280" height="56" rx="6"/>
+  <rect id="export-fields-refused" class="n-shared" x="600" y="392" width="280" height="56" rx="6"/>
+  <text class="name" x="740" y="416" text-anchor="middle">Refusal</text>
+  <text class="sub" x="740" y="434" text-anchor="middle">P8: the compile fails</text>
+
+  <!-- Key: the numbered connectors in words -->
+  <g class="key">
+  <line class="rule" x1="40" y1="592" x2="960" y2="592"/>
+  <text class="eyes" x="40" y="612">HOW TO READ IT</text>
+
+  <circle class="badge" cx="46" cy="632" r="6"/>
+  <text class="badget" x="46" y="635" text-anchor="middle">1</text>
+  <text class="keyt" x="60" y="636">Each field of a read model that leaves takes the checks in order.</text>
+  <circle class="badge" cx="46" cy="656" r="6"/>
+  <text class="badget" x="46" y="659" text-anchor="middle">2</text>
+  <text class="keyt" x="60" y="660">Yes: nothing of the field leaves.</text>
+  <circle class="badge" cx="46" cy="680" r="6"/>
+  <text class="badget" x="46" y="683" text-anchor="middle">3</text>
+  <text class="keyt" x="60" y="684">No: the next check asks whose id the field holds.</text>
+  <circle class="badge" cx="46" cy="704" r="6"/>
+  <text class="badget" x="46" y="707" text-anchor="middle">4</text>
+  <text class="keyt" x="60" y="708">Yes: the export document marks the id for a pseudonym.</text>
+
+  <circle class="badge" cx="526" cy="632" r="6"/>
+  <text class="badget" x="526" y="635" text-anchor="middle">5</text>
+  <text class="keyt" x="540" y="636">No: the last check asks if a person typed the text.</text>
+  <circle class="badge" cx="526" cy="656" r="6"/>
+  <text class="badget" x="526" y="659" text-anchor="middle">6</text>
+  <text class="keyt" x="540" y="660">Yes: the compiler refuses the read model until the field has a mark.</text>
+  <circle class="badge" cx="526" cy="680" r="6"/>
+  <text class="badget" x="526" y="683" text-anchor="middle">7</text>
+  <text class="keyt" x="540" y="684">No: the field leaves as the read model holds it.</text>
+  </g>
+
+  <!-- Legend strip -->
+  <g class="legend">
+  <line class="rule" x1="40" y1="744" x2="960" y2="744"/>
+  <rect class="n-focal" x="40" y="760" width="14" height="10" rx="2"/>
+  <text class="legt" x="60" y="769">The field</text>
+  <rect class="n-back" x="150" y="760" width="14" height="10" rx="2"/>
+  <text class="legt" x="170" y="769">A check, in order</text>
+  <rect class="n-shared" x="310" y="760" width="14" height="10" rx="2"/>
+  <text class="legt" x="330" y="769">What follows</text>
+  <line class="arr" x1="460" y1="765" x2="487" y2="765" marker-end="url(#export-fields-arrow)"/>
+  <text class="legt" x="496" y="769">The next step</text>
+  </g>
+</svg>
