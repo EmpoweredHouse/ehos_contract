@@ -18,8 +18,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     `mix ehos_contract.assistant` would write if the project held that domain alone; it lists no
     capabilities when the domain opens none;
   - `ei_export.json`, what of the domain's read models EHOS's reader may read: the document
-    `mix ehos_contract.ei_export` writes, the same bytes. Only when at least one read model
-    leaves; an application that lets none out sends no such file;
+    `mix ehos_contract.ei_export` writes, but on one line, as the graph documents are. Only
+    when at least one read model leaves; an application that lets none out sends no such file;
   - `bundle.json`, the index: the bundle's version, and each file by its path, its size and its
     SHA-256 (`EhosContract.Auth.Bundle`). The version is `ehos.bundle/v4` when the bundle holds
     `ei_export.json`, and `ehos.bundle/v3` when it does not.
@@ -193,8 +193,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     create!(dir, @assistant, [Assistant.Document.encode(document, pretty: true), "\n"])
   end
 
-  # The export document, as `mix ehos_contract.ei_export` writes it, only when a read model
-  # leaves: the path written, or `nil`.
+  # The export document, as `mix ehos_contract.ei_export` writes it but on one line, only when
+  # a read model leaves: the path written, or `nil`.
   defp write_export(dir, domain, contracts) do
     document =
       try do
@@ -204,7 +204,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
       end
 
     if EiExport.Document.leaves?(document) do
-      create!(dir, @export, EiExport.Document.file(document))
+      create!(dir, @export, [EiExport.Document.encode(document), "\n"])
       @export
     end
   end

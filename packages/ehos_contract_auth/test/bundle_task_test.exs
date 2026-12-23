@@ -509,7 +509,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
       {out, output}
     end
 
-    test "is in a bundle of ehos.bundle/v4 when a read model leaves, as the export task writes it",
+    test "is in a bundle of ehos.bundle/v4 when a read model leaves, on one line, as the export task writes it",
          %{tmp_dir: dir} do
       {out, output} = bundle(dir, [ShopDomain, ShopOrders, ShopStock])
       assert output =~ "written: a bundle of 3 graph documents in #{out}"
@@ -517,7 +517,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
       alone = Path.join(dir, "alone.json")
       capture_io(fn -> Mix.Tasks.EhosContract.EiExport.run(["--output", alone]) end)
       document = File.read!(Path.join(out, @export))
-      assert document == File.read!(alone)
+
+      assert document ==
+               EhosContract.EiExport.Document.encode(Jason.decode!(File.read!(alone))) <> "\n"
+
       assert [%{"read_model" => "stock", "exportable" => true}] = Jason.decode!(document)["views"]
 
       text = File.read!(Path.join(out, "bundle.json"))

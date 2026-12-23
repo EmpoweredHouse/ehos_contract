@@ -226,8 +226,8 @@ mix ehos_contract.ei_export --domain export_page
 
 In a deployment, the document goes to EHOS in the bundle, with the manifest of the application:
 
-1. `mix ehos_contract.bundle`, a task of `ehos_contract_auth`, writes the same bytes as
-   `ei_export.json`. It writes the file only when at least one read model leaves.
+1. `mix ehos_contract.bundle`, a task of `ehos_contract_auth`, writes the document as
+   `ei_export.json`, on one line. It writes the file only when at least one read model leaves.
 2. `ehosctl` X.Y.Z or later sends the bundle to EHOS. An earlier `ehosctl` refuses a bundle that
    holds the document.
 3. EHOS keeps the document with the deployment. A deployment without the document lets no read

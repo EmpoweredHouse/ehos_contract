@@ -44,8 +44,8 @@ The bundle has these parts:
   Each bundle has this document. If the domain opens nothing, the document lists no
   capabilities;
 - `ei_export.json`, which read models of the application's domain EHOS's reader may read, and
-  which of their fields. It has the same bytes that `mix ehos_contract.ei_export` writes for that
-  domain. The bundle has this document only when at least one read model leaves. [What of a read
+  which of their fields. It is the document that `mix ehos_contract.ei_export` writes for that
+  domain, on one line. The bundle has this document only when at least one read model leaves. [What of a read
   model leaves for EHOS's
   reader?](https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/docs/export.md)
   tells which read models leave;
