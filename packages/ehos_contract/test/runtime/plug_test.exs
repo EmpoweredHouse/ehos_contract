@@ -413,6 +413,62 @@ defmodule EhosContract.PlugTest do
     end
   end
 
+  describe "a JSON body is read within Plug's limits" do
+    @deposit "/commands/dispatch_rig.deposit"
+    @body ~s({"account_id": "a-1", "amount": 1})
+    @too_large {413, %{"error" => "body_too_large"}}
+
+    defp sent(body, opts, actor \\ @clerk) do
+      conn(:post, @deposit, body)
+      |> put_req_header("content-type", "application/json")
+      |> assign(:ehos_contract_actor, actor)
+      |> EhosContract.Plug.call(EhosContract.Plug.init([contracts: [DispatchRig.Ledger]] ++ opts))
+    end
+
+    defp answer(conn), do: {conn.status, json(conn)}
+
+    test "a body past 1 MB answers 413, and nothing is written" do
+      padded = @body <> String.duplicate(" ", 1_000_000)
+
+      assert answer(sent(padded, [])) == @too_large
+      assert Repo.aggregate(Event, :count) == 1
+    end
+
+    test "a body that needs more memory to decode than allowed answers 413" do
+      dense =
+        ~s({"account_id": "a-1", "amount": 1, "n": [) <> String.duplicate("0,", 2_000) <> "0]}"
+
+      assert answer(sent(dense, max_parse_heap_size: 1_000)) == @too_large
+    end
+
+    test "the control: a host raises the limit, and a larger body is read" do
+      padded = @body <> String.duplicate(" ", 1_500_000)
+
+      assert sent(padded, length: 2_000_000).status == 200
+      assert answer(sent(padded, length: 1_000_000)) == @too_large
+    end
+
+    test "whether the caller may is answered first" do
+      stranger = Actor.credential("u-2", [])
+      refused = sent(@body <> String.duplicate(" ", 1_000_000), [], stranger)
+
+      assert answer(refused) == {403, %{"refused" => "missing_capability"}}
+    end
+
+    test "a body that is not an object, or not JSON, is still a 400" do
+      for body <- ["[1]", "1", ~s("a-1"), "{", "null"] do
+        assert answer(sent(body, [])) == {400, %{"error" => "body_is_not_a_json_object"}},
+               body
+      end
+    end
+
+    test "an object whose own key is \"_json\" is read as the object it is" do
+      conn = sent(~s({"_json": [1], "account_id": "a-1", "amount": 1}), [])
+
+      refute answer(conn) == {400, %{"error" => "body_is_not_a_json_object"}}
+    end
+  end
+
   defp parsed_form(path) do
     conn(:post, path, "account_id=a-1&amount=1")
     |> put_req_header("content-type", "application/x-www-form-urlencoded")
