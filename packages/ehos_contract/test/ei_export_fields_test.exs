@@ -151,6 +151,25 @@ defmodule EhosContract.EiExportFieldsTest do
              ]
     end
 
+    test "4: allowed keeps the pseudonym of a subject's id, the field's or its referent's" do
+      v =
+        view([
+          {:membership_id, :id, ei: :allowed},
+          {:holder_id, :id, subject: :borrower, ei: :allowed},
+          {:member_id, :member_ref, ei: :allowed},
+          {:members, :member_refs, ei: :allowed}
+        ])
+
+      assert [{[], %{pseudonym: "borrower"}}] = Fields.leaves(field(v, :holder_id).tree)
+
+      for name <- [:member_id, :members] do
+        assert [{_path, %{pseudonym: "member", listed: nil}}] =
+                 Fields.leaves(field(v, name).tree)
+      end
+
+      assert [%{field: :membership_id}] = v.untyped_ids
+    end
+
     test "4: ehos_person sends every leaf as an EHOS person, personal or not, over a referent" do
       v =
         view([
