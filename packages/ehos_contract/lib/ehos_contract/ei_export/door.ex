@@ -318,41 +318,46 @@ defmodule EhosContract.EiExport.Door do
 
   defp read_model(view, model), do: Enum.find(model.read_models, &(&1.name == view.read_model))
 
+  defp page(view, model, consumer, limit, cursor, kind, targets, since) do
+    repo = EhosContract.Config.fetch!(:repo)
+
+    page = %{
+      view: view,
+      model: model,
+      consumer: consumer,
+      limit: limit,
+      after: cursor && cursor.key,
+      targets: targets
+    }
+
+    with {:ok, opened} <- opening(repo, view, kind, cursor, since),
+         {:ok, {items, more?, titles}} <- transaction(repo, &read(repo, page, opened, &1)) do
+      {:ok, answer(view, model, consumer, items, more?, kind, titles, opened)}
+    end
+  end
+
   # A page reads of each row only the fields that leave. It reads one row more than it
   # serves, to know whether there is a next page, and encodes only the rows it serves.
   # A page of a read by changes also serves the keys that left, in one order with the
   # rows, and checks after its rows that the record still answers its date.
-  defp page(view, model, consumer, limit, cursor, kind, targets, since) do
-    repo = EhosContract.Config.fetch!(:repo)
+  defp read(repo, page, opened, deadline) do
+    %{view: view, model: model, limit: limit} = page
     read_model = read_model(view, model)
     row = row_module(model, read_model)
     leaving = for f <- view.fields, f.tree != nil, do: f.name
     fields = Enum.filter(read_model.fields, &(&1.name in leaving))
     keys = key_fields(view, model)
     values = Codec.values(model.domain)
-    after_key = cursor && cursor.key
 
-    with {:ok, opened} <- opening(repo, view, kind, cursor, since) do
-      read =
-        transaction(repo, fn deadline ->
-          with :ok <- ready(repo, view, consumer, deadline),
-               :ok <- left(repo, deadline),
-               found = found(repo, row, view, after_key, limit + 1, leaving, opened.since),
-               :ok <- recorded_since(repo, view, opened.since, deadline),
-               items =
-                 for(
-                   {tag, r} <- Enum.take(found, limit),
-                   do: encoded(tag, r, fields, keys, values)
-                 ),
-               logs = for({:row, log} <- items, do: log),
-               {:ok, titles} <- titles(repo, view, logs, targets, deadline) do
-            {:ok, {items, length(found) > limit, titles}}
-          end
-        end)
-
-      with {:ok, {items, more?, titles}} <- read do
-        {:ok, answer(view, model, consumer, items, more?, kind, titles, opened)}
-      end
+    with :ok <- ready(repo, view, page.consumer, deadline),
+         :ok <- left(repo, deadline),
+         found = found(repo, row, view, page.after, limit + 1, leaving, opened.since),
+         :ok <- recorded_since(repo, view, opened.since, deadline),
+         items =
+           for({tag, r} <- Enum.take(found, limit), do: encoded(tag, r, fields, keys, values)),
+         logs = for({:row, log} <- items, do: log),
+         {:ok, titles} <- titles(repo, view, logs, page.targets, deadline) do
+      {:ok, {items, length(found) > limit, titles}}
     end
   end
 
@@ -489,9 +494,10 @@ defmodule EhosContract.EiExport.Door do
         log: false
       )
 
-    case rows do
-      [[begins_at]] -> if later?(since, begins_at), do: :ok, else: {:error, :unknown_since}
-      [] -> {:error, :unknown_since}
+    with [[begins_at]] <- rows, true <- later?(since, begins_at) do
+      :ok
+    else
+      _none_or_later -> {:error, :unknown_since}
     end
   end
 
