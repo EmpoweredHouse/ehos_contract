@@ -450,6 +450,7 @@ defmodule EhosContract.PlugTest do
 
         assert answer(conn) == expected
         assert {:ok, "", _conn} = read_body(conn)
+        refute Map.has_key?(conn.private, :ehos_contract_body)
       end
     end
 
@@ -458,6 +459,7 @@ defmodule EhosContract.PlugTest do
 
       assert conn.status == 200
       assert get_resp_header(conn, "connection") == []
+      refute Map.has_key?(conn.private, :ehos_contract_body), "the raw body is not kept"
     end
 
     test "a limit is a positive integer, and init/1 refuses another value or option" do

@@ -108,9 +108,11 @@ The plug reads two headers, for a command and for a recorded event. `idempotency
 idempotency key. `x-correlation-id` gives the correlation, a UUID.
 
 The plug reads a body of 1 MB or less, and it limits the memory that decoding the body can use. A
-larger body gets 413 `body_too_large`. To accept larger bodies, give the plug the options `length:`
-and `max_parse_heap_size:`. `EhosContract.Plug` tells what each option does. If a `Plug.Parsers` in
-your endpoint reads the body first, the limits of that parser apply.
+larger body gets 413 `body_too_large`, and the plug closes the connection. A client that sends more
+than the limit can see the connection close before it reads the 413. To accept larger bodies, give
+the plug the options `length:` and `max_parse_heap_size:`. `EhosContract.Plug` tells what each
+option does. If a `Plug.Parsers` in your endpoint reads the body first, the limits of that parser
+apply.
 
 The plug does not authenticate. It reads the actor from `conn.assigns.ehos_contract_actor`, which
 the plug in front of it builds from a verified credential. Without that actor, the answer is 401. A

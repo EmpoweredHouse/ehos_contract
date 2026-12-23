@@ -94,11 +94,13 @@ if Code.ensure_loaded?(Plug.Conn) do
 
       * `length:` — the most bytes the plug reads, 1 000 000 by default;
       * `max_parse_heap_size:` — the most memory, in words, that decoding one body may
-        take, 4 000 000 (32 MB) by default, as `Plug.Parsers.JSON` counts it. An object
-        that holds a long list of small values can need more than 80 times its size
-        while it is decoded.
+        take, 4 000 000 (32 MB) by default, as `Plug.Parsers.JSON` counts it. Decoding
+        needs about 30 times the size of a body like `{"n": [0, 0, 0, …]}`, and about
+        85 times the size of one like `{"n": [{}, {}, {}, …]}`.
 
-    A body past either answers 413 `body_too_large`. Raise `length:` and, for a dense
+    A body past either answers 413 `body_too_large`, and closes an HTTP/1 connection.
+    A client that sends more than `length:` may see the connection close before it
+    reads the 413, as with `Plug.Parsers`. Raise `length:` and, for a dense
     body, `max_parse_heap_size:` together:
 
         forward "/api", EhosContract.Plug,
@@ -338,9 +340,14 @@ if Code.ensure_loaded?(Plug.Conn) do
     defp read_input(conn, _limits), do: {conn, conn.body_params, nil}
 
     # Through Plug's JSON parser, for its limit on the memory that decoding takes; it gets
-    # the body already read (`read_given_body/2`). `nest_all_json` puts every document
+    # the body already read (`read_given_body/2`), which is not kept on the conn after. `nest_all_json` puts every document
     # under "_json", so an object whose own key is "_json" is not taken for something else.
-    defp decode_input(conn, %{json: json}) do
+    defp decode_input(conn, limits) do
+      {conn, input, unread} = parse_input(conn, limits)
+      {%{conn | private: Map.delete(conn.private, :ehos_contract_body)}, input, unread}
+    end
+
+    defp parse_input(conn, %{json: json}) do
       case Plug.Parsers.JSON.parse(conn, "application", "json", %{}, json) do
         {:ok, %{"_json" => %{} = object}, conn} -> {conn, object, nil}
         {:ok, %{"_json" => _not_an_object}, conn} -> {conn, nil, "body_is_not_a_json_object"}
