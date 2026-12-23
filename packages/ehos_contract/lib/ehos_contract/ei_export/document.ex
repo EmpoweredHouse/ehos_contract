@@ -140,6 +140,23 @@ defmodule EhosContract.EiExport.Document do
   def encode(document, opts \\ []),
     do: document |> ordered() |> Jason.encode!(pretty: Keyword.get(opts, :pretty, false))
 
+  @doc """
+  The document as a file: indented JSON with a line end. `mix ehos_contract.ei_export
+  --output` writes these bytes, and `mix ehos_contract.bundle` writes them as
+  `ei_export.json`, so EHOS gets the same document from either.
+
+      Document.file(Document.build(MyApp.Domain, contracts))
+  """
+  @spec file(map()) :: String.t()
+  def file(document), do: encode(document, pretty: true) <> "\n"
+
+  @doc """
+  Whether EHOS's reader may read at least one read model of the document. A bundle
+  carries the document only then.
+  """
+  @spec leaves?(map()) :: boolean()
+  def leaves?(document), do: Enum.any?(document["views"], & &1["exportable"])
+
   @doc "Where the JSON Schema of an `ehos.ei_export/v1` document is: in the package's `priv/schema`."
   @spec schema_path() :: Path.t()
   def schema_path, do: Application.app_dir(:ehos_contract, "priv/schema/ei_export.v1.json")

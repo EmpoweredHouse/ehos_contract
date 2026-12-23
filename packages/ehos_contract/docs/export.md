@@ -218,6 +218,18 @@ leaves, and the pseudonym of each id. EHOS reads it when a person approves the e
 mix ehos_contract.ei_export --domain export_page
 ```
 
+In a deployment, the document goes to EHOS in the bundle, with the manifest of the application:
+
+1. `mix ehos_contract.bundle`, a task of `ehos_contract_auth`, writes the same bytes as
+   `ei_export.json`. It writes the file only when at least one read model leaves.
+2. `ehosctl` X.Y.Z or later sends the bundle to EHOS. An earlier `ehosctl` refuses a bundle that
+   holds the document.
+3. EHOS keeps the document with the deployment. A deployment without the document lets no read
+   model out.
+
+Update `ehosctl` before you update `ehos_contract_auth`. The page of `ehos_contract_auth` on the
+manifest and the bundle tells the order.
+
 ## An example
 
 A tool rental keeps its rentals by depot, with the customer who referred the renter. The

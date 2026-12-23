@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: '`EhosContract.EiExport.Document.file/1` gives the export document as a file, the bytes that `mix ehos_contract.ei_export` writes. `mix ehos_contract.bundle` of `ehos_contract_auth` writes the same bytes. `leaves?/1` tells if EHOS''s reader may read at least one read model of the document.'
+time: 2026-12-23T16:00:01.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

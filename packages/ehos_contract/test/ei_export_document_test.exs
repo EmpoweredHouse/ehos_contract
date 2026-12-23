@@ -318,4 +318,21 @@ defmodule EhosContract.EiExportDocumentTest do
     assert Document.encode(one) == Document.encode(two)
     assert Enum.map(one["views"], & &1["contract"]) == ["lending.a", "lending.membership"]
   end
+
+  # The bytes both tasks write, `mix ehos_contract.ei_export` and the bundle's `ei_export.json`.
+  test "a document is a file of indented JSON with a line end, and leaves when one view does" do
+    document =
+      build([
+        read_model(fields()),
+        read_model(fields(), name: :a_list, table: "a_list", ei: :blocked)
+      ])
+
+    assert Document.file(document) == Document.encode(document, pretty: true) <> "\n"
+    assert Jason.decode!(Document.file(document)) == Jason.decode!(Document.encode(document))
+    assert Document.leaves?(document)
+
+    refute Document.leaves?(build([read_model(fields(), ei: :blocked)]))
+    refute Document.leaves?(build([read_model(fields(), table: nil, key: [])]))
+    refute Document.leaves?(build([]))
+  end
 end

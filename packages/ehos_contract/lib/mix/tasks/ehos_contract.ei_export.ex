@@ -55,7 +55,7 @@ defmodule Mix.Tasks.EhosContract.EiExport do
         error in ArgumentError -> Mix.raise(Exception.message(error))
       end
 
-    text = Document.encode(document, pretty: true) <> "\n"
+    text = Document.file(document)
     open = Enum.count(document["views"], & &1["exportable"])
 
     case opts[:output] do

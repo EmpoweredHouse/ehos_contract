@@ -34,7 +34,7 @@ To write the bundle that EHOS takes with the image, run the other task into an e
 mix ehos_contract.bundle --output-dir bundle
 ```
 
-The bundle has four parts:
+The bundle has these parts:
 
 - `ehos.manifest.json`, the same manifest;
 - `graph/`, the graph documents of the application's domain: the domain, its contracts and its
@@ -43,7 +43,24 @@ The bundle has four parts:
   document that `mix ehos_contract.assistant` writes for a project that has only that domain.
   Each bundle has this document. If the domain opens nothing, the document lists no
   capabilities;
+- `ei_export.json`, which read models of the application's domain EHOS's reader may read, and
+  which of their fields. It has the same bytes that `mix ehos_contract.ei_export` writes for that
+  domain. The bundle has this document only when at least one read model leaves. [What of a read
+  model leaves for EHOS's
+  reader?](https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/docs/export.md)
+  tells which read models leave;
 - `bundle.json`, the index, which names each file with its size and its SHA-256.
+
+The export document sets the version of the index:
+
+| The bundle | `bundle.json` |
+| --- | --- |
+| has no `ei_export.json` | `ehos.bundle/v3` |
+| has `ei_export.json` | `ehos.bundle/v4` |
+
+Thus an application without a read model that leaves keeps `ehos.bundle/v3`. Examples are an
+application without a read model that has a `table:`, and one whose read models all have
+`ei: :blocked`.
 
 The application's domain is the domain that the manifest names. The bundle has no document of
 another domain in `config :ehos_contract, applications:`. Thus a capability that another domain
@@ -51,15 +68,25 @@ opens to an AI assistant is not in the bundle. `mix ehos_contract.graph --output
 `mix ehos_contract.assistant` write all the domains of the project.
 
 The task refuses a directory that is not empty, so an old graph document does not go with the
-bundle. It checks the index against the schema of EHOS for `ehos.bundle/v3`, which the package
-carries unchanged. The schema keeps each file to 1048576 bytes or fewer. The task also checks the
-two rules that EHOS keeps beside that schema:
+bundle. It checks the index against the schema of its version. For `ehos.bundle/v3`, this is the
+schema of EHOS, which the package carries unchanged. For `ehos.bundle/v4`, the package carries the
+same rules in its own words. The schema keeps each file to 1048576 bytes or fewer. The task also
+checks the two rules that EHOS keeps beside that schema:
 
 - the graph documents have 33554432 bytes or fewer in all;
 - each path is in the index one time, in any case of its letters.
 
 EHOS takes an `ehos.bundle/v3` bundle only when it reads that version. Before you deploy with
 this version of the package, make sure that the EHOS of your installation reads it.
+
+`ehosctl` sends the bundle to EHOS. An `ehosctl` earlier than X.Y.Z refuses an index of
+`ehos.bundle/v4`, and sends nothing. So release `ehosctl` first:
+
+1. Update `ehosctl` to X.Y.Z or later, in each workflow that sends the bundle.
+2. Update `ehos_contract_auth` to this version.
+
+`ehosctl` X.Y.Z asks EHOS if it reads `ehos.bundle/v4`. If EHOS does not, `ehosctl` sends the bundle
+without `ei_export.json`, as `ehos.bundle/v3`. EHOS's reader then gets no rows of that deployment.
 
 If EHOS would refuse the bundle, the task gives each reason and removes the files that it wrote.
 

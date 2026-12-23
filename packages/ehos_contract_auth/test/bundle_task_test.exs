@@ -36,6 +36,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
   end
 
   @assistant "ehos.assistant.json"
+  @export "ei_export.json"
 
   # A manifest, an assistant document and an empty graph/, for an index of files made up here.
   defp written(dir) do
@@ -354,6 +355,44 @@ defmodule EhosContract.Auth.BundleTaskTest do
     def confirm?(_capability), do: true
   end
 
+  # The shop's stock, a read model with a table that leaves to EHOS's reader; and the same
+  # stock blocked, so that nothing of the shop leaves.
+  defmodule ShopStock do
+    @moduledoc false
+    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
+
+    aggregate :shelf, "Shelf" do
+      identity(:shelf_id)
+      command(:count_shelf, "Count a shelf", by: :clerk, emits: :shelf_counted)
+      event(:shelf_counted, "Shelf counted")
+    end
+
+    read_model :stock, "Stock", projects: :shelf_counted, table: "shop_stock", key: :shelf_id do
+      field(:shelf_id, {:id, :shelf}, label: "Shelf")
+      field(:count, :integer, label: "Count")
+    end
+  end
+
+  defmodule ShopStockBlocked do
+    @moduledoc false
+    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
+
+    aggregate :shelf, "Shelf" do
+      identity(:shelf_id)
+      command(:count_shelf, "Count a shelf", by: :clerk, emits: :shelf_counted)
+      event(:shelf_counted, "Shelf counted")
+    end
+
+    read_model :stock, "Stock",
+      projects: :shelf_counted,
+      table: "shop_stock",
+      key: :shelf_id,
+      ei: :blocked do
+      field(:shelf_id, {:id, :shelf}, label: "Shelf")
+      field(:count, :integer, label: "Count")
+    end
+  end
+
   # Another domain of the shop's name, with no contracts: never the one a manifest is written for.
   defmodule ShopDraftDomain do
     @moduledoc false
@@ -447,6 +486,86 @@ defmodule EhosContract.Auth.BundleTaskTest do
     end
   end
 
+  describe "the export document" do
+    setup do
+      engine = Application.get_env(:ehos_contract, :applications)
+
+      on_exit(fn ->
+        Application.put_env(:ehos_contract, :applications, engine)
+        :application.unload(:bundle_rig)
+        EhosContract.Registry.load!()
+      end)
+    end
+
+    defp bundle(dir, modules) do
+      rig(modules)
+      out = Path.join(dir, "bundle-#{System.unique_integer([:positive])}")
+
+      output =
+        capture_io(fn ->
+          Task.run(["--output-dir", out, "--ehos-yaml", application(dir, "shop")])
+        end)
+
+      {out, output}
+    end
+
+    test "is in a bundle of ehos.bundle/v4 when a read model leaves, as the export task writes it",
+         %{tmp_dir: dir} do
+      {out, output} = bundle(dir, [ShopDomain, ShopOrders, ShopStock])
+      assert output =~ "written: a bundle of 3 graph documents in #{out}"
+
+      alone = Path.join(dir, "alone.json")
+      capture_io(fn -> Mix.Tasks.EhosContract.EiExport.run(["--output", alone]) end)
+      document = File.read!(Path.join(out, @export))
+      assert document == File.read!(alone)
+      assert [%{"read_model" => "stock", "exportable" => true}] = Jason.decode!(document)["views"]
+
+      text = File.read!(Path.join(out, "bundle.json"))
+      index = Jason.decode!(text)
+      assert index["schema"] == "ehos.bundle/v4"
+
+      assert index["ei_export"] == %{
+               "path" => @export,
+               "bytes" => byte_size(document),
+               "sha256" => sha256(document)
+             }
+
+      assert text =~
+               ~r/\A\{\n  "schema": "ehos.bundle\/v4",\n  "manifest": .*\n  "assistant": \{.*\},\n  "ei_export": \{\n    "path": "ei_export.json",\n    "bytes": \d+,\n    "sha256": "[0-9a-f]{64}"\n  \}\n\}\n\z/s
+    end
+
+    test "is not in the bundle when no read model leaves: the index stays ehos.bundle/v3", %{
+      tmp_dir: dir
+    } do
+      for modules <- [[ShopDomain, ShopOrders, ShopStockBlocked], [ShopDomain, ShopOrders]] do
+        {out, _output} = bundle(dir, modules)
+        refute File.exists?(Path.join(out, @export))
+        index = Jason.decode!(File.read!(Path.join(out, "bundle.json")))
+        assert index["schema"] == "ehos.bundle/v3"
+        refute Map.has_key?(index, "ei_export")
+      end
+    end
+
+    # A utility service has no contract, so its ehos.yaml writes no bundle and names no export.
+    test "is never in a utility service's bundle, which is refused", %{tmp_dir: dir} do
+      rig([ShopDomain, ShopOrders, ShopStock])
+      out = Path.join(dir, "bundle")
+      path = Path.join(dir, "service.ehos.yaml")
+
+      File.write!(
+        path,
+        String.replace(
+          @ehos_yaml,
+          "schema: ehos.yaml/v1\n",
+          "schema: ehos.yaml/v8\nkind: service\napplication: shop\n"
+        )
+      )
+
+      assert refused(["--output-dir", out, "--ehos-yaml", path]) =~ "kind: service"
+      refute File.exists?(out)
+    end
+  end
+
   defp rig(modules) do
     :application.unload(:bundle_rig)
 
@@ -529,6 +648,34 @@ defmodule EhosContract.Auth.BundleTaskTest do
              }
     end
 
+    test "is ehos.bundle/v4 when it names an export document, last", %{tmp_dir: dir} do
+      written(dir)
+      File.write!(Path.join(dir, @export), ~s({"schema":"ehos.ei_export/v1"}\n))
+
+      assert {:ok, index} = Bundle.index(dir, "ehos.manifest.json", [], @assistant, @export)
+      assert Enum.map(index.values, &elem(&1, 0)) == ~w(schema manifest graph assistant ei_export)
+
+      assert %{"schema" => "ehos.bundle/v4", "ei_export" => export} =
+               Jason.decode!(Jason.encode!(index))
+
+      assert export == %{
+               "path" => @export,
+               "bytes" => 31,
+               "sha256" => sha256(~s({"schema":"ehos.ei_export/v1"}\n))
+             }
+
+      assert {:ok, index} = Bundle.index(dir, "ehos.manifest.json", [], @assistant, nil)
+      assert Jason.decode!(Jason.encode!(index))["schema"] == "ehos.bundle/v3"
+    end
+
+    test "keeps the export document to 1 MiB", %{tmp_dir: dir} do
+      written(dir)
+      File.write!(Path.join(dir, @export), String.duplicate(" ", 1_048_577))
+
+      assert Bundle.index(dir, "ehos.manifest.json", [], @assistant, @export) ==
+               {:error, ["ei_export.json is larger than the 1048576 bytes EHOS reads"]}
+    end
+
     test "keeps the assistant document to 1 MiB", %{tmp_dir: dir} do
       written(dir)
       File.write!(Path.join(dir, @assistant), String.duplicate(" ", 1_048_577))
@@ -598,13 +745,51 @@ defmodule EhosContract.Auth.BundleTaskTest do
     test "is EHOS's ehos.bundle/v3, byte for byte" do
       # EHOS's `priv/schemas/ehos.bundle/v3.json`, as EHOS defined it on 2 December 2026. A new
       # hash here is a new copy of EHOS's file, never an edit of this one.
-      document = File.read!(Bundle.schema_file())
+      document = File.read!(Bundle.schema_file("ehos.bundle/v3"))
 
       assert sha256(document) ==
                "36b81e621d5f88a6e30386982e77ec63ff37c91eb57c47f6dda5eaf6fb54a70e"
 
       assert Jason.decode!(document)["title"] == "ehos.bundle/v3"
-      assert Bundle.version() == "ehos.bundle/v3"
+    end
+
+    # EHOS's ehos.bundle/v4 is v3 and the export document. Its rules are written here in words
+    # of this package's own; a rule that differs from v3's in anything but the export fails.
+    test "of ehos.bundle/v4 has v3's rules, and the export document" do
+      [v3, v4] = for version <- ~w(ehos.bundle/v3 ehos.bundle/v4), do: rules(version)
+
+      assert {%{"path" => %{"const" => "ei_export.json"}}, ["path", "bytes", "sha256"]} ==
+               {v4["$defs"]["ei_export"]["properties"]
+                |> Map.new(fn {key, value} -> {key, Map.take(value, ["const"])} end)
+                |> Map.take(["path"]), v4["$defs"]["ei_export"]["required"]}
+
+      assert v4["properties"]["schema"] == %{"const" => "ehos.bundle/v4"}
+
+      assert %{
+               v4
+               | "properties" => Map.drop(v4["properties"], ["ei_export", "schema"]),
+                 "$defs" => Map.delete(v4["$defs"], "ei_export")
+             } ==
+               %{v3 | "properties" => Map.delete(v3["properties"], "schema")}
+
+      assert Bundle.versions() == ~w(ehos.bundle/v3 ehos.bundle/v4)
+      assert Bundle.version() == "ehos.bundle/v4"
     end
   end
+
+  # A schema without its words: what it takes and refuses.
+  defp rules(version) do
+    version
+    |> Bundle.schema_file()
+    |> File.read!()
+    |> Jason.decode!()
+    |> Map.delete("title")
+    |> without_words()
+  end
+
+  defp without_words(%{} = map),
+    do: for({key, value} <- map, key != "description", into: %{}, do: {key, without_words(value)})
+
+  defp without_words(list) when is_list(list), do: Enum.map(list, &without_words/1)
+  defp without_words(value), do: value
 end

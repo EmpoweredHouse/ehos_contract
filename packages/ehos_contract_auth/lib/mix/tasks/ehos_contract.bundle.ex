@@ -17,14 +17,20 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   - `ehos.assistant.json`, what the manifest's domain opens to an AI assistant: the document
     `mix ehos_contract.assistant` would write if the project held that domain alone; it lists no
     capabilities when the domain opens none;
-  - `bundle.json`, the index: the bundle's version, `ehos.bundle/v3`, and each file by its path,
-    its size and its SHA-256 (`EhosContract.Auth.Bundle`).
+  - `ei_export.json`, what of the domain's read models EHOS's reader may read: the document
+    `mix ehos_contract.ei_export` writes, the same bytes. Only when at least one read model
+    leaves; an application that lets none out sends no such file;
+  - `bundle.json`, the index: the bundle's version, and each file by its path, its size and its
+    SHA-256 (`EhosContract.Auth.Bundle`). The version is `ehos.bundle/v4` when the bundle holds
+    `ei_export.json`, and `ehos.bundle/v3` when it does not.
 
   The manifest names one application, which is one domain. A project whose
   `config :ehos_contract, applications:` holds other domains too sends nothing of theirs: a
   capability another domain opens to an assistant is not offered under this application.
 
-  EHOS takes a bundle of `ehos.bundle/v3` only once it reads that version.
+  EHOS takes a bundle of `ehos.bundle/v3` only once it reads that version, and one of
+  `ehos.bundle/v4` only once it reads that one. `ehosctl` sends a `v4` bundle as `v3`, without
+  the export document, to an EHOS that does not read `v4` yet.
 
   It refuses a directory that holds anything, so a document of a contract removed since an earlier
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
@@ -37,8 +43,9 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   and the task would then write or remove files where the link points. The task does not check
   this.
 
-  `mix ehos_contract.manifest`, `mix ehos_contract.graph` and `mix ehos_contract.assistant` stay,
-  each writing one part of a bundle; the last two write every domain of the project.
+  `mix ehos_contract.manifest`, `mix ehos_contract.graph`, `mix ehos_contract.assistant` and
+  `mix ehos_contract.ei_export` stay, each writing one part of a bundle; the graph and the
+  assistant tasks write every domain of the project.
   """
 
   use Boundary, classify_to: EhosContract.Auth
@@ -46,11 +53,13 @@ defmodule Mix.Tasks.EhosContract.Bundle do
 
   alias EhosContract.Assistant
   alias EhosContract.Auth.Bundle
+  alias EhosContract.EiExport
   alias EhosContract.{Graph, Model, Registry}
 
   @manifest "ehos.manifest.json"
   @graph "graph"
   @assistant "ehos.assistant.json"
+  @export "ei_export.json"
   @created {__MODULE__, :created}
 
   @impl Mix.Task
@@ -106,8 +115,9 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     {domain, contracts, processes} = scope(manifest["application"])
     graph = write_graph(dir, domain, contracts, processes)
     write_assistant(dir, contracts, processes)
+    export = write_export(dir, domain, contracts)
 
-    case Bundle.index(dir, @manifest, graph, @assistant) do
+    case Bundle.index(dir, @manifest, graph, @assistant, export) do
       {:ok, index} ->
         create!(dir, "bundle.json", [Jason.encode_to_iodata!(index, pretty: true), "\n"])
 
@@ -181,6 +191,22 @@ defmodule Mix.Tasks.EhosContract.Bundle do
       end
 
     create!(dir, @assistant, [Assistant.Document.encode(document, pretty: true), "\n"])
+  end
+
+  # The export document, as `mix ehos_contract.ei_export` writes it, only when a read model
+  # leaves: the path written, or `nil`.
+  defp write_export(dir, domain, contracts) do
+    document =
+      try do
+        EiExport.Document.build(domain, contracts)
+      rescue
+        error in ArgumentError -> Mix.raise(Exception.message(error))
+      end
+
+    if EiExport.Document.leaves?(document) do
+      create!(dir, @export, EiExport.Document.file(document))
+      @export
+    end
   end
 
   # A new file, never one already there or a link put in its place during the run. Where case
