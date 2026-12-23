@@ -417,7 +417,6 @@ defmodule EhosContract.EiExportDocumentTest do
     assert Enum.map(one["views"], & &1["contract"]) == ["lending.a", "lending.membership"]
   end
 
-  # The bytes both tasks write, `mix ehos_contract.ei_export` and the bundle's `ei_export.json`.
   test "a document leaves when one read model does" do
     assert Document.leaves?(
              build([
