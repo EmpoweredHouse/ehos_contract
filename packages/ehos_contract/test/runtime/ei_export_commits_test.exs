@@ -54,9 +54,11 @@ defmodule EhosContract.EiExportCommitsTest do
     %{consumer: consumer}
   end
 
-  defp page,
+  defp page(input \\ %{}),
     do:
-      EhosContract.call({:query, "ehos_export"}, %{"view" => "export_rig_shelf_list"},
+      EhosContract.call(
+        {:query, "ehos_export"},
+        Map.put(input, "view", "export_rig_shelf_list"),
         actor: @reader
       )
 
@@ -79,8 +81,12 @@ defmodule EhosContract.EiExportCommitsTest do
     assert page() == {:error, {:not_ready, :rebuilding}}
   end
 
+  # A later page: the first page of a read also waits while a transaction writes to the
+  # table, which `reset/0` does, so only a later one shows the wait for the row.
   test "a page waits for a rebuild that has emptied the table, and answers not ready",
        %{consumer: consumer} do
+    {:ok, %{next: next}} = page(%{"limit" => "1"})
+
     {:ok, :done} =
       Repo.transaction(fn ->
         row =
@@ -89,7 +95,7 @@ defmodule EhosContract.EiExportCommitsTest do
         :ok = consumer.module.reset()
         Repo.update!(SubscriptionRecord.changeset(row, %{status: "rebuilding", position: 0}))
 
-        reading = Task.async(&page/0)
+        reading = Task.async(fn -> page(%{"cursor" => next}) end)
         assert Task.yield(reading, 300) == nil
         send(self(), {:page, reading})
         :done
