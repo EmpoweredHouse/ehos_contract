@@ -54,7 +54,7 @@ if Code.ensure_loaded?(Plug.Conn) do
     | fields that do not fit | 422 | `{"invalid": {"<field>": "required" \\| "type" \\| "generated" \\| "supplied" \\| "unknown" \\| "<invariant>"}}` — `generated` for an identity sent with a command that creates its aggregate, which the library gives; `supplied` for a field the host supplies (`supplied_by: :host`), sent at all; `unknown` for a field naming an entity the command `reads:` that the host does not have (`EhosContract.Entities`); an invariant's name for a value that breaks it; `type` also for text holding a NUL (`"\\u0000"`, `%00`) |
     | a body that is not a JSON object, or cannot be read | 400 | `{"error": "body_is_not_a_json_object"}`, `{"error": "unreadable_body"}` |
     | a command or a recording without `content-type: application/json` | 415 | `{"error": "unsupported_media_type"}` |
-    | a query string Plug cannot read: not UTF-8, nested too deep, more than 10 000 parameters | 400 | `{"error": "invalid_query_string"}` |
+    | a query string Plug cannot read: not UTF-8, a key of more than 32 parts (`a[b][c]` has 3), more than 10 000 parameters (a nested key counts once per level) | 400 | `{"error": "invalid_query_string"}` |
     | a query string past Plug's length | 414 | `{"error": "invalid_query_string"}` |
     | an `x-correlation-id` that is not a UUID's text | 400 | `{"error": "correlation_id_is_not_a_uuid"}` |
     | refused | 403 | `{"refused": "<reason>"}` |
@@ -70,6 +70,10 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     No body ever carries a field value the caller did not send: a problem names
     the field, a refusal its reason.
+
+    The limits of a query string are Plug's defaults, and hold when this plug reads
+    the query first. A `Plug.Parsers` or a `fetch_query_params/2` in front of it reads
+    the query with its own options, and answers a query it cannot read itself.
     """
 
     @behaviour Plug
@@ -236,8 +240,8 @@ if Code.ensure_loaded?(Plug.Conn) do
     # The input as this door read it, and, when it could not read an object, what the
     # body was instead, for the answer once the caller may know it.
     # A query string Plug cannot read — not UTF-8, nested too deep, more than 10 000
-    # parameters, or too long (414) — is
-    # refused as it is read: no input, and the answer once the caller may know it.
+    # parameters, or too long (414) — is refused as it is read: no input, and the
+    # answer once the caller may know it.
     defp input(conn, :query, fields, values) do
       {conn, input} = decode_query_params(conn, fields, values)
       {conn, input, nil}
