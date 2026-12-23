@@ -316,7 +316,7 @@ defmodule EhosContract.MixProject do
       # `EhosContract.Plug` serves the model's commands, recordings and queries over
       # HTTP. Optional: a host without Plug does not get it, and the module compiles
       # only when Plug is there.
-      {:plug, "~> 1.16", optional: true},
+      {:plug, "~> 1.20 and >= 1.20.5", optional: true},
       # `EhosContract.Generators` gives valid examples of a contract's data as StreamData
       # generators (plan DD, PC1). Optional, as Plug is: the module compiles only where a
       # host has StreamData, usually as a test dependency.
