@@ -85,18 +85,18 @@ if Code.ensure_loaded?(Plug.Conn) do
     alias EhosContract.{Actor, Codec, Dispatcher, Model, Receipt, Rejection}
 
     @typedoc "What `init/1` returns, for `call/2`."
-    @opaque options :: %{contracts: [module()], json: term()}
+    @opaque options :: %{contracts: [module()], length: pos_integer(), json: term()}
 
     @doc """
     Takes `contracts:`, the contracts whose commands, recordings and queries it serves.
 
-    Two options limit the JSON body of a command or a recording, as `Plug.Parsers.JSON`
-    takes them, and with its defaults:
+    Two options limit the JSON body of a command or a recording:
 
       * `length:` — the most bytes the plug reads, 1 000 000 by default;
-      * `max_parse_heap_size:` — the most memory, in words, that decoding the body may
-        take, 4 000 000 (32 MB) by default. A dense body, such as `[0,0,0,…]`, can need
-        50 times its size while it is decoded.
+      * `max_parse_heap_size:` — the most memory, in words, that decoding one body may
+        take, 4 000 000 (32 MB) by default, as `Plug.Parsers.JSON` counts it. An object
+        that holds a long list of small values can need more than 80 times its size
+        while it is decoded.
 
     A body past either answers 413 `body_too_large`. Raise `length:` and, for a dense
     body, `max_parse_heap_size:` together:
@@ -106,27 +106,48 @@ if Code.ensure_loaded?(Plug.Conn) do
           length: 4_000_000,
           max_parse_heap_size: 16_000_000
 
+    Both take a positive integer, and nothing else: there is no way to turn a limit
+    off. `init/1` raises `ArgumentError` for another value, and for an option it does
+    not take, so a router with one does not compile.
+
     A body that a `Plug.Parsers` in front of this plug has read already is taken as it
     is, under that plug's limits.
     """
     @impl true
     @spec init(keyword()) :: options()
     def init(opts) do
+      opts =
+        Keyword.validate!(opts, [:contracts, length: 1_000_000, max_parse_heap_size: 4_000_000])
+
       contracts = Keyword.fetch!(opts, :contracts)
+      length = positive!(opts, :length)
 
       json =
-        opts
-        |> Keyword.take([:length, :max_parse_heap_size])
-        |> Keyword.merge(json_decoder: Jason, nest_all_json: true)
-        |> Plug.Parsers.JSON.init()
+        Plug.Parsers.JSON.init(
+          json_decoder: Jason,
+          nest_all_json: true,
+          max_parse_heap_size: positive!(opts, :max_parse_heap_size),
+          body_reader: {__MODULE__, :read_given_body, []}
+        )
 
-      %{contracts: List.wrap(contracts), json: json}
+      %{contracts: List.wrap(contracts), length: length, json: json}
+    end
+
+    defp positive!(opts, key) do
+      case Keyword.fetch!(opts, key) do
+        value when is_integer(value) and value > 0 ->
+          value
+
+        other ->
+          raise ArgumentError,
+                "#{inspect(__MODULE__)} takes a positive integer as #{key}:, not #{inspect(other)}"
+      end
     end
 
     @doc "Serves one request, or answers 404 for a path it does not route."
     @impl true
     @spec call(Plug.Conn.t(), options()) :: Plug.Conn.t()
-    def call(conn, %{contracts: _contracts} = opts) do
+    def call(conn, %{contracts: _contracts, length: _length, json: _json} = opts) do
       case {conn.method, conn.path_info} do
         {"POST", ["commands", capability]} -> serve(conn, opts, :command, capability)
         {"POST", ["records", capability]} -> serve(conn, opts, :record, capability)
@@ -135,7 +156,7 @@ if Code.ensure_loaded?(Plug.Conn) do
       end
     end
 
-    defp serve(conn, %{contracts: contracts, json: json}, kind, capability) do
+    defp serve(conn, %{contracts: contracts} = limits, kind, capability) do
       case {Dispatcher.route(contracts, kind, capability), conn.assigns[:ehos_contract_actor]} do
         # Before the body is read: a caller without a credential costs no parsing.
         {{:ok, _model, _declaration}, actor}
@@ -145,7 +166,7 @@ if Code.ensure_loaded?(Plug.Conn) do
         {{:ok, model, declaration}, _actor} ->
           values = Codec.values(model.domain)
           fields = if kind == :query, do: declaration.params, else: declaration.fields
-          {conn, input, unread} = input(conn, kind, fields, values, json)
+          {conn, input, unread} = input(conn, kind, fields, values, limits)
 
           opts =
             [actor: conn.assigns[:ehos_contract_actor], contracts: [model.module]]
@@ -286,9 +307,9 @@ if Code.ensure_loaded?(Plug.Conn) do
     # Only a JSON body: a browser sends a form, text/plain or no type to another origin
     # without a preflight, so with a cookie session in front a page there could post as
     # the person. Checked whether the body is read here or was parsed by a plug in front.
-    defp input(conn, kind, _fields, _values, json) when kind in [:command, :record] do
+    defp input(conn, kind, _fields, _values, limits) when kind in [:command, :record] do
       if json?(conn),
-        do: read_input(conn, json),
+        do: read_input(conn, limits),
         else: {conn, nil, {415, "unsupported_media_type"}}
     end
 
@@ -302,23 +323,44 @@ if Code.ensure_loaded?(Plug.Conn) do
       end
     end
 
-    # Through Plug's JSON parser, for its limits on the bytes read and on the memory that
-    # decoding takes. `nest_all_json` puts every document under "_json", so an object
-    # whose own key is "_json" is not taken for something else.
-    defp read_input(%{body_params: %Plug.Conn.Unfetched{}} = conn, json) do
+    # Read here, and the conn that read is the one answered on: an adapter that keeps the
+    # connection open reads what it believes is left of the body before the next request.
+    # A body past the limit, or one the adapter could not read, closes an HTTP/1
+    # connection instead of leaving the adapter to drain it.
+    defp read_input(%{body_params: %Plug.Conn.Unfetched{}} = conn, %{length: length} = limits) do
+      case read_body(conn, length: length) do
+        {:ok, read, conn} -> decode_input(put_private(conn, :ehos_contract_body, read), limits)
+        {:more, _partial, conn} -> {close(conn), nil, {413, "body_too_large"}}
+        {:error, _reason} -> {close(conn), nil, {400, "unreadable_body"}}
+      end
+    end
+
+    defp read_input(conn, _limits), do: {conn, conn.body_params, nil}
+
+    # Through Plug's JSON parser, for its limit on the memory that decoding takes; it gets
+    # the body already read (`read_given_body/2`). `nest_all_json` puts every document
+    # under "_json", so an object whose own key is "_json" is not taken for something else.
+    defp decode_input(conn, %{json: json}) do
       case Plug.Parsers.JSON.parse(conn, "application", "json", %{}, json) do
         {:ok, %{"_json" => %{} = object}, conn} -> {conn, object, nil}
         {:ok, %{"_json" => _not_an_object}, conn} -> {conn, nil, "body_is_not_a_json_object"}
         {:ok, %{} = _empty, conn} -> {conn, %{}, nil}
-        {:error, :too_large, conn} -> {conn, nil, {413, "body_too_large"}}
       end
     rescue
-      Plug.Parsers.RequestTooLargeError -> {conn, nil, {413, "body_too_large"}}
+      Plug.Parsers.RequestTooLargeError -> {close(conn), nil, {413, "body_too_large"}}
       Plug.Parsers.ParseError -> {conn, nil, "body_is_not_a_json_object"}
-      _unreadable in [Plug.BadRequestError, Plug.TimeoutError] -> {conn, nil, "unreadable_body"}
     end
 
-    defp read_input(conn, _json), do: {conn, conn.body_params, nil}
+    @doc false
+    @spec read_given_body(Plug.Conn.t(), keyword()) :: {:ok, binary(), Plug.Conn.t()}
+    def read_given_body(conn, _opts), do: {:ok, conn.private.ehos_contract_body, conn}
+
+    # HTTP/2 has no such header, and a stream needs none.
+    defp close(conn) do
+      if get_http_protocol(conn) in [:"HTTP/1", :"HTTP/1.0", :"HTTP/1.1"],
+        do: put_resp_header(conn, "connection", "close"),
+        else: conn
+    end
 
     @doc false
     @spec decode_query_params(Plug.Conn.t(), [map()], map()) :: {Plug.Conn.t(), map()}
