@@ -189,14 +189,19 @@ defmodule EhosContract.ReadModelTable do
     olds = Enum.map_join(key, ", ", &"OLD.#{identifier(Atom.to_string(&1))}")
     news = Enum.map_join(key, ", ", &"NEW.#{identifier(Atom.to_string(&1))}")
 
-    # Each trigger is dropped before it is created, so that the statements run again on a
-    # recorded table, as when the read model's key changes, and replace its triggers.
+    # The statements run again on a recorded table, as when the read model's key changes:
+    # the column is added only where the record's trigger is not there yet, so that a
+    # column of the same name that the record did not add still fails, and each trigger
+    # is dropped before it is created.
     dropped = for {trigger, _} <- @triggers, do: "DROP TRIGGER IF EXISTS #{trigger} ON #{table}"
 
     record =
       [
-        "ALTER TABLE #{table} ADD COLUMN IF NOT EXISTS ehos_changed_at timestamptz NOT NULL " <>
-          "DEFAULT now()",
+        "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_trigger " <>
+          "WHERE tgrelid = pg_catalog.to_regclass(#{literal(table)}) " <>
+          "AND tgname = 'ehos_contract_changed') THEN " <>
+          "ALTER TABLE #{table} ADD COLUMN ehos_changed_at timestamptz NOT NULL DEFAULT now(); " <>
+          "END IF; END $$",
         "ALTER TABLE #{table} ALTER COLUMN ehos_changed_at SET DEFAULT clock_timestamp()"
       ] ++
         dropped ++

@@ -254,6 +254,18 @@ defmodule EhosContract.ReadModelTablesTest do
       assert Testing.assert_read_model_tables([@rooms]) == :ok
     end
 
+    test "and the record fails over a column ehos_changed_at that the host added" do
+      Repo.query!(
+        ~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY, | <>
+          ~s|ehos_changed_at timestamptz NOT NULL)|
+      )
+
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+
+      assert %Postgrex.Error{postgres: %{code: :duplicate_column}} =
+               catch_error(Enum.each(up, &Repo.query!/1))
+    end
+
     test "and a read model that does not leave needs none" do
       create!()
       assert check() == :ok
