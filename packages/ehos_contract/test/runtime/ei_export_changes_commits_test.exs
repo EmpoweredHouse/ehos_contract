@@ -202,25 +202,20 @@ defmodule EhosContract.EiExportChangesCommitsTest do
       [@view]
     )
 
-    test = self()
-
     holder =
-      Task.async(fn ->
-        Repo.transaction(fn ->
-          Repo.query!(
-            "SELECT 1 FROM ehos_contract_removed_keys WHERE view_table = $1 FOR UPDATE",
-            [@view]
-          )
+      writer(fn test ->
+        Repo.query!(
+          "SELECT 1 FROM ehos_contract_removed_keys WHERE view_table = $1 FOR UPDATE",
+          [@view]
+        )
 
-          send(test, :holding)
-          receive do: (:release -> :ok)
-        end)
+        send(test, :holding)
       end)
 
-    assert_receive :holding
+    assert_receive :holding, @heard
     assert {:ok, %{read_at: read_at}} = export(%{"view" => @view})
     assert read_at != nil
-    send(holder.pid, :release)
+    send(holder.pid, :commit)
     Task.await(holder)
 
     assert Repo.query!(
