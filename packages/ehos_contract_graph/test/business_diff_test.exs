@@ -438,6 +438,98 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
     end
   end
 
+  describe "a rule that is still in force is never written as dropped" do
+    @assigned "constraint:workshop.jobs:command:start_repair:mechanic_assigned"
+    @return "command:workshop.jobs:return_bike"
+
+    test "when a decision's own rule becomes the unit's, and refuses a second decision" do
+      now = "invariant:workshop.jobs:unit:job:mechanic_assigned"
+
+      shared =
+        docs()
+        |> drop("nodes", "constraint", &(&1["id"] == @assigned))
+        |> drop("relations", "refused_on", &(&1["to"] == @assigned))
+        |> add("nodes", "invariant", node(now, "A mechanic is assigned", %{"of" => @job}))
+        |> add("relations", "refused_on", relation("refused_on", @start, now))
+        |> add("relations", "refused_on", relation("refused_on", @return, now))
+
+      assert [part] = diff(docs(), shared)
+      assert part.rules == 1
+
+      assert changes([part]) == [
+               "- Rule changed (Job): **A mechanic is assigned**",
+               "  - Refuses, now also: Hand the bike back"
+             ]
+    end
+
+    test "when its id changes in the code and it refuses one decision more" do
+      renamed = "invariant:workshop.jobs:unit:job:single_booking"
+
+      after_documents =
+        docs()
+        |> Workshop.rename("booked_once", "single_booking")
+        |> add("relations", "refused_on", relation("refused_on", @return, renamed))
+
+      assert changes(diff(docs(), after_documents)) == [
+               "- Rule changed (Job): **A job is booked once**",
+               "  - Refuses, now also: Hand the bike back"
+             ]
+    end
+
+    test "when two decisions had it each, and it is one rule of the unit now" do
+      own = "constraint:workshop.jobs:command:return_bike:mechanic_assigned"
+      now = "invariant:workshop.jobs:unit:job:mechanic_assigned"
+
+      each =
+        docs()
+        |> add("nodes", "constraint", node(own, "A mechanic is assigned", %{"of" => @return}))
+        |> add("relations", "refused_on", relation("refused_on", @return, own))
+
+      shared =
+        docs()
+        |> drop("nodes", "constraint", &(&1["id"] == @assigned))
+        |> drop("relations", "refused_on", &(&1["to"] == @assigned))
+        |> add("nodes", "invariant", node(now, "A mechanic is assigned", %{"of" => @job}))
+        |> add("relations", "refused_on", relation("refused_on", @start, now))
+        |> add("relations", "refused_on", relation("refused_on", @return, now))
+
+      assert diff(each, shared) == []
+    end
+  end
+
+  test "rules newly described stand on a line each" do
+    after_documents =
+      add(
+        docs(),
+        "nodes",
+        "constraint",
+        node(
+          "constraint:workshop.jobs:query:open_jobs:own",
+          "Only one's own; never a colleague's",
+          %{"of" => "query:workshop.jobs:open_jobs"}
+        )
+      )
+
+    before =
+      Enum.map(after_documents, fn doc ->
+        if doc["kind"] == "contract",
+          do: update_in(doc, ["nodes"], &Map.delete(&1, "constraint")),
+          else: doc
+      end)
+
+    assert [part] = diff(before, after_documents)
+
+    assert changes([part]) == [
+             "- Rule (Job): A mechanic is assigned",
+             "  - Refuses: Start the repair.",
+             "- Question: **Open jobs**",
+             "  - Rule: Only bikes not yet returned",
+             "  - Rule: Only one's own; never a colleague's"
+           ]
+
+    assert part.rules == 3
+  end
+
   describe "moves" do
     test "a rule moved to another unit is dropped there and new here" do
       [rule] =

@@ -549,17 +549,19 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           way(ix, relation["on"], relation["phase"]) <> " (#{reaction})"
 
         _policy ->
-          case for(
-                 h <- rels(doc, "handled_by"),
-                 h["to"] == relation["from"],
-                 l = label(ix, h["from"]),
-                 do: l
-               ) do
-            [] -> "by #{reaction}"
-            events -> "when #{Enum.join(events, " or ")} (#{reaction})"
-          end
+          taken(ix, doc, relation["from"], reaction)
       end
     end
+  end
+
+  # What a policy takes before it issues: the events that `handled_by` leads to it.
+  defp taken(ix, doc, policy, reaction) do
+    events =
+      for h <- rels(doc, "handled_by"), h["to"] == policy, l = label(ix, h["from"]), do: l
+
+    if events == [],
+      do: "by #{reaction}",
+      else: "when #{Enum.join(events, " or ")} (#{reaction})"
   end
 
   defp fired(ix, c, command_id) do

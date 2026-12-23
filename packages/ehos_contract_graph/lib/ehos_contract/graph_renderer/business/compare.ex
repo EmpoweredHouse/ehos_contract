@@ -6,7 +6,9 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
   # then by a heading unique on both sides, so a context or process renamed in code compares
   # with itself. An item that went and one that came, of the same kind, in matched scopes,
   # under the same unit or manager and stating the same facts, are one item renamed in code,
-  # and give nothing. Notes (a document missing, calculations not described) are never compared.
+  # and give nothing. A rule that went and one that came under the same unit in the same words are
+  # one rule, whatever each refuses. Notes (a document missing, calculations not described) are
+  # never compared.
   @moduledoc false
 
   alias EhosContract.GraphRenderer.Business.Items.{Item, Scope}
@@ -103,7 +105,8 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     "deadline" => "A run should end within",
     "within" => "Within",
     "or_else" => "Also kept by",
-    "waits_on" => "Waits on"
+    "waits_on" => "Waits on",
+    "examples" => "Examples"
   }
 
   @flags %{
@@ -207,12 +210,14 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     # Units and managers first, so that what is under one renamed in code cancels too.
     {anchors, removed, added} = cancel(removed, added, scope_map, %{}, &(&1 in [:unit, :manager]))
     {anchors, removed, added} = cancel(removed, added, scope_map, anchors, fn _kind -> true end)
+    {restated, removed, added} = restated(removed, added, scope_map, anchors)
     added_keys = MapSet.new(added, &{&1.kind, &1.key})
 
     lines =
       Enum.flat_map(a_items, fn a ->
         cond do
           MapSet.member?(added_keys, {a.kind, a.key}) -> [new_line(a)]
+          same = restated[a.key] -> pair(same.before, same.now, scope_map, anchors, headings)
           b = b_index[{a.kind, a.key}] -> pair(b, a, scope_map, anchors, headings)
           true -> []
         end
@@ -246,6 +251,41 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     r.kind == a.kind and scope_map[r.scope] == a.scope and
       Map.get(anchors, r.anchor, r.anchor) == a.anchor and
       r.facts == a.facts
+  end
+
+  # The rules that went and came under one unit in the same words, by the key of the first that
+  # came: a decision's own rule that is the unit's now, or a rule renamed in code that refuses one
+  # decision more. Each is compared as one rule with all that it refuses, so that a rule still in
+  # force is not written as dropped.
+  defp restated(removed, added, scope_map, anchors) do
+    was =
+      Enum.group_by(
+        rules(removed),
+        &{scope_map[&1.scope], Map.get(anchors, &1.anchor, &1.anchor), &1.facts["label"]}
+      )
+
+    now = Enum.group_by(rules(added), &{&1.scope, &1.anchor, &1.facts["label"]})
+    both = for {same, before} <- was, came = now[same], do: {before, came}
+
+    restated =
+      Map.new(both, fn {before, came} ->
+        {hd(came).key, %{before: one_rule(before), now: one_rule(came)}}
+      end)
+
+    keys = for {before, came} <- both, rule <- before ++ came, into: MapSet.new(), do: rule.key
+
+    left = fn items ->
+      Enum.reject(items, &(&1.kind == :rule and MapSet.member?(keys, &1.key)))
+    end
+
+    {restated, left.(removed), left.(added)}
+  end
+
+  defp rules(items), do: Enum.filter(items, &(&1.kind == :rule))
+
+  defp one_rule([first | _] = rules) do
+    refuses = rules |> Enum.flat_map(& &1.facts["refuses"]) |> Enum.uniq() |> Enum.sort()
+    put_in(first.facts["refuses"], refuses)
   end
 
   # ---- a matched pair --------------------------------------------------------------------------
@@ -410,61 +450,46 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
     full
     |> compared()
-    |> Enum.flat_map(fn item ->
-      case index[{item.kind, item.key}] do
-        nil ->
-          text =
-            if item.style == :para,
-              do: Enum.join(Enum.filter([item.head | item.sub], &is_binary/1), " "),
-              else: item.head
-
-          [
-            line(
-              item,
-              :newly,
-              "#{cap(noun(item))}#{where(item)}: " <> (text || "**#{summary(item)}**"),
-              sub_of(item),
-              item.rules
-            )
-          ]
-
-        known ->
-          facts =
-            for {fact, value} <- Enum.sort(item.facts),
-                empty?(known.facts[fact]),
-                not empty?(value),
-                do: {fact, value}
-
-          case facts do
-            [] ->
-              []
-
-            facts ->
-              sub = for {fact, value} <- facts, do: "#{name(fact)}: #{newly_value(value)}"
-              rules = counted(item) + Enum.sum(for {"rules", value} <- facts, do: map_size(value))
-
-              [
-                line(
-                  item,
-                  :newly,
-                  "#{cap(noun(item))}#{where(item)}: **#{summary(item)}**",
-                  sub,
-                  rules
-                )
-              ]
-          end
-      end
-    end)
+    |> Enum.flat_map(&newly_line(&1, index[{&1.kind, &1.key}]))
     |> Enum.group_by(& &1.scope)
   end
+
+  defp newly_line(item, nil) do
+    text =
+      if item.style == :para,
+        do: Enum.join(Enum.filter([item.head | item.sub], &is_binary/1), " "),
+        else: item.head
+
+    head = "#{cap(noun(item))}#{where(item)}: " <> (text || "**#{summary(item)}**")
+    [line(item, :newly, head, sub_of(item), item.rules)]
+  end
+
+  defp newly_line(item, known) do
+    facts =
+      for {fact, value} <- Enum.sort(item.facts),
+          empty?(known.facts[fact]),
+          not empty?(value),
+          do: {fact, value}
+
+    if facts == [] do
+      []
+    else
+      head = "#{cap(noun(item))}#{where(item)}: **#{summary(item)}**"
+      rules = counted(item) + Enum.sum(for {"rules", value} <- facts, do: map_size(value))
+      [line(item, :newly, head, Enum.flat_map(facts, &newly_fact/1), rules)]
+    end
+  end
+
+  # One line for each rule, as the description writes them.
+  defp newly_fact({"rules", rules}),
+    do: for({_name, label} <- Enum.sort(rules), do: "Rule: #{label}")
+
+  defp newly_fact({fact, value}), do: ["#{name(fact)}: #{newly_value(value)}"]
 
   defp sub_of(%Item{style: :para}), do: []
   defp sub_of(item), do: item.sub
 
   defp empty?(value), do: value in [nil, false, [], %{}]
-
-  defp newly_value(map) when is_map(map),
-    do: map |> Enum.sort() |> Enum.map_join("; ", &elem(&1, 1))
 
   defp newly_value(list) when is_list(list), do: Enum.join(list, "; ")
   defp newly_value(true), do: "yes"
