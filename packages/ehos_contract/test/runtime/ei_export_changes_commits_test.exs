@@ -30,6 +30,7 @@ defmodule EhosContract.EiExportChangesCommitsTest do
 
   @shelf "export_rig.loans:read_model:shelf_list"
   @view "export_rig_shelf_list"
+  @borrowers for i <- 1..4, do: "b-#{i}"
   @clerk Actor.credential("u-clerk", ["export_rig.lend"])
   @reader Actor.credential("recipient-1", ["ehos_export"], %{
             "ehos_export" => %{"view" => [@view]}
@@ -53,6 +54,14 @@ defmodule EhosContract.EiExportChangesCommitsTest do
     on_exit(fn ->
       Repo.delete_all(from(s in SubscriptionRecord, where: s.name == @shelf))
       fresh!()
+
+      # A dispatch commits a data key for its borrower. `Personal.rewrap!/2`, which
+      # `RewrapCommitsTest` runs on this repo, takes every key there and cannot unwrap these.
+      Repo.delete_all(
+        from(k in "ehos_contract_subject_keys",
+          where: k.subject_type == "borrower" and k.subject_id in ^@borrowers
+        )
+      )
     end)
   end
 
@@ -334,7 +343,7 @@ defmodule EhosContract.EiExportChangesCommitsTest do
         %Lend{
           loan_id: "lent-#{n}-#{i}-#{System.unique_integer([:positive])}",
           shelf: Enum.random(1..3),
-          borrower_id: "b-#{Enum.random(1..4)}",
+          borrower_id: Enum.random(@borrowers),
           name: "Anna"
         },
         actor: @clerk
