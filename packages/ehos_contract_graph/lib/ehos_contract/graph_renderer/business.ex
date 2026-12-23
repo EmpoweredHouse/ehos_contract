@@ -71,7 +71,8 @@ defmodule EhosContract.GraphRenderer.Business do
     * a field's name or type;
     * delivery;
     * the order of documents or keys;
-    * an id renamed in code with the same words.
+    * an id renamed in code with the same words, except the id of a domain service: its
+      calculations are then written as dropped and as new.
 
   Neither is a document's shape, which depends on the engine that wrote it and on the schema it
   was pruned to. A node kind, a relation type or a scenario group a document lacks is unknown

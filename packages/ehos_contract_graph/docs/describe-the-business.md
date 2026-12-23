@@ -8,6 +8,18 @@ or to a language model that reads them.
 `EhosContract.GraphRenderer.Business` writes the description. It reads only the documents, so it
 does not need the engine.
 
+![The package writes the graph documents as a description in parts, and compares them with an earlier set to write only what changed for the business.](img/business-flow.svg)
+
+1. `document/2` takes the graph documents of one application, and a budget. "Before you start" says
+   which documents they are.
+2. The result is a list of parts. "Write the description" says how the budget cuts them.
+3. `diff/3` takes the same documents again.
+4. It also takes the documents that you described last. The host keeps them: the package stores
+   nothing.
+5. The result is a list of parts of the same kind. "Say what changed" says what is a change.
+6. Give a new reader all the parts of the description.
+7. After each deployment, give the reader the parts of the change.
+
 ## What the description says
 
 The description says what an owner of the business would say:
@@ -69,7 +81,21 @@ Each part starts with the heading of its scope and one sentence, so it reads alo
 the budget is cut into parts, in order, each as full as the budget allows. A statement is never
 cut. A single statement over the budget is a part of its own, with `over_budget: true`.
 
-Each rule is on a line of its own: a line under "Rules", or a line that starts with "Rule:".
+### What one part holds
+
+A reader that takes a part statement by statement, such as a language model, needs to know where
+each statement starts and ends:
+
+![Each word, rule, promise and decision of a part is one statement; a part counts its words and rules, and explains the words it uses.](img/business-part.svg)
+
+1. A part belongs to one scope: the overview, a bounded context or a process module.
+2. The heading and its sentence are the same in each part of a scope.
+3. A word has its meaning beside it. Under it are the words not to use, and its translations.
+4. Each rule is on a line of its own: a line under "Rules", or a line that starts with "Rule:". A
+   part of a process has promises, under "Promises".
+5. A decision has under it who makes it, when it is done automatically, and what it records. Its
+   line "Examples" shows titles of scenarios. An example is not a rule.
+6. The last section names words. It says nothing new about the business.
 
 A part ends with the words that it uses and does not define, under "Words used here". Each word
 has its translations there. A word without a translation is not in the list. The overview and a
@@ -126,6 +152,9 @@ These are not changes of the business, and give nothing:
 - delivery;
 - the order of the documents or of their keys;
 - an id renamed in the code, when the labels stay the same.
+
+A domain service is an exception. When its id changes in the code, the diff writes each of its
+calculations as new and as dropped. When only its label changes, the diff writes nothing.
 
 ## Documents of different shapes
 
