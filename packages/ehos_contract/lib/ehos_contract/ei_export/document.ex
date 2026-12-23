@@ -55,7 +55,9 @@ defmodule EhosContract.EiExport.Document do
   as EHOS takes it, in the keywords its reader accepts: a leaf that carries
   `x-ehos-pseudonym` leaves as a pseudonym in that domain, which is an application's
   subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
-  nobody typed, one domain for the whole application; a leaf without one leaves as it is. `exit` is `"pseudonym"`
+  nobody typed, one domain for the whole application; a leaf without one leaves as it is. A
+  leaf of free text carries `x-ehos-contract-text: true`, and no other leaf does: a name in
+  it leaves as it is, so the review marks it. `exit` is `"pseudonym"`
   when a leaf of the field carries the marker, `"plain"` otherwise. `personal_allowed`
   says a personal field leaves because the field says so (`ei: :allowed` or
   `ei: :ehos_person`).
@@ -63,7 +65,8 @@ defmodule EhosContract.EiExport.Document do
   **Format.** A hash of what a row of the view is: its fields' names, types, referents,
   pseudonym domains, enum members, nullability and whether each is personal, its key and
   its document form. A
-  label does not move it. Each page the export serves carries it, and a cursor of another
+  label does not move it, nor does `x-ehos-contract-text`: a row has the same bytes either
+  way. Each page the export serves carries it, and a cursor of another
   format is refused, so EHOS compares the two and never computes it.
 
   **For the review.** `untyped_ids` lists every identifier with no referent in an

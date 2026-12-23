@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'The export document `ehos.ei_export/v1` marks each leaf of free text with `x-ehos-contract-text: true`, and no other leaf. Free text is a `:string` that is not a code of the domain and does not leave as a pseudonym. It leaves only with `ei: :allowed`. A name in it leaves as it is, so EHOS shows the mark when a person approves the export. The mark does not change the `format` of a view.'
+time: 2026-12-23T17:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"
