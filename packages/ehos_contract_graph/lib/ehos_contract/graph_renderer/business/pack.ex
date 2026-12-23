@@ -4,13 +4,16 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
   # Each part starts with its scope's header, an H1 and one sentence, and the headings above its
   # first item, so it reads alone. Items go into a part in order until the next would break the
   # budget's bytes or rules (greedy), and an item is never cut: one that alone is over the budget
-  # is a part of its own, marked. Greedy keeps every part before the first changed item, and its
-  # id, when a scope changes.
+  # is a part of its own, marked. Greedy keeps the parts before the first changed item, and their
+  # ids, when a scope changes; but the last of them can change, when the changed item now fits
+  # in it.
   #
   # A part reads alone only with its words. So a part ends with the words of its scope that its
   # statements use and that it does not define itself, each with its translations.
   # The list is last, so that no statement without a heading reads as part of it, and it counts
-  # in the budget's bytes.
+  # in the budget's bytes. It takes half of them at most, and no more than the statements leave: a
+  # list repeated in each part must not be what a description is made of, and a word left out
+  # costs a reader less than a part over the budget.
   @moduledoc false
 
   alias EhosContract.GraphRenderer.Business.Gloss
@@ -29,17 +32,18 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
 
   defp scope_parts(%Scope{} = scope, budget) do
     glossary = Gloss.index(scope.words)
+    words = Map.new(scope.words, &{&1.key, &1.sub})
 
     groups =
       scope.items
       |> Enum.filter(&printed?/1)
-      |> Enum.map(&{&1, Gloss.used(glossary, said(&1)), defined(&1)})
+      |> Enum.map(&{&1, used(&1, glossary), defined(&1, words)})
       |> pack(scope, budget)
 
     count = length(groups)
 
     for {group, index} <- Enum.with_index(groups, 1) do
-      markdown = render(scope, group)
+      markdown = render(scope, group, budget)
       words = Enum.count(group.items, &(&1.kind == :term))
       over? = byte_size(markdown) > budget[:bytes] or group.rules > budget[:rules]
 
@@ -83,29 +87,43 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
   end
 
   defp fits?(group, scope, budget) do
-    list = scope |> words_used(group) |> IO.iodata_length()
+    list = scope |> words_used(group, half(budget)) |> IO.iodata_length()
     group.bytes + list <= budget[:bytes] and group.rules <= budget[:rules]
   end
 
-  defp render(scope, group) do
+  defp render(scope, group, budget) do
     {pieces, _previous} = Enum.map_reduce(group.items, nil, &{piece(&2, &1), &1})
-    IO.iodata_to_binary([header(scope), pieces, words_used(scope, group)])
+    room = min(half(budget), budget[:bytes] - group.bytes)
+    IO.iodata_to_binary([header(scope), pieces, words_used(scope, group, room)])
   end
+
+  defp half(budget), do: div(budget[:bytes], 2)
 
   defp header(%Scope{} = scope), do: "# #{scope.title || scope.heading}\n\n#{scope.frame}\n"
 
-  # The words of the scope that the group uses and does not define, in the scope's order; nothing
-  # when there is none.
-  defp words_used(%Scope{words: words}, group) do
+  # The words of the scope that the group uses and does not define, in the scope's order, each
+  # that fits in what is left of `room` bytes; nothing when there is none.
+  defp words_used(%Scope{words: words}, group, room) do
     keys = MapSet.difference(group.used, group.defined)
 
-    lines =
-      for word <- words, MapSet.member?(keys, word.key) do
-        ["- ", word.head, "\n" | Enum.map(word.sub, &["  - ", &1, "\n"])]
+    {lines, _room} =
+      for word <- words,
+          MapSet.member?(keys, word.key),
+          reduce: {[], room - byte_size(@words_used)} do
+        {lines, room} ->
+          line = ["- ", word.head, "\n" | Enum.map(word.sub, &["  - ", &1, "\n"])]
+          size = IO.iodata_length(line)
+          if size <= room, do: {[line | lines], room - size}, else: {lines, room}
       end
 
-    if lines == [], do: [], else: [@words_used | lines]
+    if lines == [], do: [], else: [@words_used | Enum.reverse(lines)]
   end
+
+  # The words an item uses. A line about a word does not use that word.
+  defp used(%Item{kind: :term, key: key} = item, glossary),
+    do: glossary |> Gloss.used(said(item)) |> MapSet.delete(key)
+
+  defp used(item, glossary), do: Gloss.used(glossary, said(item))
 
   # What an item says, for the words it uses: its headings and its lines. A description leaves out
   # its examples, the titles of test cases. A change does not: there an example is an item, whose
@@ -117,9 +135,12 @@ defmodule EhosContract.GraphRenderer.Business.Pack do
     )
   end
 
-  # The word an item is about: a term, or in a change the line of one.
-  defp defined(%Item{kind: :term, key: key}), do: MapSet.new([key])
-  defp defined(_item), do: MapSet.new()
+  # The word an item defines: the one it is about, when it writes the word's translations too. A
+  # line that says what is new in a word does not.
+  defp defined(%Item{kind: :term, key: key, sub: sub}, words),
+    do: if(Map.get(words, key, []) -- sub == [], do: MapSet.new([key]), else: MapSet.new())
+
+  defp defined(_item, _words), do: MapSet.new()
 
   defp size(previous, item), do: IO.iodata_length(piece(previous, item))
 

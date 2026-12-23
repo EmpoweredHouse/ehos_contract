@@ -497,6 +497,62 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
     end
   end
 
+  describe "the words a change uses" do
+    test "are listed when only something about the word changed, and not for its own line" do
+      avoided =
+        Workshop.update(docs(), "domain", nil, fn domain ->
+          update_in(
+            domain,
+            ["nodes", "context", Access.at(0), "terms", Access.at(0), "avoid"],
+            &(&1 ++ [%{"text" => "Card"}])
+          )
+        end)
+
+      assert [part] = diff(docs(), avoided)
+      assert part.markdown =~ "- Word changed: **Job**\n"
+      refute part.markdown =~ "## Words used here"
+
+      assert [part] = diff(docs(), put_node(avoided, @once, "label", "A job is booked only once"))
+      assert part.markdown =~ "- Word changed: **Job**\n"
+
+      assert String.ends_with?(
+               part.markdown,
+               "- **Job**\n  - In pl: **Zlecenie**: Rower przyjęty do naprawy\n"
+             )
+    end
+
+    test "are not listed for a context that is gone, which nothing defines now" do
+      named =
+        Workshop.update(docs(), "domain", nil, fn domain ->
+          update_in(domain, ["nodes", "context"], fn contexts ->
+            Enum.map(contexts, fn context ->
+              Map.put(context, "terms", [
+                %{
+                  "text" => "Application",
+                  "definition" => nil,
+                  "avoid" => [],
+                  "translations" => [%{"language" => "pl", "text" => "Wniosek", "avoid" => []}]
+                }
+              ])
+            end)
+          end)
+        end)
+
+      gone =
+        Workshop.update(named, "domain", nil, fn domain ->
+          update_in(domain, ["nodes", "context"], &Enum.take(&1, 1))
+        end)
+
+      part = Enum.find(diff(named, gone), &(&1.markdown =~ "It is no longer part"))
+      refute part.markdown =~ "Wniosek"
+    end
+  end
+
+  test "a text only wrapped anew is no change" do
+    wrapped = put_node(docs(), @once, "label", "A job\n  is booked once\n")
+    assert diff(docs(), wrapped) == []
+  end
+
   test "rules newly described stand on a line each" do
     after_documents =
       add(

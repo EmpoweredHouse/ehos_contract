@@ -9,8 +9,13 @@ defmodule EhosContract.GraphRenderer.Business.Gloss do
   # at the start. The guess knows no language. It takes "dętkę" for "Dętka" and "jobs" for "Job".
   # It misses a form that changes its stem ("zjeżdża" for "Zjazd"), and it takes a word for
   # another that starts alike ("rowek" for "Rower"). A miss leaves a part without a line it could
-  # have had; a wrong match adds a line the part does not need.
+  # have had; a wrong match adds a line the part does not need. It splits a text at what is
+  # neither a letter nor a digit, so a language that puts no space between words finds few uses.
+  # A term of more than eight words is not looked for: a statement seldom repeats one, and the
+  # work of looking grows with the words of the term times those of the text.
   @moduledoc false
+
+  @longest 8
 
   # A word of a text, cut into its letters, and how many they are.
   @typep token :: {[String.grapheme()], non_neg_integer()}
@@ -21,7 +26,13 @@ defmodule EhosContract.GraphRenderer.Business.Gloss do
   @doc "The index of `words`, which `used/2` reads for each statement of their scope."
   @spec index([%{key: term(), text: String.t()}]) :: index()
   def index(words),
-    do: for(word <- words, term = tokens(word.text), term != [], do: {word.key, term})
+    do:
+      for(
+        word <- words,
+        term = tokens(word.text),
+        length(term) in 1..@longest,
+        do: {word.key, term}
+      )
 
   @doc "The keys of the words in `index` that `lines` use."
   @spec used(index(), [String.t()]) :: MapSet.t()
@@ -34,7 +45,9 @@ defmodule EhosContract.GraphRenderer.Business.Gloss do
   end
 
   defp tokens(text) do
-    for word <- text |> String.downcase() |> String.split(~r/[^\p{L}\p{N}]+/u, trim: true) do
+    text = text |> String.normalize(:nfc) |> String.downcase()
+
+    for word <- String.split(text, ~r/[^\p{L}\p{M}\p{N}]+/u, trim: true) do
       letters = String.graphemes(word)
       {letters, length(letters)}
     end

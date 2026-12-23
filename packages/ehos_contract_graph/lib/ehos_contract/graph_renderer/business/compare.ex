@@ -154,7 +154,8 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
           head: "It is no longer part of the application."
         }
 
-        changed(scope, [item])
+        # Without its words: no other part of the description defines them any more.
+        changed(%{scope | words: []}, [item])
       end
 
     kept ++ removed

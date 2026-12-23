@@ -1,9 +1,12 @@
 defmodule EhosContract.GraphRenderer.Business.Set do
   # The documents of one application, checked and keyed: its domain document, and its contract
-  # and process documents by their names (#807).
+  # and process documents by their names (#807). Each text of them is on one line here, because
+  # one line is one statement: a label that holds a line break must not become a second rule, or
+  # a heading. A text that was only wrapped anew is then no change either.
   @moduledoc false
 
   @schema "ehos_contract.graph.v1"
+  @line_breaks ["\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"]
 
   defstruct [:domain, contracts: %{}, processes: %{}]
 
@@ -17,7 +20,7 @@ defmodule EhosContract.GraphRenderer.Business.Set do
   @spec new!([map()]) :: t()
   def new!(documents) when is_list(documents) do
     Enum.each(documents, &schema!/1)
-    by_kind = Enum.group_by(documents, & &1["kind"])
+    by_kind = documents |> one_line() |> Enum.group_by(& &1["kind"])
 
     domain =
       case Map.get(by_kind, "domain", []) do
@@ -29,7 +32,7 @@ defmodule EhosContract.GraphRenderer.Business.Set do
 
         [first, second | _] ->
           raise ArgumentError,
-                "two domain documents, of #{inspect(first["domain"])} and #{inspect(second["domain"])}: " <>
+                "two domain documents, of #{shown(first["domain"])} and #{shown(second["domain"])}: " <>
                   "exactly one is needed"
       end
 
@@ -41,7 +44,34 @@ defmodule EhosContract.GraphRenderer.Business.Set do
   end
 
   def new!(other),
-    do: raise(ArgumentError, "expected a list of graph.v1 documents, got: #{inspect(other)}")
+    do: raise(ArgumentError, "expected a list of graph.v1 documents, got: #{shown(other)}")
+
+  @doc """
+  A value as a message names it: a short text, a number or an atom as it is, and of any other
+  only its kind. A message goes to a log, and a document holds what an application says of itself.
+  """
+  @spec shown(term()) :: String.t()
+  def shown(value) when is_binary(value), do: inspect(value, printable_limit: 80)
+  def shown(value) when is_number(value) or is_atom(value), do: inspect(value)
+  def shown(value) when is_map(value), do: "a map"
+  def shown(value) when is_list(value), do: "a list"
+  def shown(_value), do: "another kind of value"
+
+  defp one_line(text) when is_binary(text) do
+    if String.contains?(text, @line_breaks) do
+      text
+      |> String.split(@line_breaks)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join(" ")
+    else
+      text
+    end
+  end
+
+  defp one_line(list) when is_list(list), do: Enum.map(list, &one_line/1)
+  defp one_line(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, one_line(v)} end)
+  defp one_line(value), do: value
 
   defp schema!(%{"schema" => @schema}), do: :ok
 
@@ -49,14 +79,14 @@ defmodule EhosContract.GraphRenderer.Business.Set do
     do:
       raise(
         ArgumentError,
-        "a document of the schema #{inspect(schema)}: this package reads #{@schema} only"
+        "a document of the schema #{shown(schema)}: this package reads #{@schema} only"
       )
 
   defp schema!(other),
     do:
       raise(
         ArgumentError,
-        "expected a graph.v1 document as a map with a schema, got: #{inspect(other, limit: 5)}"
+        "expected a graph.v1 document as a map with a schema, got: #{shown(other)}"
       )
 
   defp keyed(documents, kind, domain) do
@@ -65,12 +95,12 @@ defmodule EhosContract.GraphRenderer.Business.Set do
 
       if document["domain"] != domain["domain"] do
         raise ArgumentError,
-              "the #{kind} document of #{inspect(name)} belongs to the domain #{inspect(document["domain"])}, " <>
-                "not to #{inspect(domain["domain"])}"
+              "the #{kind} document of #{shown(name)} belongs to the domain #{shown(document["domain"])}, " <>
+                "not to #{shown(domain["domain"])}"
       end
 
       if Map.has_key?(acc, name),
-        do: raise(ArgumentError, "two documents of the #{kind} #{inspect(name)}")
+        do: raise(ArgumentError, "two documents of the #{kind} #{shown(name)}")
 
       Map.put(acc, name, document)
     end)

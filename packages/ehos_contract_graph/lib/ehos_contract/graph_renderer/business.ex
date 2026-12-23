@@ -33,15 +33,18 @@ defmodule EhosContract.GraphRenderer.Business do
 
   A scope over the budget is cut into parts, in order, each as full as the budget allows, and
   each part repeats its scope's header and the headings above its first statement, so it reads
-  alone. A part's id is a hash of its Markdown: the same text always has the same id, and the
-  parts of a scope before the first statement that changed keep theirs.
+  alone. A part's id is a hash of its Markdown: the same text always has the same id. When a
+  statement changes, the parts of its scope before it keep their ids; only the last of them can
+  change too, when the statement now fits in it.
 
   A part that uses a word of its scope and does not define it ends with the word and its
   translations, under "Words used here", so that a reader who takes one part at a time names a
   thing as the client does. A word without a translation is not listed. The overview and a
   process use the words of every context. An inflected form of a word counts as a use of it:
-  that is a guess from the letters, in any language. When a translation changes, each part that
-  has the word gets a new id.
+  that is a guess from the letters, and it needs spaces between words. A word in the title of a
+  part or of an example does not count. The list takes half of the budget's bytes at most, and a
+  word that does not fit is left out. When a translation changes, each part that lists the word
+  gets a new id.
 
   A part also says how many rules it holds (`:rules`) and how many words it defines (`:words`),
   so that a reader can check that it took them all.
@@ -51,6 +54,15 @@ defmodule EhosContract.GraphRenderer.Business do
   `[rules: pos_integer(), bytes: pos_integer()]`: the most rule statements, and the most bytes
   of Markdown, in one part. Both are required. A single statement over the budget is a part of
   its own, marked `over_budget: true`; nothing is dropped.
+
+  ## Whose text it is
+
+  The text is the application's own. Labels, definitions and descriptions are written as the
+  documents have them, each on one line, and Markdown or HTML in them is not escaped. A host
+  that shows a part to a person turns raw HTML and remote images off. A host that gives a part
+  to a language model gives it as data, not as instructions. A host that does not trust an
+  application checks its documents against `EhosContract.GraphRenderer.schema_path/0` first, and
+  limits their size.
 
   ## The diff
 
@@ -71,8 +83,9 @@ defmodule EhosContract.GraphRenderer.Business do
     * a field's name or type;
     * delivery;
     * the order of documents or keys;
-    * an id renamed in code with the same words, except the id of a domain service: its
-      calculations are then written as dropped and as new.
+    * an id renamed in code with the same words, except the id of a domain service, which holds
+      the name of its contract: its calculations are then written as dropped and as new;
+    * a label or a description only wrapped on other lines.
 
   Neither is a document's shape, which depends on the engine that wrote it and on the schema it
   was pruned to. A node kind, a relation type or a scenario group a document lacks is unknown
@@ -142,8 +155,8 @@ defmodule EhosContract.GraphRenderer.Business do
 
     if before.domain["domain"] != full.domain["domain"] do
       raise ArgumentError,
-            "the two sets are of different domains, #{inspect(before.domain["domain"])} and " <>
-              "#{inspect(full.domain["domain"])}"
+            "the two sets are of different domains, #{Set.shown(before.domain["domain"])} and " <>
+              "#{Set.shown(full.domain["domain"])}"
     end
 
     {before, after_set} = Shape.common(before, full)
@@ -162,7 +175,13 @@ defmodule EhosContract.GraphRenderer.Business do
     else
       _invalid ->
         raise ArgumentError,
-              "a budget is [rules: pos_integer, bytes: pos_integer], got: #{inspect(budget)}"
+              "a budget is [rules: pos_integer, bytes: pos_integer], got: #{got(budget)}"
     end
+  end
+
+  defp got(budget) do
+    if Keyword.keyword?(budget),
+      do: "rules: #{Set.shown(budget[:rules])}, bytes: #{Set.shown(budget[:bytes])}",
+      else: Set.shown(budget)
   end
 end

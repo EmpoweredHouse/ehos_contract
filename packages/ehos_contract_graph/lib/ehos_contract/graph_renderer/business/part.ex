@@ -7,7 +7,8 @@ defmodule EhosContract.GraphRenderer.Business.Part do
   return a list of parts. Each has these fields:
 
     * `:id`: 16 lowercase hexadecimal characters, the start of the SHA-256 of `:markdown`. The same
-      Markdown always has the same id. When two parts of one result have the same Markdown, the
+      Markdown always has the same id, in another application too: name a part by its application
+      and its id. When two parts of one result have the same Markdown, the
       later one gets `-2`, the next `-3`, in the order of the list.
     * `:scope`: `:domain` for the application as a whole, `:context` for a bounded context,
       `:process` for a process module.

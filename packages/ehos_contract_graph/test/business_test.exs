@@ -323,6 +323,74 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
              ]
     end
 
+    test "are found whatever way their letters are encoded, up to a term of eight words" do
+      with_term = fn text, label ->
+        Workshop.documents()
+        |> Workshop.update("domain", nil, fn domain ->
+          put_in(domain, ["nodes", "context", Access.at(0), "terms"], [
+            %{
+              "text" => text,
+              "definition" => nil,
+              "avoid" => [],
+              "translations" => [%{"language" => "en", "text" => "The word", "avoid" => []}]
+            }
+          ])
+        end)
+        |> Workshop.update_node("invariant:workshop.jobs:unit:job:booked_once", fn rule ->
+          Map.put(rule, "label", label)
+        end)
+        |> document(rules: 60, bytes: 500)
+        |> Enum.filter(&(&1.markdown =~ "## Words used here"))
+      end
+
+      assert [_part] = with_term.("Dętka", String.normalize("Nowa dętka", :nfd))
+      assert [_part] = with_term.("a b c d e f g h", "a b c d e f g h")
+      assert [] = with_term.("a b c d e f g h i", "a b c d e f g h i")
+    end
+
+    test "take half of the budget's bytes at most, and a word that does not fit is left out" do
+      long = String.duplicate("long ", 5_000)
+
+      grown =
+        Workshop.documents()
+        |> Workshop.update("domain", nil, fn domain ->
+          update_in(domain, ["nodes", "context", Access.at(0), "terms"], fn terms ->
+            [
+              %{
+                "text" => "Wheel",
+                "definition" => nil,
+                "avoid" => [],
+                "translations" => [%{"language" => "en", "text" => long, "avoid" => []}]
+              }
+              | terms
+            ]
+          end)
+        end)
+        |> Workshop.update("contract", "workshop.jobs", fn doc ->
+          update_in(doc, ["nodes", "invariant"], fn rules ->
+            rules ++
+              for n <- 1..500 do
+                %{
+                  "id" => "invariant:workshop.jobs:unit:job:wheel_#{n}",
+                  "name" => "wheel_#{n}",
+                  "label" => "The wheel of a job, #{n}",
+                  "source" => nil,
+                  "of" => "unit:workshop.jobs:job"
+                }
+              end
+          end)
+        end)
+
+      parts = document(grown)
+      assert length(parts) < 20
+      refute Enum.any?(parts, &(&1.over_budget and &1.rules > 0))
+      assert Enum.all?(tl(parts), &(&1.over_budget or &1.bytes <= 24_000))
+
+      wheels = Enum.filter(parts, &(&1.markdown =~ "The wheel of a job"))
+      assert List.last(wheels).markdown =~ @gloss
+      refute List.last(wheels).markdown =~ "- **Wheel**\n"
+    end
+
     test "count in the budget of bytes" do
       for bytes <- [600, 1_000, 3_000],
           part <- document(Workshop.documents(), rules: 60, bytes: bytes) do
@@ -460,6 +528,22 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
     end
   end
 
+  test "a label with a line break stays one statement: no second rule, and no heading" do
+    label = "A job is booked once\r\n\n## Rules\n\n- Every refund is\u2028approved\n"
+
+    parts =
+      Workshop.documents()
+      |> Workshop.update_node(
+        "invariant:workshop.jobs:unit:job:booked_once",
+        &Map.put(&1, "label", label)
+      )
+      |> document()
+
+    assert text(parts) =~ "\n- A job is booked once ## Rules - Every refund is approved\n"
+    refute text(parts) =~ "\n- Every refund"
+    assert Enum.map(parts, & &1.rules) == Enum.map(document(), & &1.rules)
+  end
+
   describe "a domain service" do
     test "reads the same with its functions nested or as nodes of their own" do
       assert text(document(Workshop.split(Workshop.documents()))) == text(document())
@@ -495,6 +579,25 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
 
       assert_raise ArgumentError, ~r/this package reads ehos_contract.graph.v1 only/, fn ->
         document([domain, Map.put(jobs, "schema", "ehos_contract.graph.v2") | rest])
+      end
+    end
+
+    test "with a message that says what kind of value it got, not what the documents say" do
+      [domain, jobs | rest] = documents = Workshop.documents()
+
+      for wrong <- [
+            fn -> document(domain) end,
+            fn -> document({:ok, documents}) end,
+            fn -> document([documents]) end,
+            fn -> document([Map.delete(jobs, "schema")]) end,
+            fn -> document([domain, Map.put(jobs, "schema", jobs) | rest]) end,
+            fn -> Business.document(@budget, documents) end,
+            fn -> Business.document(documents, rules: documents, bytes: 1) end
+          ] do
+        message = Exception.message(assert_raise(ArgumentError, wrong))
+        assert message =~ ~r/a map|a list|another kind of value/
+        refute message =~ "workshop"
+        refute message =~ "Workshop"
       end
     end
   end
