@@ -102,6 +102,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     "events" => "Events",
     "accountable" => "Accountable",
     "deadline" => "A run should end within",
+    "course" => "What must happen",
     "within" => "Within",
     "or_else" => "Also kept by",
     "waits_on" => "Waits on",
@@ -262,12 +263,12 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
       r.facts == a.facts
   end
 
-  # The rules of one unit in the same words are one rule for a reader, who sees no id. So where one
-  # of them went or came and the words stand on both sides, they are compared as one, with all that
-  # they refuse: a decision's own rule that is the unit's now, a rule renamed in code that refuses
-  # one decision more, one of two decisions that no longer has the rule. A rule still in force is
-  # then never written as dropped. Answers the pairs by the key of the first that is there now,
-  # what is left of `removed` and `added`, and the keys of the rules these pairs speak for.
+  # The rules of one unit in the same words are one rule for a reader, who sees no id. So where the
+  # words stand on both sides, they are compared as one, with all that they refuse: a decision's own
+  # rule that is the unit's now, a rule renamed in code that refuses one decision more, one of two
+  # decisions that no longer has the rule, two rules that swap their decisions. A rule still in
+  # force is then never written as dropped. Answers the pairs by the key of the first that is there
+  # now, what is left of `removed` and `added`, and the keys of the rules these pairs speak for.
   defp restated(b_items, a_items, removed, added, scope_map, anchors) do
     was =
       Map.new(rules(b_items), fn rule ->
@@ -286,10 +287,21 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
       |> Enum.filter(&(Map.get(now, &1.key, was[&1.key]) == was[&1.key]))
       |> Enum.group_by(&was[&1.key])
 
+    here? = &(Map.get(was, &1.key, &2) == &2)
+
+    # A rule that came to these words from others, or from another unit, has a line of its own too.
+    # So it counts here only where a rule of the group went or is new: one that went may live on in
+    # it.
+    counted = fn same, went, came ->
+      if Enum.any?(went ++ came, &MapSet.member?(left, &1.key)),
+        do: came,
+        else: Enum.filter(came, &here?.(&1, same))
+    end
+
     groups =
       for {same, came} <- Enum.group_by(rules(a_items), &now[&1.key]),
           went = before[same],
-          Enum.any?(went ++ came, &MapSet.member?(left, &1.key)),
+          [_ | _] = came <- [counted.(same, went, came)],
           do: {same, went, came}
 
     pairs =
@@ -300,7 +312,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     settled =
       for {same, went, came} <- groups,
           rule <- went ++ came,
-          Map.get(was, rule.key, same) == same,
+          here?.(rule, same),
           into: MapSet.new(),
           do: rule.key
 
@@ -356,6 +368,10 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
   defp phrases("label", old, _new), do: ["Was called #{old}"]
   defp phrases("text", old, _new), do: ["Was: #{old}"]
+
+  # A promise that got a label, or lost it: what must happen stood in its text on the other side.
+  defp phrases("course", nil, new), do: ["What must happen: #{new}"]
+  defp phrases("course", _old, nil), do: []
 
   defp phrases(fact, _old, new) when is_map_key(@flags, fact) do
     {yes, no} = @flags[fact]
@@ -433,7 +449,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
       line(
         a,
         :own,
-        "New #{noun(a)}#{where(a)}: " <> (a.head || "**#{summary(a)}**"),
+        "New #{noun(a)}#{where(a)}: " <> named(a),
         a.sub,
         a.rules
       )
@@ -485,9 +501,9 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     text =
       if item.style == :para,
         do: Enum.join(Enum.filter([item.head | item.sub], &is_binary/1), " "),
-        else: item.head
+        else: named(item)
 
-    head = "#{cap(noun(item))}#{where(item)}: " <> (text || "**#{summary(item)}**")
+    head = "#{cap(noun(item))}#{where(item)}: " <> text
     [line(item, :newly, head, sub_of(item), item.rules)]
   end
 
@@ -535,6 +551,11 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
   defp summary(%Item{facts: %{"text" => text}}) when is_binary(text), do: text
   defp summary(%Item{head: head}) when is_binary(head), do: String.replace(head, "**", "")
   defp summary(item), do: noun(item)
+
+  # What a new item says, with its name. A manager's name is the heading above it in a description,
+  # and a change writes no such heading.
+  defp named(%Item{kind: :manager} = item), do: "**#{summary(item)}**. #{item.head}"
+  defp named(item), do: item.head || "**#{summary(item)}**"
 
   defp lines(lines), do: Enum.filter(lines, &is_binary/1)
 end

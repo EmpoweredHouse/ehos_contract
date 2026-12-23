@@ -171,6 +171,21 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
     end
   end
 
+  test "a process manager newly described has its name" do
+    unknown =
+      Workshop.update(
+        docs(),
+        "contract",
+        @jobs,
+        &update_in(&1["nodes"], fn nodes -> Map.delete(nodes, "process_manager") end)
+      )
+
+    assert ("- Process manager: **Collection chase**. " <>
+              "A run starts when Job booked and ends when Bike returned") in changes(
+             diff(unknown, docs())
+           )
+  end
+
   describe "each change alone gives its line" do
     test "a rule reworded, new or dropped" do
       # The rule's own line says which decisions it refuses, so no decision changes with it.
@@ -389,6 +404,55 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
              ]
     end
 
+    test "what opens or keeps a promise, whether or not the promise has a label" do
+      promise = "promise:workshop.repair:returned_within_a_week"
+
+      opened_by = fn documents, event ->
+        opens = [relation("opens", "event:workshop.jobs:" <> event, promise)]
+
+        Workshop.update(
+          documents,
+          "process",
+          "workshop.repair",
+          &put_in(&1, ["relations", "opens"], opens)
+        )
+      end
+
+      assert changes(diff(docs(), opened_by.(docs(), "repair_started"))) == [
+               "- Promise changed: **Once Repair started, then Bike returned**",
+               "  - Was: Once Job booked, then Bike returned"
+             ]
+
+      labelled = put_node(docs(), promise, "label", "The bike goes back in time")
+
+      assert changes(diff(labelled, opened_by.(labelled, "repair_started"))) == [
+               "- Promise changed: **The bike goes back in time**",
+               "  - What must happen now: Once Repair started, then Bike returned " <>
+                 "(was: Once Job booked, then Bike returned)"
+             ]
+
+      assert changes(diff(docs(), labelled)) == [
+               "- Promise changed: **The bike goes back in time**",
+               "  - What must happen: Once Job booked, then Bike returned",
+               "  - Was: Once Job booked, then Bike returned"
+             ]
+    end
+
+    test "a process manager new or dropped, by its name" do
+      chase = "process_manager:workshop.jobs:deposit_chase"
+
+      chased =
+        docs()
+        |> add("nodes", "process_manager", node(chase, "Deposit chase", %{"state" => []}))
+        |> add("relations", "starts", relation("starts", "event:workshop.jobs:job_booked", chase))
+
+      assert changes(diff(docs(), chased)) == [
+               "- New process manager: **Deposit chase**. A run starts when Job booked"
+             ]
+
+      assert changes(diff(chased, docs())) == ["- Process manager dropped: Deposit chase"]
+    end
+
     test "a deadline given to a process that had none" do
       none =
         Workshop.update(docs(), "process", "workshop.repair", fn doc ->
@@ -544,6 +608,111 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       changed = changes(diff(docs(), swapped))
       assert "- Rule reworded (Job): A job has one bike — was: A job is booked once" in changed
       assert "- New rule (Job): A job is booked once" in changed
+    end
+  end
+
+  describe "two rules of one unit in the same words are one rule" do
+    @one "invariant:workshop.jobs:unit:job:key_in_box"
+    @two "invariant:workshop.jobs:unit:job:key_in_the_box"
+
+    # The workshop with both rules, each with the decisions it refuses.
+    defp keys(one, two) do
+      both =
+        for id <- [@one, @two], reduce: docs() do
+          documents ->
+            add(
+              documents,
+              "nodes",
+              "invariant",
+              node(id, "The key is in the box", %{"of" => @job})
+            )
+        end
+
+      for {id, refused} <- [{@one, one}, {@two, two}], decision <- refused, reduce: both do
+        documents ->
+          add(documents, "relations", "refused_on", relation("refused_on", decision, id))
+      end
+    end
+
+    test "when they swap what they refuse, or one takes over what the other refused" do
+      assert diff(keys([@start], [@return]), keys([@return], [@start])) == []
+      assert diff(keys([@start, @return], [@return]), keys([@return], [@start, @return])) == []
+      assert diff(keys([@start, @return], []), keys([@start], [@return])) == []
+    end
+
+    test "when a decision is refused by neither any more, or by one of them now" do
+      assert [part] = diff(keys([@start], [@return]), keys([], [@return]))
+      assert part.rules == 1
+
+      assert changes([part]) == [
+               "- Rule changed (Job): **The key is in the box**",
+               "  - Refuses, no longer: Start the repair"
+             ]
+
+      assert changes(diff(keys([], [@return]), keys([@start], [@return]))) == [
+               "- Rule changed (Job): **The key is in the box**",
+               "  - Refuses, now also: Start the repair"
+             ]
+    end
+
+    test "but one that moves beside the other, or takes its words, has a line of its own alone" do
+      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
+      here = keys([@start], [@return]) |> add("nodes", "unit", bay)
+      apart = put_node(here, @two, "of", bay["id"])
+
+      assert changes(diff(apart, here)) == [
+               "- Rule changed (Job): **The key is in the box**",
+               "  - Moved from Work bay"
+             ]
+
+      other = put_node(here, @two, "label", "The key hangs on the board")
+
+      assert changes(diff(other, here)) == [
+               "- Rule reworded (Job): The key is in the box — was: The key hangs on the board"
+             ]
+    end
+
+    test "nor changed when they are renamed in code" do
+      swapped = keys([@return], [@start])
+
+      assert diff(keys([@start], [@return]), Workshop.rename(swapped, "key_in_", "box_key_")) ==
+               []
+
+      # The contract's new name still gives lines about its calculations.
+      moved = diff(keys([@start], [@return]), Workshop.rename(swapped, @jobs, "workshop.bikes"))
+      refute text(moved) =~ "The key is in the box"
+    end
+
+    # No engine writes such an id, and the schema allows it.
+    test "nor does a rule with the id of a unit stop the change" do
+      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
+      units = add(docs(), "nodes", "unit", bay)
+
+      rules = fn list ->
+        for {id, unit, label} <- list, reduce: units do
+          documents -> add(documents, "nodes", "invariant", node(id, label, %{"of" => unit}))
+        end
+      end
+
+      board = "The key hangs on the board"
+
+      before =
+        rules.([
+          {@one, @job, "The key is in the box"},
+          {@job, @job, board},
+          {"k", bay["id"], "The bay is free"}
+        ])
+
+      now =
+        rules.([
+          {@two, @job, "The key is in the box"},
+          {bay["id"], @job, board},
+          {"k", bay["id"], "The key is in the box"}
+        ])
+
+      assert changes(diff(before, now)) == [
+               "- Rule reworded (Work bay): The key is in the box — was: The bay is free"
+             ]
     end
   end
 

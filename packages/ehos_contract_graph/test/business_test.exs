@@ -200,6 +200,32 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
                "- Once Job booked, then Bike returned, within 7 days (not yet confirmed by the owner)"
     end
 
+    test "a promise with a label of its own, and what must happen" do
+      labelled =
+        Workshop.update_node(
+          Workshop.documents(),
+          "promise:workshop.repair:returned_within_a_week",
+          &Map.put(&1, "label", "The bike goes back in time")
+        )
+
+      assert text(document(labelled)) =~
+               "- The bike goes back in time, within 7 days (not yet confirmed by the owner)\n" <>
+                 "  - Once Job booked, then Bike returned.\n"
+    end
+
+    test "a promise whose label is no text by its events alone, whatever decoder read it" do
+      for none <- [:null, "", 5, ["a text of the document"]] do
+        unlabelled =
+          Workshop.update_node(
+            Workshop.documents(),
+            "promise:workshop.repair:returned_within_a_week",
+            &Map.put(&1, "label", none)
+          )
+
+        assert document(unlabelled) == document()
+      end
+    end
+
     test "a promise's other event as one that keeps it, inside its window if it has one" do
       kept = kept_by_a_note(Workshop.documents())
 

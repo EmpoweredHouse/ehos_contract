@@ -994,14 +994,11 @@ defmodule EhosContract.GraphRenderer.Business.Items do
 
     waits = for r <- rels(doc, "waits_on"), r["from"] == id, l = label(ix, r["to"]), do: l
 
-    text =
-      case promise["label"] do
-        label when is_binary(label) ->
-          label
-
-        _none ->
-          "Once #{Enum.join(to.("opens"), " or ")}, then #{Enum.join(to.("fulfils"), " or ")}"
-      end
+    # No engine writes a promise's label yet, though the schema has one. A label alone does not
+    # say what must happen, so it is written beside it.
+    course = "Once #{Enum.join(to.("opens"), " or ")}, then #{Enum.join(to.("fulfils"), " or ")}"
+    label = if is_binary(promise["label"]) and promise["label"] != "", do: promise["label"]
+    text = label || course
 
     item(
       kind: :promise,
@@ -1013,11 +1010,13 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           if(promise["unverified"], do: " (not yet confirmed by the owner)", else: ""),
       sub:
         lines([
+          label && course <> ".",
           list(kept_by, or_else, ", ", "."),
           list("It waits on: ", waits, ", ", ".")
         ]),
       facts: %{
         "text" => text,
+        "course" => label && course,
         "within" => within || nil,
         "unverified" => promise["unverified"] == true,
         "or_else" => set(or_else),

@@ -113,7 +113,8 @@ words, and it does not look for a term of more than eight words.
 
 A part has two counts. `rules` is the number of rules it holds, and a promise counts as a rule.
 `words` is the number of words it defines. A reader that must take each one can check its work
-against them.
+against them. In a change, `words` is the number of lines about a word. Such a line says what
+changed, and it does not always repeat the definition.
 
 ## Before you give the text to a reader
 
