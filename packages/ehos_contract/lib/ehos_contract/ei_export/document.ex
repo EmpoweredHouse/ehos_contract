@@ -90,8 +90,9 @@ defmodule EhosContract.EiExport.Document do
   The document of `domain`, a module or a model, over `contracts`, modules or models:
   those of the domain are read, any other is left out.
 
-  Raises `ArgumentError` when a label, a title or a context's name holds a control or
-  an invisible character, which EHOS refuses in a document it shows in a review.
+  Raises `ArgumentError` when a read model leaves and a label, a title or a context's name
+  holds a control or an invisible character, which EHOS refuses in a document it shows in a
+  review. A document where no read model leaves is not checked: EHOS gets no such document.
   """
   @spec build(module() | map(), [module() | map()]) :: map()
   def build(domain, contracts) do
@@ -115,7 +116,7 @@ defmodule EhosContract.EiExport.Document do
       "unit_ids" => Enum.flat_map(exportable, & &1.unit_ids) |> Enum.map(&listed/1)
     }
 
-    visible!(document)
+    if exportable != [], do: visible!(document)
     document
   end
 

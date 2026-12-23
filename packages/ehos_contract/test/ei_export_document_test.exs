@@ -262,6 +262,17 @@ defmodule EhosContract.EiExportDocumentTest do
     end
   end
 
+  test "a label with an invisible character is refused only where a read model leaves" do
+    domain = put_in(@domain, [:entities, Access.at(1), :label], "Bran\u200Bch")
+    blocked = contract([read_model(fields(), ei: :blocked)])
+
+    refute Document.leaves?(Document.build(domain, [blocked]))
+
+    assert_raise ArgumentError, ~r/an invisible character: entity branch$/, fn ->
+      Document.build(domain, [contract([read_model(fields())])])
+    end
+  end
+
   test "the document holds to its JSON Schema, a view that does not leave as well" do
     schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
 
