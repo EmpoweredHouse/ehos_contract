@@ -151,8 +151,8 @@ its last read, and the keys of the rows that left the view.
 2. The first page waits, for up to 2 seconds, until no other transaction is writing to the table.
    It never makes a writer wait. Then it gives the time of the clock as `read_at`. Each page of one
    read gives the same `read_at`.
-3. The first page records that it gave out `read_at`. It also deletes the keys of the rows that
-   left the table more than 14 days ago.
+3. The first page records that it gave out `read_at`. It also deletes up to 10,000 keys of the
+   rows that left the table more than 14 days ago.
 4. Each page holds rows in key order. For the next page, the reader sends only the `cursor`. The
    cursor carries the date.
 5. A projection, or a person in SQL, writes a row. The database dates the row with the time of the
@@ -187,9 +187,11 @@ A change that commits while the read runs is in that read or in the next one.
 A read by changes gets `503 not_ready` with the state `busy` in the last case. The reader asks
 again later, and loses nothing: its date stays where it was.
 
-The application keeps the key of a removed row for 14 days. A writer that turns the triggers off,
-such as `pg_restore --disable-triggers`, writes no dates. Read the view whole from time to time to
-take what such a writer changed.
+The application keeps the key of a removed row for at least 14 days. The first page of each read
+deletes up to 10,000 of the older keys, so a view that nobody reads keeps all its keys.
+
+A writer that turns the triggers off, such as `pg_restore --disable-triggers`, writes no dates.
+Read the view whole from time to time to take what such a writer changed.
 
 ## What does the export document say?
 

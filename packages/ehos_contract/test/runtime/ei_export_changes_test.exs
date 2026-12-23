@@ -308,4 +308,30 @@ defmodule EhosContract.EiExportChangesTest do
     [begins_at, _last] = record()
     assert DateTime.diff(elem(DateTime.from_iso8601(given), 1), begins_at, :day) == 14
   end
+
+  test "the first page deletes at most 10,000 of the old keys, so a long backlog drains over reads" do
+    lend("loan-1", 1)
+
+    Repo.query!(
+      """
+      INSERT INTO ehos_contract_removed_keys (view_table, key, removed_at)
+      SELECT $1, jsonb_build_object('shelf', 9, 'loan_id', 'old-' || i),
+             clock_timestamp() - interval '15 days'
+      FROM generate_series(1, 10001) AS i
+      """,
+      [@view]
+    )
+
+    old = fn ->
+      Repo.query!(
+        "SELECT count(*) FROM ehos_contract_removed_keys WHERE view_table = $1",
+        [@view]
+      ).rows
+    end
+
+    read(nil)
+    assert old.() == [[1]]
+    read(nil)
+    assert old.() == [[0]]
+  end
 end

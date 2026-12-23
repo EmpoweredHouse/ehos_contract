@@ -53,9 +53,12 @@ defmodule EhosContract.EiExport.Door do
   # connection.
   @page_timeout 10_000
   @lock_timeout 2_000
-  # How long the keys of rows that left are kept. A read by changes from an earlier date
-  # is answered `unknown_since`, so the reader reads the view whole.
+  # How long the keys of rows that left are kept, at the least. A read by changes from an
+  # earlier date is answered `unknown_since`, so the reader reads the view whole. The first
+  # page of a read deletes at most `@purged` of the older keys, and none that a writer
+  # holds now: a view nobody read for long drains over several reads, and neither waits.
   @kept_days 14
+  @purged 10_000
 
   # Whether a transaction other than this one holds the table to write: any row it
   # inserted, updated or deleted, or a `TRUNCATE`. A prepared transaction has no `pid`.
@@ -411,8 +414,8 @@ defmodule EhosContract.EiExport.Door do
   # and the date it gave out last, which a later `since` may not pass. A `since` later
   # than any date given out comes from another database, or from this one before a
   # restore: the record starts again, so that no reader goes on from a date the restore
-  # undid. The keys that left more than 14 days ago are deleted, and the record begins
-  # no earlier than that.
+  # undid. Keys that left more than 14 days ago are deleted, at most `@purged` of them,
+  # and the record begins no earlier than that.
   defp record(repo, table, read_at, since) do
     cutoff = DateTime.add(read_at, -@kept_days, :day)
 
@@ -459,7 +462,9 @@ defmodule EhosContract.EiExport.Door do
         )
 
         repo.query!(
-          "DELETE FROM ehos_contract_removed_keys WHERE view_table = $1 AND removed_at < $2",
+          "DELETE FROM ehos_contract_removed_keys WHERE view_table = $1 AND key IN (" <>
+            "SELECT key FROM ehos_contract_removed_keys " <>
+            "WHERE view_table = $1 AND removed_at < $2 LIMIT #{@purged} FOR UPDATE SKIP LOCKED)",
           [table, cutoff],
           log: false
         )

@@ -191,6 +191,44 @@ defmodule EhosContract.EiExportChangesCommitsTest do
     end
   end
 
+  test "the first page deletes no old key a writer holds, and does not wait for it" do
+    insert("loan-1")
+
+    Repo.query!(
+      """
+      INSERT INTO ehos_contract_removed_keys (view_table, key, removed_at)
+      VALUES ($1, '{"shelf": 9, "loan_id": "old"}', clock_timestamp() - interval '15 days')
+      """,
+      [@view]
+    )
+
+    test = self()
+
+    holder =
+      Task.async(fn ->
+        Repo.transaction(fn ->
+          Repo.query!(
+            "SELECT 1 FROM ehos_contract_removed_keys WHERE view_table = $1 FOR UPDATE",
+            [@view]
+          )
+
+          send(test, :holding)
+          receive do: (:release -> :ok)
+        end)
+      end)
+
+    assert_receive :holding
+    assert {:ok, %{read_at: read_at}} = export(%{"view" => @view})
+    assert read_at != nil
+    send(holder.pid, :release)
+    Task.await(holder)
+
+    assert Repo.query!(
+             "SELECT key ->> 'loan_id' FROM ehos_contract_removed_keys WHERE view_table = $1",
+             [@view]
+           ).rows == [["old"]]
+  end
+
   describe "the judge" do
     @describetag timeout: 300_000
 
