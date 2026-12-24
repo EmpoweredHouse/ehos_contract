@@ -254,6 +254,27 @@ jobs:
         working-directory: packages/ehos_contract_graph
         run: mix deps.get --only test
 
+      # Every lock file against the security advisories Hex knows, so a new one fails a build
+      # rather than waiting for someone to look (#834). Hex reads advisories from 2.8.0; an
+      # older one reports only retired packages and passes, so the step refuses it. Once, on
+      # the newest pair: the lock files are the same for both.
+      - name: Audit the lock files
+        if: ${{ matrix.name == 'newest' }}
+        env:
+          MIX_ENV: test
+        run: |
+          hex=$(mix hex.info | awk '/^Hex:/ {print $2}')
+          if [ "$(printf '%s\n' 2.8.0 "$hex" | sort -V | head -1)" != 2.8.0 ]; then
+            echo "Hex $hex does not read security advisories; 2.8.0 does." >&2
+            exit 1
+          fi
+          failed=0
+          for project in sandbox packages/*/; do
+            echo "== $project"
+            (cd "$project" && mix hex.audit) || failed=1
+          done
+          exit $failed
+
       # The oldest pair only. The repository follows the newest pair's formatter, which
       # writes a few lines differently, so the oldest formats first. Nothing here is committed.
       - name: Format as the oldest Elixir does

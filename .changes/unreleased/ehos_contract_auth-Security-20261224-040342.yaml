@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Security
+body: 'The credential verifier requires `mint` `~> 1.12`, no longer `~> 1.11`, and `postgrex` `~> 0.23 and >= 0.23.1`, as the engine does. It fetches key sets and talks to EHOS over TLS through Req and Mint, and Mint 1.12 fixes six advisories. The critical one: a trust store that held a server''s own certificate accepted any host name for a server with that certificate''s key (CVE-2026-144982). Mint 1.12 also sets a send timeout of 30 seconds by default, and no longer trusts a certificate that is neither a CA nor self-signed when the trust store holds it. A host runs `mix deps.update mint postgrex hpax db_connection`.'
+time: 2026-12-24T04:03:42.03633+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#834
+    MovesVerdict: "No"

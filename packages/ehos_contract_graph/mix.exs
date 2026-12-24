@@ -141,12 +141,14 @@ defmodule EhosContract.GraphRenderer.MixProject do
   defp deps do
     [
       # The component, HEEx and the hook's events, at the first versions that fix
-      # EEF-CVE-2026-126334 on each line (#660).
-      {:phoenix_live_view, "~> 1.1.34 or >= 1.2.14 and < 2.0.0"},
+      # EEF-CVE-2026-126334 (#660) and four later advisories, among them cross-site scripting
+      # through `dynamic_tag/1` and a quadratic upload registration, on each line (#834).
+      {:phoenix_live_view, "~> 1.1.36 or >= 1.2.17 and < 2.0.0"},
       # The test endpoint (test/support/test_live.ex) is a Phoenix endpoint. Declared for
       # every environment because phoenix_live_view needs it in every one, and Mix
-      # refuses `only: :test` for a dependency another declares without it.
-      {:phoenix, "~> 1.8"},
+      # refuses `only: :test` for a dependency another declares without it. 1.8.18 limits
+      # the memory a socket message takes to decode (EEF-CVE-2026-121807, #834).
+      {:phoenix, "~> 1.8 and >= 1.8.18"},
       {:boundary, "~> 0.10", runtime: false},
       # `mix docs`, which `mix check` runs to hold the references in the docs.
       {:ex_doc, "~> 0.36", only: [:dev, :test], runtime: false},

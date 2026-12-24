@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Security
+body: 'The engine requires `postgrex` `~> 0.23 and >= 0.23.1`, no longer `~> 0.22`. 0.23.1 fixes an encoding of numeric values that a large exponent made slow (CVE-2026-139965), and enforces a required channel binding (CVE-2026-151446). A host on an older Postgrex runs `mix deps.update postgrex`; 0.23 changes nothing a host calls. Run `mix deps.update db_connection` too: 2.10.3 fixes code execution through the `:log` option of a forged `DBConnection.Stream` (CVE-2026-133555).'
+time: 2026-12-24T04:03:42.003474+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#834
+    MovesVerdict: "No"

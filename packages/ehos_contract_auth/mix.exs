@@ -189,7 +189,8 @@ defmodule EhosContract.Auth.MixProject do
       # The key table is this package's own storage. Declared, not inherited
       # through the engine, which needs them for its own tables.
       {:ecto_sql, "~> 3.14"},
-      {:postgrex, "~> 0.22"},
+      # At least the release the engine requires, for the same advisories (#834).
+      {:postgrex, "~> 0.23 and >= 0.23.1"},
       {:jason, "~> 1.4"},
       # The cryptography: JOSE through Joken, never our own, as EHOS decided.
       # Not `joken_jwks`, which refreshes only on an unknown key and keeps its keys
@@ -200,9 +201,11 @@ defmodule EhosContract.Auth.MixProject do
       {:jose, ">= 1.11.13 and < 2.0.0"},
       # The key set is fetched over HTTP, by the small fetcher EHOS's design chose.
       {:req, "~> 0.7"},
-      # Req's HTTP client, at least the release past three advisories, since
-      # `EhosContract.Auth.Egress` points it at servers outside the installation (#415).
-      {:mint, "~> 1.11"},
+      # Req's HTTP client, since `EhosContract.Auth.Egress` points it at servers outside the
+      # installation (#415): 1.12 fixes six advisories, among them a trust store holding a
+      # server's own certificate that skipped the check of the host name
+      # (EEF-CVE-2026-144982, #834).
+      {:mint, "~> 1.12"},
       {:boundary, "~> 0.10", runtime: false},
       # `mix docs`, which `mix check` runs to hold the references in the docs.
       {:ex_doc, "~> 0.36", only: [:dev, :test], runtime: false},
@@ -235,7 +238,7 @@ defmodule EhosContract.Auth.MixProject do
       # entries in the suite: a LiveView, and the parser its `live/2` test helper needs (#815).
       # Never a dependency of a host through this package; `:dev` as well only because the
       # diagrams' `ehos_design` takes it there, and Mix refuses a narrower `only:`.
-      {:phoenix_live_view, "~> 1.1.34 or >= 1.2.14 and < 2.0.0", only: [:dev, :test]},
+      {:phoenix_live_view, "~> 1.1.36 or >= 1.2.17 and < 2.0.0", only: [:dev, :test]},
       {:lazy_html, ">= 0.1.0", only: :test},
       # The diagrams of the pages: hand-laid sources in `docs/diagrams/`, checked and written
       # into `docs/img/` by `mix ehos_diagrams.gen` (`ehos_diagrams:` above), at the commits the
