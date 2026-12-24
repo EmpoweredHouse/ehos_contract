@@ -217,6 +217,17 @@ Kinds of problems a review here found that neither file names yet:
 
 - A list in the contract that widens a permit is held at run time by the same rules the check
   applies: a host may skip `mix ehos_contract.check`, and then dispatch alone decides. A name in
-  two lists of opposite meaning goes to the one that refuses. Found in #793.
+  two lists of opposite meaning goes to the one that refuses. Found in #793. The same holds for
+  what the compiler `:ehos_contract` refuses, which a host can leave out of its compilers: the
+  export served free text and personal titles in clear without it. Found in #808.
+- A function that can run in a caller's transaction is read for what it leaves there:
+  `SET LOCAL` and `set_config(..., true)` last until the caller's transaction ends, and an Ecto
+  rollback inside it aborts the caller's whole transaction. A function that only reads answers
+  without a rollback. Found in #808.
+- A state that a runner leaves only when a read of the log finds nothing never leaves under
+  steady writes: compare with the position the runner reached instead. Found in #808.
+- A row lock that many readers take (`FOR KEY SHARE`) can keep a writer that waits for
+  `FOR UPDATE` waiting for as long as the readers overlap: PostgreSQL grants a new share lock beside
+  a waiting writer. A page that says a wait is bounded is read against that. Found in #808.
 
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.

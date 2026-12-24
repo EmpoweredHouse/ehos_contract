@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'New marks say what of a read model EHOS''s reader takes. A read model takes `ei: :blocked`, or `ei: :document` with `title:`. A row field takes `ei: :blocked`, `:allowed` or `:ehos_person`. A domain value takes `ei: :blocked`. No mark moves a version or rebuilds a read model. The model that the dashboard''s API serves shows each mark where it is written. `ei:` on any other field does not compile (F11).'
+time: 2026-12-16T11:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

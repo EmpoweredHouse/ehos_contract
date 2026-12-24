@@ -12,7 +12,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   - `ehos.manifest.json`, the manifest, as `mix ehos_contract.manifest` writes it from
     `ehos.yaml`, which `--ehos-yaml` names as it does there;
   - `graph/`, the graph documents of the manifest's domain: its own, its contracts' and its
-    process modules', each as `mix ehos_contract.graph --output-dir` writes it;
+    process modules', each as `mix ehos_contract.graph --output-dir` writes it, but on one
+    line: EHOS reads at most 1 MiB of each, and indentation would spend it;
   - `ehos.assistant.json`, what the manifest's domain opens to an AI assistant: the document
     `mix ehos_contract.assistant` would write if the project held that domain alone; it lists no
     capabilities when the domain opens none;
@@ -164,7 +165,7 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     names =
       for document <- documents do
         name = "#{@graph}/#{document["kind"]}.#{document[document["kind"]]}.json"
-        create!(dir, name, [Graph.Document.encode(document, pretty: true), "\n"])
+        create!(dir, name, [Graph.Document.encode(document), "\n"])
         name
       end
 

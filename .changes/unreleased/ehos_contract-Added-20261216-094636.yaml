@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: '`EhosContract.read_model_state/1` tells whether a read model holds every event of its types up to where it has read: `:ready`, `:rebuilding`, `:stale` or `:failing`.'
+time: 2026-12-16T09:46:36.996956+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

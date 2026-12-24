@@ -111,6 +111,21 @@ defmodule EhosContract.Auth.TestingSignInTest do
     assert {:ok, %Actor{client_id: nil, act: nil}} = EhosContract.Auth.verify(plain, keys: keys)
   end
 
+  # #808: the credential EHOS's reader presents, as EHOS issues it.
+  test "a recipient's credential holds the export alone, scoped to its views", %{keys: keys} do
+    token = Testing.recipient_credential(["clinic_payments"], keys: keys)
+
+    assert {:ok, %Actor{} = actor} = EhosContract.Auth.verify(token, keys: keys)
+    assert actor.subject == "recipient-1"
+    assert actor.capabilities == MapSet.new(["ehos_export"])
+    assert actor.scopes == %{"ehos_export" => %{"view" => ["clinic_payments"]}}
+    assert "recipient:" <> _uuid = actor.client_id
+    assert actor.act == %{"sub" => "ei"}
+
+    other = Testing.recipient_credential(["a", "b"], keys: keys, subject: "recipient-2")
+    assert {:ok, %Actor{subject: "recipient-2"}} = EhosContract.Auth.verify(other, keys: keys)
+  end
+
   test "signed out, the page sends a navigation to sign in and refuses anything else",
        context do
     token = Testing.sign_in("u-anna", [], opts(context))

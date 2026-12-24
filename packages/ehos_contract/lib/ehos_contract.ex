@@ -47,6 +47,8 @@ defmodule EhosContract do
       EctoTypes.Value,
       Entities,
       Entities.UnfitRowError,
+      EiExport,
+      EiExport.Document,
       Erased,
       Event,
       Form,
@@ -179,7 +181,8 @@ defmodule EhosContract do
      engine, it does not check.
   2. It registers every consumer fed from the log, each with a row of its own in
      `ehos_contract_subscriptions`, marks the read models whose declaration changed
-     `stale`, and rebuilds those that define `reset/0`.
+     `stale`, and a new read model delivered `:in_transaction` over a log that
+     already holds events of its types, and rebuilds those that define `reset/0`.
   3. It starts one runner per subscription: a process that reads the log from where
      its consumer stopped and delivers each event to it. A runner wakes when a
      transaction that appended an event commits, the host's own included. A poll
@@ -396,9 +399,13 @@ defmodule EhosContract do
   the contracts declares as that kind, `{:error, :no_actor}` without a credential,
   and, once the caller may, `{:error, :not_an_object}` and
   `{:error, :correlation_id_is_not_a_uuid}`.
+
+  `{:query, "ehos_export"}` is a query that no contract declares. EHOS's reader asks it
+  for a page of a read model that the application exports. The answer is `{:ok, page}`,
+  a map, or `{:error, reason}` with a reason that `EhosContract.EiExport` lists.
   """
   @spec call(call(), term(), keyword() | map()) ::
-          {:ok, EhosContract.Receipt.t() | [struct()] | struct() | nil}
+          {:ok, EhosContract.Receipt.t() | [struct()] | struct() | map() | nil}
           | {:error,
              EhosContract.Rejection.t()
              | refusal()
@@ -406,7 +413,8 @@ defmodule EhosContract do
              | :not_found
              | :no_actor
              | :not_an_object
-             | :correlation_id_is_not_a_uuid}
+             | :correlation_id_is_not_a_uuid
+             | EhosContract.EiExport.reason()}
   defdelegate call(call, input, opts), to: EhosContract.Dispatcher
 
   @doc """
@@ -465,4 +473,48 @@ defmodule EhosContract do
   @spec erase(atom(), String.t(), keyword() | map()) ::
           {:ok, :erased | :no_data | :already_erased}
   defdelegate erase(subject, id, opts), to: EhosContract.Personal
+
+  @doc """
+  Whether the read model `key` holds every event of its types up to where it has read,
+  so that what a reader takes from it is complete. `key` is the read model's
+  subscription, `"<contract id>:read_model:<name>"`, as `mix ehos_contract.subscriptions`
+  lists it:
+
+      EhosContract.read_model_state("lending.membership:read_model:member_directory")
+      #=> :ready
+
+  - `:ready`: it is `running`, with the version of the declaration this code has.
+  - `:rebuilding`: it reads the log again from the start, after its first registration
+    or a reset, and has not reached the head. A query answers from the part it has read.
+  - `:stale`: its declaration changed and it was not rebuilt; or it is delivered
+    `:in_transaction` and was added after events of its types; or this node runs
+    another version of its declaration than the one that registered it, as during a
+    rolling deploy. It goes on taking events over rows that may not be what the
+    declaration says.
+  - `:failing`: it stopped at an event it could not apply.
+
+  A read model with no subscription row yet is `:ready` when it is delivered
+  `:in_transaction`, since dispatch projects it without one, and `:rebuilding` when it
+  is delivered `:at_least_once`, since nothing has read the log into it.
+
+  It reads the row once, outside any lock: the answer can change at the next rebuild.
+  Raises `ArgumentError` when `key` names no read model of the configured applications,
+  `config :ehos_contract, applications:`.
+  """
+  @spec read_model_state(String.t()) :: :ready | :rebuilding | :stale | :failing
+  def read_model_state(key) when is_binary(key) do
+    case EhosContract.Implementations.consumer(key) do
+      %{kind: :read_model} = consumer ->
+        {state, _row} =
+          EhosContract.Subscription.state(EhosContract.Config.fetch!(:repo), consumer)
+
+        state
+
+      _other ->
+        raise ArgumentError,
+              "#{inspect(key)} names no read model of the configured applications " <>
+                "(config :ehos_contract, applications:); mix ehos_contract.subscriptions " <>
+                "lists their keys"
+    end
+  end
 end

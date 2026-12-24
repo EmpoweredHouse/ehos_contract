@@ -52,7 +52,10 @@ defmodule EhosContract.Migrations do
   `ehos_contract_*`, with the rows the engine wrote under the old name: the two event
   types of its own, and Oban's jobs of its workers. Version 8 records, on each
   command's row, through which client a credential's actor issued it and who acted
-  for its subject (`EhosContract.Actor`); rows written before it have neither.
+  for its subject (`EhosContract.Actor`); rows written before it have neither. Version 9
+  adds what the record of changes of a read model that leaves to EHOS's reader needs:
+  the keys of the rows that left a table, and the trigger functions that
+  `record_changes/2` attaches to it (see "A read model that leaves" below).
 
   **A version that removes a column stops the release before it.** A node of the
   older release would write the removed columns on every append. So each version
@@ -68,6 +71,26 @@ defmodule EhosContract.Migrations do
   That is the point of building it now: the first schema change is the moment it
   is too late to add, because by then every consumer is already on an unversioned
   create and there is no recorded state to migrate from.
+
+  ## A read model that leaves
+
+  So that EHOS's reader can take only the rows of a view that changed since its last
+  read, the table of each read model that leaves keeps a record of changes: the date of
+  each row's last change, and the key of each row that left the table. The database
+  writes both, with triggers, so no projection writes a date, and a change made by hand
+  in SQL is dated too. Add the record in a migration of the host's own, after the
+  migration that creates the table and the one that raises the storage to version 9:
+
+      defmodule MyApp.Repo.Migrations.RecordChangesLoans do
+        use Ecto.Migration
+
+        def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+      end
+
+  `mix ehos_contract.gen.migration` writes this call into the migration of a new table,
+  and `--all` writes one such migration for each table that exists without it.
+  `EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves
+  and has no record. See `record_changes/2`.
 
   ## Oban's tables are not ours
 
@@ -131,13 +154,13 @@ defmodule EhosContract.Migrations do
   require Logger
 
   @initial_version 1
-  @current_version 8
+  @current_version 9
 
   # The oldest version of the engine that runs on storage at each version, where it is
   # not that version itself: a version that only adds nullable columns keeps the one
   # of the version before it (#770). Recorded beside the version, since an older
   # release cannot know what a newer version did.
-  @oldest_runs_on %{8 => 7}
+  @oldest_runs_on %{8 => 7, 9 => 7}
 
   # Since version 8, on `ehos_contract_commands`, in `current_schema()` as the version.
   # Read with the version again, in one statement and so one snapshot: a rollback that
@@ -224,6 +247,51 @@ defmodule EhosContract.Migrations do
       true -> :ok
     end
   end
+
+  @doc """
+  Adds the record of changes to `table`, the table of a read model that leaves to
+  EHOS's reader, in a migration of the host's own. `key:` is the read model's key, in
+  its order. Reversible inside `change/0`, for the first call on a table.
+
+      def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+
+  It adds these to the table:
+
+  - a column `ehos_changed_at`, `timestamptz NOT NULL`. A trigger sets it to the time of
+    each insert and update. The rows that the table already holds get the time of the
+    migration, and PostgreSQL adds the column without a rewrite of the table;
+  - a trigger that keeps the key of each deleted row, and of each row whose key an update
+    changes, in `ehos_contract_removed_keys`, with the time it left;
+  - a trigger on `TRUNCATE`, which starts the record again;
+  - the table's row in `ehos_contract_view_records`, whose record begins now. EHOS's
+    reader reads the view whole before it can read what changed.
+
+  The table and the storage at version 9 must exist before it runs. The read model's
+  projection writes no date, and needs no change. A field named `ehos_changed_at` cannot
+  be recorded.
+
+  When the read model's key changes, call it again: it replaces the triggers, and the
+  record begins again. Call it after the columns of the new key exist, and before a
+  column of the old key is dropped or changed: a trigger depends on those columns.
+  Record the new key in `up/0` and the old key in `down/0`, because a rollback of
+  `change/0` removes the record:
+
+      def up, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id, :line])
+      def down, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+
+  Keep the migration's transaction, as a migration does by default. Without it, a
+  statement that fails can leave the table with no triggers.
+  """
+  @spec record_changes(atom() | String.t(), keyword()) :: :ok
+  def record_changes(table, opts) when (is_atom(table) or is_binary(table)) and is_list(opts) do
+    {record, unrecord} =
+      EhosContract.ReadModelTable.recording(to_string(table), Keyword.fetch!(opts, :key))
+
+    execute(fn -> run(record) end, fn -> run(unrecord) end)
+  end
+
+  # One statement at a time: Postgres prepares each, and refuses two in one.
+  defp run(statements), do: Enum.each(statements, &repo().query!(&1, [], log: false))
 
   @doc """
   Rolls back from what the database has down to and including `:version`.

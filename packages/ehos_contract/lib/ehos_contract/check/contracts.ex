@@ -21,6 +21,7 @@ defmodule EhosContract.Check.Contracts do
   alias EhosContract.Check.Finding
   alias EhosContract.Model
   alias EhosContract.Contract.{Callbacks, Links}
+  alias EhosContract.EiExport.Fields
 
   @doc """
   Every finding of these rules about `contracts`, v2 contract modules. Their
@@ -224,7 +225,7 @@ defmodule EhosContract.Check.Contracts do
     for event <- model.events,
         field <- event.fields,
         field.personal == nil,
-        path <- text_paths(field.type, values, [field.name], MapSet.new()) do
+        path <- Fields.text_paths(field.type, values, [field.name]) do
       at =
         with %{} = unit <- Enum.find(c.declarations.units, &(&1.name == event.unit)),
              %{} = declared <- Enum.find(unit.events, &(&1.name == event.name)),
@@ -238,39 +239,6 @@ defmodule EhosContract.Check.Contracts do
       )
     end
   end
-
-  # The paths under a field of `type` that hold text. `seen` stops a value that
-  # names itself, which D3 refuses, from looping here if it ever compiled.
-  defp text_paths(:string, _values, path, _seen), do: [path]
-  defp text_paths({:list, type}, values, path, seen), do: text_paths(type, values, path, seen)
-
-  defp text_paths(name, values, path, seen) when is_atom(name) do
-    case Map.get(values, name) do
-      %{code: true} ->
-        []
-
-      %{fields: [_ | _] = fields} ->
-        if MapSet.member?(seen, name),
-          do: [],
-          else:
-            for(
-              f <- fields,
-              f.personal == nil,
-              p <- text_paths(f.type, values, path ++ [f.name], MapSet.put(seen, name)),
-              do: p
-            )
-
-      %{type: type} when type != nil ->
-        if MapSet.member?(seen, name),
-          do: [],
-          else: text_paths(type, values, path, MapSet.put(seen, name))
-
-      _built_in_or_unknown ->
-        []
-    end
-  end
-
-  defp text_paths(_type, _values, _path, _seen), do: []
 
   # An event a command may emit that its implementation never names in `emit/1`:
   # declared, and no path of the code produces it. Events emitted in a function that

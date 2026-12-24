@@ -1,0 +1,316 @@
+# What of a read model leaves for EHOS's reader?
+
+<!-- covers: keys contract.read_model.ei, contract.read_model.title, contract.read_model.field.ei, domain.value.ei, domain.entity.subject -->
+
+EHOS, the platform that hosts the application, has a reader that takes the rows of the
+application's read models for EI. This page tells which read models and which fields leave, how
+a contract and a domain decide it, and what the compiler refuses. It is for a developer who writes
+a read model, and for a person who approves what leaves. [The glossary](glossary.md) defines the
+words of the contract.
+
+## What does the reader take?
+
+The reader takes the rows of each read model that has a `table:`, page by page, through the query
+`ehos_export` (`EhosContract.EiExport`). The query calls such a read model a view, and names it by
+its table. The reader takes nothing else: no event of the log, and no read model without a table.
+
+- A read model with a `table:` leaves. `ei: :blocked` keeps it in the application.
+- A field of a read model that leaves leaves too, unless a rule below keeps it.
+- No mark moves the version of a contract. A mark changes only what the reader takes.
+
+## How does a field decide what leaves?
+
+Three checks decide what of a field leaves, in order. The first check that answers yes decides.
+
+![Checks keep blocked and unmarked personal fields, send ids that could be a person's as pseudonyms, refuse unmarked free text, and send the rest.](img/export-fields.svg)
+
+1. Each field of a read model that leaves takes the checks in order. Each member of a value that
+   the field holds takes them too.
+2. Nothing of the field leaves when one of these is true:
+   - the field has `ei: :blocked`;
+   - its value has `ei: :blocked`, at any depth;
+   - it is a member of a value, and the member has `personal:`. No mark of the field lets it leave;
+   - the field has `personal:`, and neither `ei: :allowed` nor `ei: :ehos_person`.
+3. Any other field goes to the next check.
+4. An id that could be the id of a person leaves as a pseudonym. The next section says which ids.
+   `ei: :allowed` lets an id that refers to nothing leave as it is, but not the id of a subject.
+5. Any other field goes to the last check.
+6. Free text fails the compile: a `:string` that is not a code of the domain, in a field without
+   `ei: :allowed`. [What does the compiler refuse?](#what-does-the-compiler-refuse) gives the other
+   refusals.
+7. Any other field leaves as the read model holds it. Examples: an enum, a code of the domain, a
+   number, the id of a unit, and a personal field or free text with `ei: :allowed`.
+
+## Which ids leave as pseudonyms?
+
+The application sends each id as it is. EHOS replaces an id with a pseudonym when the export
+document marks it, so EI never holds an id of a person. An id leaves as a pseudonym when:
+
+- its field names a subject with `subject:`;
+- it refers to an entity whose `subject:` names a subject:
+
+<!-- in: Concepts.Export.Domain -->
+```elixir
+entity :customer, "Customer", context: :rentals, identity: :customer_id, subject: :customer
+```
+
+- its field has `ei: :ehos_person`;
+- it is an `:id` that refers to nothing. Nobody said whose id it is, so it leaves as a pseudonym in
+  `untyped:id`, one domain for the whole application. The same id has the same pseudonym in every
+  read model, so the read models join in EI. Two untyped ids with equal values link too, even when
+  one of them holds a person's id that nobody typed. Give it a referent, or `ei: :allowed` to let it
+  leave as it is.
+
+An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one, so
+that the person who approves the export sees it.
+
+<a id="what-does-the-compiler-refuse"></a>
+
+## What does the compiler refuse?
+
+In a read model that leaves, the compiler refuses
+([`P8`](refusals.md#refusals-p)):
+
+- a field that holds free text, a `:string` that is not a code of the domain, without `ei:`. Text
+  that a person typed can hold anything. Say what it is: `ei: :blocked`, `personal:`,
+  `ei: :allowed` or `ei: :ehos_person`;
+- a field of the key that does not leave. The reader could not tell the rows apart;
+- a field with `ei: :ehos_person` that holds anything but an `:id` or a `:string`.
+
+The compiler `:ehos_contract` makes these checks. It also refuses 2 read models with one table, and
+a title that a document cannot show. An application can compile without that compiler. The export
+then applies these rules when it serves a page. A read model that they refuse does not leave, and the
+export document gives `"refused"` as the reason. A title that they refuse is not shown. The other
+checks of a document apply only when the compiler runs.
+
+## How is a read model read as documents?
+
+A read model with `ei: :document` is also read as documents. A document is a row with its title,
+the label of the read model, and each field that leaves with its label. EHOS shows a document to a
+person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
+
+- it has a `table:`;
+- `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
+- each field that leaves has a `label:`;
+- no other read model of the domain with `ei: :document` has a key that refers to the same thing.
+
+A reference to the key of another document is shown as that document's title, unless it leaves as
+a pseudonym. An enum is shown as the label of its member.
+
+## When does the reader get no page?
+
+The reader gets `503 not_ready` when the read model does not hold its log: it is rebuilt, stale or
+failing. An ordered read model with a personal field that leaves gets it too until it has taken each
+erasure of the log. A page gets it as `busy` when it waits more than 2 seconds for a lock, or when
+its reads take more than 10 seconds. A rebuild of the read model waits until no page reads it. The
+reader starts its scan again later.
+
+A read by changes has two more refusals:
+
+- `409 unknown_since`: the record of changes cannot say what changed since the date. Either the
+  record begins later, after a `TRUNCATE` or after 14 days, or the date is later than any date that
+  the application gave out. A restore from a backup gives such a date. The reader then reads the
+  view whole. A date later than any date given out also starts the record again. A read by changes
+  inside a caller's transaction, or of a table that keeps no record, gets it too.
+- `400 invalid_since`: a `since` that is not an RFC 3339 instant, a `since` beside a `cursor`, or a
+  `since` with `kind=documents`.
+
+What the application erases stops leaving: a page shows a row as its read model holds it after
+`forget/2`. What EI took before stays in EI, which erases nothing.
+
+## What does the table of a read model that leaves keep?
+
+The reader can take only the rows that changed since its last read. For that, the table of each
+read model that leaves keeps a record of changes:
+
+- the column `ehos_changed_at`, the time of the last insert or update of the row;
+- the key of each row that left the table, with the time it left, in `ehos_contract_removed_keys`.
+
+The database writes both, with triggers. The read model's projection writes no date, and a change
+that a person makes in SQL is dated too. `TRUNCATE` starts the record again, so the reader then
+reads the table whole.
+
+`mix ehos_contract.gen.migration` adds the record to the migration of a new table. For a table that
+exists, `mix ehos_contract.gen.migration --all` writes a migration that calls
+`EhosContract.Migrations.record_changes/2`. Both need the engine's storage at version 9.
+`EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves and has no
+record. When the key of a view changes, add a migration that calls `record_changes/2` again with
+the new key. The record then begins again, and the reader reads the view whole. Add it after the
+columns of the new key, and before a change to a column of the old key. Record the new key in
+`up/0` and the old key in `down/0`: a rollback of `change/0` removes the record.
+
+<!-- not compiled: a migration of the host -->
+```elixir
+def change, do: EhosContract.Migrations.record_changes(:loans, key: [:loan_id])
+```
+
+## How does the reader read only what changed?
+
+The reader reads a view whole the first time. After that, it reads only the rows that changed since
+its last read, and the keys of the rows that left the view.
+
+![The first read takes the view whole and gets a date; a later read sends the date back and gets only the changes.](img/export-reads.svg)
+
+1. The reader asks for the first page of the view, with no `since`.
+2. The first page reads the clock, then checks that no other transaction is writing to the table.
+   While one is, it reads both again, for up to 2 seconds. It does not hold up a writer of rows.
+   The time it read last is `read_at`. Each page of one read gives the same `read_at`.
+3. The first page records that it gave out `read_at`. It also deletes up to 10,000 keys of the
+   rows that left the table more than 14 days ago. A writer that removes one of those keys again
+   waits until the page has recorded.
+4. Each page holds rows in key order. For the next page, the reader sends only the `cursor`. The
+   cursor carries the date.
+5. A projection, or a person in SQL, writes a row. The database dates the row with the time of the
+   write, not with the time when its transaction began.
+6. When a row leaves the table, the database keeps its key and the time it left.
+7. On the next read, the reader sends the `read_at` of its last finished read back as `since`, on
+   the first page only:
+
+   ```text
+   GET <mount>/queries/ehos_export?view=loans&since=2026-12-22T09:10:00.123456Z
+   ```
+
+8. The first page checks that the record of changes goes back to `since`. If it does not, the page
+   answers `409 unknown_since`, and the reader reads the view whole. The first page also does
+   steps 2 and 3.
+9. The page reads each row whose last change is at or after `since`, and the key of each row that
+   left the view since then.
+10. The page gives the rows, and the keys in `removed`, in one key order. `limit` counts both.
+
+The result: the reader writes each row by its key, and deletes the row of each removed key. Its
+copy then equals the view.
+
+Every change that committed before the first page of a read is in that read or in an earlier one.
+A change that commits while the read runs is in that read or in the next one.
+
+`read_at` is `null` when the application has no date to give, and only in a whole read:
+
+- the table keeps no record of changes;
+- the read runs inside a caller's transaction;
+- another transaction was writing to the table for all of the 2 seconds.
+
+A read by changes gets `503 not_ready` with the state `busy` in the last case. The reader asks
+again later, and loses nothing: its date stays where it was.
+
+The application keeps the key of a removed row for at least 14 days. The first page of each read
+that gives a `read_at` deletes up to 10,000 of the older keys. A view that nobody reads keeps all
+its keys. If more than 10,000 rows of a view leave between two reads, the view keeps more keys
+after each read.
+
+A `reset/0` that deletes the rows keeps the key of each of them, and a rebuild runs a trigger for
+each row. For a large table, empty it with `TRUNCATE` in `reset/0`: the record begins again, and
+the reader reads the view whole once. `TRUNCATE` locks the whole table. It waits for each open read
+of the table, a page of the reader too, and each new read waits for it.
+
+A writer that turns the triggers off, such as `pg_restore --disable-triggers`, writes no dates.
+The dates come from the clock of the database server. If that clock steps back, a write can get
+a date before a `read_at` already given. Read the view whole from time to time to take what such a
+writer or such a write changed. After a restore of the database, read each view whole. A read by
+changes cannot see a row that the restore took back to an earlier state.
+
+## What does the export document say?
+
+`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
+domain, it says whether the read model leaves and why not. It gives the schema of each field that
+leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
+
+```bash
+mix ehos_contract.ei_export --domain export_page
+```
+
+## An example
+
+A tool rental keeps its rentals by depot, with the customer who referred the renter. The
+customer's name is personal. The note is free text that the shop keeps. A depot is read as a
+document, with its name as the title:
+
+```elixir
+defmodule Concepts.Export.Domain do
+  use EhosContract.Domain, name: :export_page, language: :en
+
+  subdomain :core, "Core", type: :core
+  context :rentals, "Rentals", subdomain: :core
+  actor :clerk, :human, "Clerk"
+  subject :customer, "Customer"
+
+  value :shop_note, :string, ei: :blocked
+
+  entity :customer, "Customer", context: :rentals, identity: :customer_id, subject: :customer
+  entity :depot, "Depot", context: :rentals, identity: :depot_id
+end
+
+defmodule Concepts.Export.Contracts.Rentals do
+  use EhosContract.Contract,
+    domain: Concepts.Export.Domain,
+    context: :rentals,
+    id: "export_page.rentals"
+
+  aggregate :rental, "Rental of a tool" do
+    identity :rental_id
+
+    command :rent_tool, "Rent a tool", by: :clerk, emits: :tool_rented do
+      field :depot_id, {:id, :depot}
+      field :depot_name, :string
+      field :customer_id, :id, subject: :customer
+      field :customer_name, :string, personal: :customer_id
+      field :referred_by, {:id, :customer}, optional: true
+      field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :note, :shop_note
+    end
+
+    event :tool_rented, "Tool rented" do
+      field :depot_id, {:id, :depot}
+      field :depot_name, :string
+      field :customer_id, :id, subject: :customer
+      field :customer_name, :string, personal: :customer_id
+      field :referred_by, {:id, :customer}, optional: true
+      field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :note, :shop_note
+    end
+  end
+
+  read_model :rentals, "Rentals",
+    projects: :tool_rented,
+    table: "export_page_rentals",
+    key: :rental_id do
+    field :rental_id, {:id, :rental}
+    field :depot_id, {:id, :depot}
+    field :customer_id, :id, subject: :customer
+    field :customer_name, :string, personal: :customer_id
+    field :referred_by, {:id, :customer}, optional: true
+    field :tool, {:enum, [:drill, :saw, :ladder]}
+    field :note, :shop_note
+  end
+
+  read_model :depots, "Depots",
+    projects: :tool_rented,
+    table: "export_page_depots",
+    key: :depot_id,
+    ei: :document,
+    title: :name do
+    field :depot_id, {:id, :depot}, label: "Depot"
+    field :name, :string, ei: :allowed, label: "Name"
+  end
+end
+```
+
+The reader takes from `rentals`:
+
+| Field | Leaves |
+| --- | --- |
+| `rental_id` | as it is, listed as the id of a unit |
+| `depot_id` | as it is |
+| `customer_id` | as a pseudonym of the subject `customer`: its field names it |
+| `referred_by` | as a pseudonym of the subject `customer`: the entity `customer` names it |
+| `customer_name` | no: personal |
+| `tool` | as it is: an enum, not free text |
+| `note` | no: its value is `ei: :blocked` |
+
+A document of `depots` has the depot's name as its title. When a document of another read model
+refers to a depot, it shows the depot's name.
+
+## Next steps
+
+- [Write a read model and its query](read-models.md): the table and the module of a read model.
+- [How does the engine keep and erase personal data?](personal-data.md): subjects and erasure.
+- [What are actors, values, entities and external systems?](domain-data.md): values and entities.

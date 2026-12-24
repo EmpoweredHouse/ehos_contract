@@ -13,7 +13,10 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     contract. If the read model has no table, the task stops with an error.
   - `--all` writes a migration for each read model whose table no migration of the
     repo creates yet. A migration creates the table if its source holds
-    `table(:<table>`. It reads only the contracts of `config :ehos_contract,
+    `table(:<table>`. For a read model that leaves to EHOS's reader, whose table a
+    migration creates and none records, it writes
+    `<timestamp>_record_changes_<table>.exs`, which adds the record of changes to the
+    table that exists. It reads only the contracts of `config :ehos_contract,
     applications:`.
   - `--migrations-path DIR` writes into another directory.
 
@@ -32,6 +35,9 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     a personal field.
   - An index on each field that finds a row, other than the key. These fields are the
     identifier of a subject, which `forget/2` deletes by, and the scope of a query.
+  - For a read model that leaves to EHOS's reader, the record of changes:
+    `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
+    then read only the rows that changed since its last read.
 
   ## Where the task writes it
 
@@ -75,23 +81,23 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
           EhosContract.Registry.load!()
           sources = Enum.map(existing, &File.read!(Path.join(dir, &1)))
 
-          Enum.reject(
-            ReadModelTable.of(EhosContract.Registry.contracts()),
-            &ReadModelTable.created_by?(&1.table, sources)
-          )
+          for table <- ReadModelTable.of(EhosContract.Registry.contracts()),
+              kind = missing(table, sources),
+              do: {kind, table}
 
         {nil, [contract, read_model]} ->
-          [one!(contract, read_model)]
+          [{:create, one!(contract, read_model)}]
 
         _other ->
           Mix.raise("usage: mix ehos_contract.gen.migration CONTRACT READ_MODEL | --all")
       end
 
-    if tables == [], do: Mix.shell().info("every read model with a table has its migration")
+    if tables == [],
+      do: Mix.shell().info("every read model with a table has its migrations")
 
     # Before anything is written, so a refusal leaves no part of a set behind. The links
     # refuse a table two read models share, but only in a project that compiles them.
-    for {table, owners} <- ReadModelTable.shared(tables) do
+    for {table, owners} <- ReadModelTable.shared(Enum.map(tables, &elem(&1, 1))) do
       Mix.raise(
         "table #{inspect(table)} is named by #{Enum.join(owners, " and ")}; each read model " <>
           "has a table of its own (P6), and nothing was written"
@@ -100,7 +106,19 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
 
     File.mkdir_p!(dir)
 
-    Enum.reduce(tables, latest(existing), fn table, latest -> write!(table, repo, dir, latest) end)
+    Enum.reduce(tables, latest(existing), fn {kind, table}, latest ->
+      write!(kind, table, repo, dir, latest)
+    end)
+  end
+
+  # What a table lacks: the migration that creates it, which also records the changes
+  # of one that leaves, or for one created before, the migration that records them.
+  defp missing(table, sources) do
+    cond do
+      not ReadModelTable.created_by?(table.table, sources) -> :create
+      table.leaves and not ReadModelTable.recorded_by?(table.table, sources) -> :record
+      true -> nil
+    end
   end
 
   defp one!(contract, read_model) do
@@ -138,11 +156,11 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     |> Enum.max(fn -> 0 end)
   end
 
-  defp write!(table, repo, dir, latest) do
+  defp write!(kind, table, repo, dir, latest) do
     now = DateTime.utc_now() |> Calendar.strftime("%Y%m%d%H%M%S") |> String.to_integer()
     version = max(now, latest + 1)
 
-    name = "create_#{table.table}"
+    name = "#{if kind == :create, do: "create", else: "record_changes"}_#{table.table}"
     path = Path.join(dir, "#{version}_#{name}.exs")
 
     # `<version>_create_<table>.exs` exactly: `create_x_create_<table>` is another's.
@@ -154,8 +172,10 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     module = Module.concat([repo, Migrations, Macro.camelize(name)])
 
     source =
-      table
-      |> ReadModelTable.migration(module)
+      case kind do
+        :create -> ReadModelTable.migration(table, module)
+        :record -> ReadModelTable.record_migration(table, module)
+      end
       |> Code.format_string!(locals_without_parens: [add: :*, create: :*])
       |> IO.iodata_to_binary()
 

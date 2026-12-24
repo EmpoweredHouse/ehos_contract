@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: 'A node does not write into a read model that another version of its declaration registered, unless the read model is `stale`. In a rolling deploy, the nodes with the old code do not touch the rebuild of the new code. The runner of the new code takes the events that the old nodes append.'
+time: 2026-12-16T09:46:37.05204+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

@@ -32,7 +32,7 @@ a failure of each consumer leaves.
 > and registers each subscription with the code that you run. It also starts the subscriptions,
 > the relays and Oban, so effects can call external systems from where you run it. Your code can
 > differ from the deployed code. Then the engine at once rebuilds each changed process manager,
-> and each changed read model that has `reset/0`. A rebuilt process manager forgets its runs.
+> and each `stale` read model that has `reset/0`. A rebuilt process manager forgets its runs.
 
 This page uses this contract. Its read model keeps the copies that are out on loan:
 
@@ -92,9 +92,9 @@ subscriptions_example.loans:read_model:copies_out  failing at 41, fails at 42 (K
 
 | Status | What it means |
 | --- | --- |
-| `running` | It reads the log. After a reset, it reads from position 0 again. |
-| `stale` | Its declaration changed, and it was not rebuilt. It reads new events over its old rows. |
-| `rebuilding` | A process manager or a read model delivered `:in_transaction` reads the log again from the start. |
+| `running` | It reads the log. A read model holds each event of its types up to its position. |
+| `stale` | Its declaration changed, and it was not rebuilt. Or it is a read model delivered `:in_transaction` that was added after the log held events of its types. It reads new events over rows that can be wrong. |
+| `rebuilding` | A process manager or a read model reads the log from the start, until it reaches the head of the log. A read model is `rebuilding` after it is added or reset. |
 | `failing` | It failed 3 times on one event, and stopped there. The task adds "while it replays the log" if it is a read model delivered `:in_transaction` or a process manager, and it failed in its replay. |
 
 ## Watch the subscriptions while the host runs
@@ -177,8 +177,8 @@ event.
    ```
 
 The result: after a skip, the task prints the subscription after the event, in the status that it
-had before it failed: `running`, `stale` or `rebuilding`. After a reset, it is `running` at position
-0, or `rebuilding`.
+had before it failed: `running`, `stale` or `rebuilding`. After a reset, a policy or a relay is
+`running` at position 0, and a process manager or a read model is `rebuilding`.
 
 <a id="rebuild-a-read-model"></a>
 
@@ -187,6 +187,15 @@ had before it failed: `running`, `stale` or `rebuilding`. After a reset, it is `
 The version of a read model is a digest of its declaration and of each event that it takes. If
 the version changes, the engine marks the read model `stale` at the next boot. If the read model
 has `reset/0`, the engine then rebuilds it.
+
+A node skips a read model whose row has another version than its own code, unless the row is
+`stale`. In a rolling deploy, a node with the old code therefore leaves alone the read model that
+a node with the new code rebuilds. If no node that runs now has the version of the row, the row
+waits for the next boot, or for a reset with the task.
+
+`EhosContract.read_model_state/1` tells whether a read model holds every event of its types:
+`:ready`, `:rebuilding`, `:stale` or `:failing`. A row with another version than the code is
+`:stale`.
 
 > **A rebuild empties the rows first.**
 > Until the rebuild ends, a query reads only part of the rows. For a read model delivered
@@ -234,16 +243,19 @@ The result: the task prints `emptied, and replayed from the beginning of the log
 
 While the rebuild runs:
 
-- **A read model delivered `:at_least_once`** is `running`, from position 0. A query without
-  `min_position:` answers from the part that it has read. A query with a recent `min_position:`
-  waits, and can return `{:error, :not_caught_up}`.
+- **A read model delivered `:at_least_once`** is `rebuilding`, from position 0, and `running` when
+  it reaches the head of the log. A query without `min_position:` answers from the part that it has
+  read. A query with a recent `min_position:` waits, and can return `{:error, :not_caught_up}`.
 - **A read model delivered `:in_transaction`** is `rebuilding`. Dispatch stops writing to it, and a
   subscription reads the log into it. A query with `min_position:` waits for up to `wait:`, and
   then returns `{:error, :not_caught_up}`.
 
-Rebuild a new read model by hand in one case: it is delivered `:in_transaction`, and the log
-already holds its events. A new read model delivered `:at_least_once` reads the whole log by
-itself.
+A new read model reads the log that came before it:
+
+- **Delivered `:at_least_once`**, it is `rebuilding` from position 0 until it reaches the head.
+- **Delivered `:in_transaction`**, it is `stale` if the log already holds an event of its types,
+  and the engine rebuilds it at boot if it has `reset/0`. Without `reset/0` it stays `stale`, and
+  the boot logs a warning. If the log holds no event of its types, it is `running`.
 
 <a id="react-to-history-or-publish-it-again"></a>
 

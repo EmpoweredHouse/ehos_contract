@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'The table of a read model that leaves to EHOS''s reader keeps a record of changes. With it, the reader can take only the rows that changed. The column `ehos_changed_at` holds the time of the last insert or update of each row. The table `ehos_contract_removed_keys` holds the key of each row that left the table. Triggers in the database write both, also for a change in SQL by hand. `TRUNCATE` starts the record again. Storage version 9 adds the tables and the trigger functions, and `EhosContract.Migrations.record_changes/2` attaches them to one table. `mix ehos_contract.gen.migration` adds that call to the migration of a new table. For a table that exists, `--all` writes a migration with the call. `EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves and has no record. To upgrade, add a migration that calls `EhosContract.Migrations.up(version: 9)`, then run `mix ehos_contract.gen.migration --all` and `mix ecto.migrate`.'
+time: 2026-12-22T12:00:00.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

@@ -54,8 +54,8 @@ defmodule EhosContract.BootTest do
     assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
 
     assert message =~
-             "storage is at version 1, and this release needs version 8: add a migration " <>
-               "calling EhosContract.Migrations.up(version: 8)"
+             "storage is at version 1, and this release needs version 9: add a migration " <>
+               "calling EhosContract.Migrations.up(version: 9)"
 
     assert EhosContract.TestRepo.all(EhosContract.Deployment) == [],
            "refused before anything is recorded"
@@ -71,13 +71,13 @@ defmodule EhosContract.BootTest do
   # version may remove one it does, so a node of an older release stops rather than
   # failing on every append. A deploy stops the old nodes before it migrates.
   test "storage a newer release migrated stops the boot, saying it is newer" do
-    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
-    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '10'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '10'")
 
     assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
 
     assert message =~
-             "storage is at version 9, newer than version 8, which this release of " <>
+             "storage is at version 10, newer than version 9, which this release of " <>
                "ehos_contract knows"
 
     assert EhosContract.TestRepo.all(EhosContract.Deployment) == [],
@@ -87,18 +87,18 @@ defmodule EhosContract.BootTest do
   # Issue #770: a newer version that only adds records an older release as the oldest
   # that runs on it, and that release starts, saying so.
   test "storage a newer release only added to lets the boot through, with a warning" do
-    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
-    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '8'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '10'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '9'")
 
     log = ExUnit.CaptureLog.capture_log(fn -> assert start_supervised!(EhosContract) end)
 
     assert log =~
-             "storage is at version 9, newer than version 8, which this release knows; it " <>
-               "records that version 8 and later run on it, so this release starts"
+             "storage is at version 10, newer than version 9, which this release knows; it " <>
+               "records that version 9 and later run on it, so this release starts"
   end
 
   test "storage of a newer version that records no oldest release stops the boot" do
-    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '10'")
 
     # No comment, and one a host wrote that is not a version: neither is trusted.
     for oldest <- ["NULL", "'the commands each call leaves'", "'0'", "'-1'"] do
@@ -107,7 +107,7 @@ defmodule EhosContract.BootTest do
       assert {:error, {{%ArgumentError{message: message}, _}, _}} =
                start_supervised(EhosContract)
 
-      assert message =~ "storage is at version 9, newer than version 8"
+      assert message =~ "storage is at version 10, newer than version 9"
     end
   end
 
@@ -128,12 +128,12 @@ defmodule EhosContract.BootTest do
   end
 
   # A floor read beside another version than the first read gave is not paired with it:
-  # version 9 with version 7's floor would start a release that neither state starts.
+  # version 10 with version 7's floor would start a release that neither state starts.
   test "storage rolled back while the engine starts stops the boot" do
-    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
-    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '9'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '10'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '10'")
 
-    assert_raise ArgumentError, ~r/storage is at version 9, newer than version 8/, fn ->
+    assert_raise ArgumentError, ~r/storage is at version 10, newer than version 9/, fn ->
       EhosContract.Migrations.check!(RollingBackRepo)
     end
   end
@@ -144,7 +144,7 @@ defmodule EhosContract.BootTest do
     Repo.query!("ALTER TABLE ehos_contract_events ADD COLUMN instance_id text")
 
     assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
-    assert message =~ "records version 8, and it was migrated before 0.3.0"
+    assert message =~ "records version 9, and it was migrated before 0.3.0"
   end
 
   # Issue #774: a host or a data-catalog tool may describe the table in its comment.
@@ -162,7 +162,7 @@ defmodule EhosContract.BootTest do
   end
 
   test "control: storage at the release's version lets the boot through" do
-    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '8'")
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '9'")
     assert start_supervised!(EhosContract)
   end
 
@@ -178,7 +178,7 @@ defmodule EhosContract.BootTest do
     end
   end
 
-  # Storage at version 9 that records no oldest release: the boot asks all three of
+  # Storage at version 10 that records no oldest release: the boot asks all three of
   # its queries, the version, the column of storage before 0.3.0 and the oldest release.
   defmodule NewerRepo do
     @moduledoc false
@@ -186,16 +186,16 @@ defmodule EhosContract.BootTest do
       send(self(), {:query_options, opts})
 
       cond do
-        sql =~ "ehos_contract_commands" -> %{rows: [[nil, "9"]]}
+        sql =~ "ehos_contract_commands" -> %{rows: [[nil, "10"]]}
         sql =~ "instance_id" -> %{rows: []}
-        true -> %{rows: [["ehos_contract_events", "9"]]}
+        true -> %{rows: [["ehos_contract_events", "10"]]}
       end
     end
   end
 
   # Issue #774: not the repo's timeout, 15 seconds by default, which a boot would wait out.
   test "the boot bounds each query it asks the database" do
-    assert_raise ArgumentError, ~r/storage is at version 9, newer than version 8/, fn ->
+    assert_raise ArgumentError, ~r/storage is at version 10, newer than version 9/, fn ->
       EhosContract.Migrations.check!(NewerRepo)
     end
 

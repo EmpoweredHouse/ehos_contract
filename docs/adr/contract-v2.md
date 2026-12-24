@@ -1187,6 +1187,17 @@ The v1 subset needs `processes/1`, because a v1 contract may hold several proces
 `process`. And v1 has none of the concepts behind `unit_of/2`, `run/1`, `capabilities/1` and
 `module_for/3`, so E1 left those accessors out rather than stubbing them.
 
+> **16 December 2026 — keys no digest holds (#808).** Every key of the model was in a digest, or was a word of
+> the text digest. `ei:` on a read model, on a read model's row field and on a domain value, and `title:` on a
+> read model, are the first in neither. They say what of a read model leaves for EHOS's reader: a decision about
+> a copy of the data, not about what the contract allows. So writing or changing one moves no version, and
+> rebuilds no read model. The model keeps each only where it is written, as it keeps `description:` (#713). The
+> contract leaves them out of its digests by the declaration's group, `read_models`, and not in the walk every
+> declaration goes through, which also reaches a scenario's data, whose keys are field names a host chose; the
+> domain leaves a value's out by the value's shape. Only a read model's row field takes `ei:` among the fields
+> (F11). The documents that carry the whole model, the dashboard API's included, do carry them, and their ETags
+> move. See #808.
+
 ## 10. The store
 
 ### 10.1 Behaviour
@@ -1702,6 +1713,27 @@ the person's.
 > before, from the committing process. Keeping the engine's own commits off the `NOTIFY` lock, with a wake
 > by message, is deferred until a measurement shows commits waiting on it (#652). See #648.
 
+> **16 December 2026 — a read model says whether it holds its log (#808).** `running` meant only that a
+> consumer reads the log, and three cases left a read model `running` with part of its events: an ordered
+> one after its first registration or a rebuild, until its replay reached the head; an inline one added to
+> a log that already held events of its types, which the moduledoc said was "rebuilt by hand"; and a row
+> that a node of another code version stepped in a rolling deploy. Handing read models to EHOS's reader
+> (#808) serves one only when it is complete, so `running` now says so, and
+> `EhosContract.read_model_state/1` reads it. **An ordered read model is `rebuilding`** from its first
+> registration and after a reset, until a step finds nothing left to read; it then turns `running` in a
+> transaction of its own, without the append lock, since dispatch never projects it. **A new inline read
+> model over a log that holds an event of a type it projects is `stale`**, and boot rebuilds it when it
+> has `reset/0`; one without stays `stale` and the boot warns. **A step skips a read model's row of another
+> code version** unless the row is `stale`: an old node must not project into a table a new node has just
+> emptied. A first draft had the step mark such a row `stale`, which breaks every rolling deploy, since an
+> old node would mark the row the new code is rebuilding. A row whose version no live node runs waits for
+> the next boot or a reset, and reads as `:stale` meanwhile. **A registration marks an ordered read model
+> `stale` whatever its status** when its version changed, so a replay a deploy interrupts is redone with
+> the new code; an inline one and a process manager keep the exemption for `rebuilding`. **A step takes
+> its row `FOR NO KEY UPDATE SKIP LOCKED`**, not `FOR UPDATE`: no update of a subscription row changes its
+> key, and a reader that holds the row `FOR KEY SHARE` while it reads the table must not hold the runners
+> off, while a reset, which takes the row `FOR UPDATE`, waits for it. See #808.
+
 ## 13. Runs, promises and conformance on the new log
 
 - **Runs.** `process` and `instance_id` are computed at append for the event's home process, as v1's
@@ -1863,6 +1895,25 @@ the person's.
 > fails boot. (5) A missing key reads as `Erased` only for a subject in `eh_os_contract_erasures`; any other
 > missing key raises (E8a review).
 
+> **16 December 2026 — personal data EHOS's reader takes (#808).** A read model's rows can now leave the
+> application for EHOS's reader, and the gate above has a counterpart there. A personal field stays in the
+> application unless its read model's row field says `ei: :allowed`, or `ei: :ehos_person` for an EHOS person's
+> `sub`; a personal member of a domain value stays whatever the field says. `ei: :allowed` sends personal data
+> into a copy this application's erasure cannot reach: EI erases its own copy, and the library's part is that
+> the export serves no page of a read model that has not yet forgotten an erased subject. An identifier leaves as
+> a pseudonym when it identifies a subject, through its own `subject:` or an entity marked with the subject its
+> identity identifies (`subject:` on a domain entity, which makes nothing personal and erases nothing); EHOS
+> computes the pseudonym. An identifier nobody typed leaves as a pseudonym of its own, unless the field says
+> `ei: :allowed`. See #808.
+
+> **18 December 2026 — two corrections to the note above (#808).** An identifier nobody typed leaves as a
+> pseudonym in one domain for the whole application, `untyped:id`, not in one per read model and field: with one
+> per field the same id had a different pseudonym in each read model, so the read models did not join in EI. The
+> price is accepted: equal values of two untyped identifiers link across read models, also where one holds a
+> person's identifier nobody typed. And EI erases nothing: its tables and what it derives have no erasure path,
+> and the design accepts that. What the application erases stops leaving, since the export serves no page of a
+> read model that has not yet forgotten an erased subject; what EI took before stays in EI. See #808.
+
 ## 15. Integration hooks — designed, not built
 
 - `public: true` marks an event as published language: a stable subject such as
@@ -1875,6 +1926,26 @@ the person's.
 > **25 September 2026, after E1:** superseded by D11 and D12 (§16) and stage E12 in `PLAN.md`. The relay stays
 > a subscription over the log, but it publishes through an `EhOsContract.Bus` behaviour rather than to NATS
 > directly, and the receiving side is an inbox, not a direct command.
+
+> **16 December 2026 — an application serves its read models to EHOS's reader (#808).** The library builds no
+> API layer of its own beyond the generated documents and the `call/3` door, and that held while every query was
+> declared. EHOS's reader needs every read model the team lets leave, page by page, and no contract declares
+> that. It is one query the engine serves for every application, `ehos_export`, through `EhosContract.call/3` and
+> `EhosContract.Plug`: the same door, the same `Authorizer`, one decision row per page with the view as its
+> scope. A page reads the rows of one read model in its key's order, inside a short transaction that holds the
+> read model's subscription row `FOR KEY SHARE`, so no rebuild resets the rows under it; a read model that does
+> not hold its log is not served (503), and neither is an ordered one that has not yet taken an erasure in the
+> log. It is not a second API: it answers only the reader, only what `ei:` lets leave, and EHOS pseudonymises
+> what the export document marks. https://github.com/EmpoweredHouse/ehos_contract/issues/808
+
+> **16 December 2026 — a read model read as documents (#808).** EI keeps two shapes: rows it analyses, and
+> documents a person reads. A read model marked `ei: :document` is served as both: a document is a row with its
+> `title:` and the label of each field, an enum's value as its member's label, and a reference as the title of
+> the document it names. That last rule is why the compiler holds a document view to more than a row (P9): its
+> title is one plain value of no one's data, since it is shown wherever another document refers to it, and no
+> two document views of a domain are keyed by one referent, so a reference has one title. A reference that
+> leaves as a pseudonym is never replaced by a title, and a title comes only from a view the reader may read.
+> https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
 ## 16. Decisions taken with the plan, and findings
 
@@ -1925,6 +1996,14 @@ G-14, G-16; `docs/ARCHITECTURE.md` §3). Two of them contradict decisions record
 > in code. Both stay. The package is `eh_os_contract_auth`: `EhOsContract.Auth` is the `Authorizer`, one row per
 > decision in `eh_os_contract_auth_decisions`; `EhOsContract.Auth.Plug` verifies the bearer credential; a credential
 > that does not verify gets 401 and no row, since it names nobody. `PLAN.md`, stage EA, has the rest.
+
+> **16 December 2026 — a capability no declaration derives (#808).** D14 derived every capability from a
+> declaration a person may use, since only a person held a credential. EHOS's reader is not a person, and holds
+> one capability that no declaration has: `ehos_export`, with no dot, so no `<domain>.<name>` can equal it.
+> `Model.capabilities/1` does not list it, so no role grants it. `ehos_contract_auth` accepts it only on a
+> recipient's credential (`ehos_subject_kind: "recipient"`), alone and scoped to the views the reader may read,
+> and refuses it on every other credential. Every command, query and recording answers the reader
+> `missing_capability`. https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
 > **25 September 2026, E4's first commit — D13's conditions hold, and one assumption under them was
 > wrong.** `EhOsContract.DslWrappers` generates the wrappers from the entity definitions and imports them where

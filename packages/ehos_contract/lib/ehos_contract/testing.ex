@@ -15,7 +15,10 @@ defmodule EhosContract.Testing do
   in the log by then is history: a new policy starts at the head of the log and
   reacts to none of it, a new process manager replays it without reacting, and a new
   read model takes all of it. A test of a policy's reaction drains once before it
-  dispatches what the policy reacts to.
+  dispatches what the policy reacts to. A read model delivered in the transaction is
+  `running` after it, since dispatch projected the test's events into it before it
+  had a row; one delivered at least once is `rebuilding` until the drain has read the
+  whole log into it, which the same drain does.
 
   ## Fixing the time
 
@@ -130,7 +133,9 @@ defmodule EhosContract.Testing do
     wanted = fn key -> only == nil or key in List.wrap(only) end
 
     subscribed = Enum.filter(Implementations.subscribed(), &wanted.(&1.key))
-    Subscription.register!(repo, subscribed)
+    # No boot registered them, so dispatch projected every event of the test into the
+    # read models delivered in the transaction.
+    Subscription.register!(repo, subscribed, projected: true)
 
     effects? =
       only == nil or
@@ -192,6 +197,11 @@ defmodule EhosContract.Testing do
   `contracts` are the contracts to check, every registered one by default. A column
   the read model does not declare is the projection's own and is let be, unless it is
   `NOT NULL` with no default, which no row written through `Row` fills.
+
+  The table of a read model that leaves to EHOS's reader also keeps a record of
+  changes, as `EhosContract.Migrations.record_changes/2` adds it: the column
+  `ehos_changed_at`, its triggers with the read model's key, and its row in
+  `ehos_contract_view_records`. The failure names the call that adds it.
 
   Raises `ExUnit.AssertionError` naming every table and every problem, so a field
   added to a contract and not to its migration fails here, not at the first write.

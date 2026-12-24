@@ -156,6 +156,34 @@ each group by its text. So the same findings give the same output on each run.
 - `--warnings-as-errors` changes the exit status. It does not change the output.
 - `--format` other than `human` or `json` stops the task with an error.
 
+## mix ehos_contract.ei_export
+
+Writes the ehos.ei_export/v1 document: what of the read models EHOS's reader takes
+
+Writes the `ehos.ei_export/v1` document of the application: which of its read models
+EHOS's reader may read, what each field that leaves is, and which values leave as
+pseudonyms (`EhosContract.EiExport.Document`).
+
+    mix ehos_contract.ei_export --output ei_export.json
+    mix ehos_contract.ei_export --domain lending
+
+| Option | Value |
+| --- | --- |
+| `--domain` | the domain's `name:`, when the configured applications have more than one. |
+| `--output` | a file for the document. Without it, the document goes to the standard output. |
+
+The task compiles the project and reads the domains and the contracts of
+`config :ehos_contract, applications:`, as `mix ehos_contract.assistant` does; it
+starts nothing. EHOS deploys one application from one document, the document of one
+domain: with more than one configured, `--domain` names it.
+
+What a read model sends is decided in the contract, by `ei:` on the read model and on
+its row fields, and by `ei: :blocked` on a domain value; the compiler refuses a read
+model EHOS's reader takes that would send free text nobody decided on (`P8`). The
+document only reports it. `--output` replaces the file whole, as the assistant task's
+does. Use `--output`: labels are in the client's language, and Erlang keeps the
+standard output in latin1 when it is not a terminal.
+
 ## mix ehos_contract.gen.migration
 
 Writes the migration that creates the table of a read model
@@ -171,7 +199,10 @@ second time. The read model must declare `table:` and `key:`.
   contract. If the read model has no table, the task stops with an error.
 - `--all` writes a migration for each read model whose table no migration of the
   repo creates yet. A migration creates the table if its source holds
-  `table(:<table>`. It reads only the contracts of `config :ehos_contract,
+  `table(:<table>`. For a read model that leaves to EHOS's reader, whose table a
+  migration creates and none records, it writes
+  `<timestamp>_record_changes_<table>.exs`, which adds the record of changes to the
+  table that exists. It reads only the contracts of `config :ehos_contract,
   applications:`.
 - `--migrations-path DIR` writes into another directory.
 
@@ -190,6 +221,9 @@ second time. The read model must declare `table:` and `key:`.
   a personal field.
 - An index on each field that finds a row, other than the key. These fields are the
   identifier of a subject, which `forget/2` deletes by, and the scope of a query.
+- For a read model that leaves to EHOS's reader, the record of changes:
+  `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
+  then read only the rows that changed since its last read.
 
 ### Where the task writes it
 

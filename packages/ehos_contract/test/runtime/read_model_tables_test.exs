@@ -16,6 +16,7 @@ defmodule EhosContract.ReadModelTablesTest do
 
   @table "table_check_visits"
   @contract EhosContract.Fixtures.TableCheck.Contract
+  @rooms EhosContract.Fixtures.TableCheck.Rooms
 
   setup_all do
     unless Code.ensure_loaded?(@contract) do
@@ -106,6 +107,13 @@ defmodule EhosContract.ReadModelTablesTest do
     Repo.query!("CREATE TABLE #{@table} (#{Enum.join(columns, ", ")})")
   end
 
+  # The rooms' table with its record of changes, as `record_changes/2` adds it.
+  defp rooms! do
+    Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+    {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+    Enum.each(up, &Repo.query!/1)
+  end
+
   defp replace(columns, name, by),
     do: Enum.map(columns, &if(String.starts_with?(&1, name <> " "), do: by, else: &1))
 
@@ -181,8 +189,91 @@ defmodule EhosContract.ReadModelTablesTest do
 
   # Ecto quotes the name, so the table is `"TableCheckRooms"`, found by its exact name.
   test "a table named with capitals is found, its primary key with it" do
-    Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
-    assert Testing.assert_read_model_tables([EhosContract.Fixtures.TableCheck.Rooms]) == :ok
+    rooms!()
+    assert Testing.assert_read_model_tables([@rooms]) == :ok
+  end
+
+  # The rooms leave to EHOS's reader; the visits do not, since a list of codes in them
+  # holds free text that nobody decided on.
+  describe "a table of a read model that leaves keeps a record of changes" do
+    defp rooms_failure,
+      do:
+        assert_raise(ExUnit.AssertionError, fn -> Testing.assert_read_model_tables([@rooms]) end).message
+
+    test "and fails without one, saying which call adds it" do
+      Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+
+      message = rooms_failure()
+
+      assert message =~
+               "read model :rooms of #{inspect(@rooms)}: it leaves to EHOS's reader, and its " <>
+                 "table keeps no record of changes"
+
+      assert message =~ "column ehos_changed_at is missing"
+
+      assert message =~
+               "EhosContract.Migrations.record_changes(:TableCheckRooms, key: [:room_id])"
+
+      assert message =~ "mix ehos_contract.gen.migration --all"
+    end
+
+    test "and fails when a trigger is missing or names another key, or its row is gone" do
+      rooms!()
+      Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
+      assert rooms_failure() =~ "trigger ehos_contract_removed is missing"
+
+      Repo.query!("""
+      CREATE TRIGGER ehos_contract_removed AFTER DELETE ON "TableCheckRooms" FOR EACH ROW
+      EXECUTE FUNCTION ehos_contract_view_removed('TableCheckRooms', 'other')
+      """)
+
+      assert rooms_failure() =~
+               ~s|trigger ehos_contract_removed calls ehos_contract_view_removed with | <>
+                 ~s|["TableCheckRooms", "other"]|
+
+      Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+      Repo.query!(Enum.find(up, &(&1 =~ "CREATE TRIGGER ehos_contract_removed ")))
+      Repo.query!("DELETE FROM ehos_contract_view_records WHERE view_table = 'TableCheckRooms'")
+
+      assert rooms_failure() =~ "it has no row in ehos_contract_view_records"
+    end
+
+    test "and passes once record_changes runs again with the key, over a record of another key" do
+      rooms!()
+      Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
+
+      Repo.query!("""
+      CREATE TRIGGER ehos_contract_removed AFTER DELETE ON "TableCheckRooms" FOR EACH ROW
+      EXECUTE FUNCTION ehos_contract_view_removed('TableCheckRooms', 'other')
+      """)
+
+      assert rooms_failure() =~ "Add a migration that calls"
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+      Enum.each(up, &Repo.query!/1)
+      assert Testing.assert_read_model_tables([@rooms]) == :ok
+    end
+
+    test "and the record fails over a column ehos_changed_at that the host added" do
+      Repo.query!(
+        ~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY, | <>
+          ~s|ehos_changed_at timestamptz NOT NULL)|
+      )
+
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+
+      assert %Postgrex.Error{postgres: %{code: :duplicate_column}} =
+               catch_error(Enum.each(up, &Repo.query!/1))
+    end
+
+    test "and a read model that does not leave needs none" do
+      create!()
+      assert check() == :ok
+    end
+
+    test "as the export rig's tables do" do
+      assert Testing.assert_read_model_tables([ExportRig.Loans]) == :ok
+    end
   end
 
   test "a column of the projection's own that refuses a row written through Row" do
@@ -207,6 +298,54 @@ defmodule EhosContract.ReadModelTablesTest do
              ]
 
       assert EhosContract.ReadModelTable.shared([visits]) == []
+    end
+
+    test "a migration records a table's changes only by its whole name" do
+      recorded_by? = &EhosContract.ReadModelTable.recorded_by?("visits", [&1])
+
+      assert recorded_by?.("EhosContract.Migrations.record_changes(:visits, key: [:id])")
+      assert recorded_by?.(~s|EhosContract.Migrations.record_changes("visits", key: [:id])|)
+      refute recorded_by?.("EhosContract.Migrations.record_changes(:visits_archive, key: [:id])")
+    end
+
+    @tag :tmp_dir
+    test "a table of a read model that leaves is created with its record of changes",
+         %{tmp_dir: dir} do
+      Mix.Tasks.EhosContract.Gen.Migration.run([
+        inspect(@rooms),
+        "rooms",
+        "--migrations-path",
+        dir
+      ])
+
+      assert [path] = Path.wildcard(Path.join(dir, "*_create_TableCheckRooms.exs"))
+      source = File.read!(path)
+
+      assert source =~
+               ~s|EhosContract.Migrations.record_changes(:TableCheckRooms, key: [:room_id])|
+
+      [{module, _}] = Code.compile_file(path)
+      :ok = Ecto.Migrator.up(Repo, 20_261_222_120_001, module, log: false, migration_lock: false)
+
+      assert Testing.assert_read_model_tables([@rooms]) == :ok
+    end
+
+    @tag :tmp_dir
+    test "a table created before gets a migration that records its changes", %{tmp_dir: dir} do
+      Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+      [rooms] = EhosContract.ReadModelTable.of([@rooms])
+      module = Module.concat([__MODULE__, RecordRooms])
+      path = Path.join(dir, "20261222120002_record_changes_TableCheckRooms.exs")
+      File.write!(path, EhosContract.ReadModelTable.record_migration(rooms, module))
+
+      [{^module, _}] = Code.compile_file(path)
+      :ok = Ecto.Migrator.up(Repo, 20_261_222_120_002, module, log: false, migration_lock: false)
+      assert Testing.assert_read_model_tables([@rooms]) == :ok
+
+      :ok =
+        Ecto.Migrator.down(Repo, 20_261_222_120_002, module, log: false, migration_lock: false)
+
+      assert rooms_failure() =~ "column ehos_changed_at is missing"
     end
 
     test "a migration creates a table only by its whole name, and only with create" do

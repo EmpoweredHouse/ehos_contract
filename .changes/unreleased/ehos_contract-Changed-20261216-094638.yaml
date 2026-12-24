@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: 'A new read model delivered `:in_transaction` can come to a log that already holds events of its types. It is then `stale`, and the boot rebuilds it through its `reset/0`, under the append lock. Give it `reset/0` before you deploy it. Without `reset/0`, it stays `stale`, and the boot logs a warning.'
+time: 2026-12-16T09:46:38.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"
