@@ -1,9 +1,10 @@
 # Manage the keys and the backups of personal data
 
-This page tells how to rotate a master key, and how to keep the master keys in a key management
-service. It also tells how to restore a backup that is older than an erasure, and how to start the
-engine on a backup whose master key you destroyed. It is for a developer or an operator of an application whose contracts declare personal
-fields. [The glossary](glossary.md) defines each word in italics.
+This page tells which process needs a master key, and how to rotate a master key. It tells how to
+keep the master keys in a key management service. It also tells how to restore a backup that is
+older than an erasure, and how to start the engine on a backup whose master key you destroyed. It is
+for a developer or an operator of an application whose contracts declare personal fields.
+[The glossary](glossary.md) defines each word in italics.
 
 A *master key* wraps the *data key* of each subject.
 [How does the engine keep and erase personal data?](personal-data.md) tells why.
@@ -21,6 +22,50 @@ A *master key* wraps the *data key* of each subject.
 - An id of a subject, or the name of who asked, can still identify a person. Keep the record under
   the same privacy controls as your other records of people.
 
+<a id="which-process-needs-the-master-key"></a>
+
+## Which process needs the master key?
+
+If a contract declares a personal field, each process that starts the engine needs the master key.
+A release reads `config/runtime.exs` at each start and at each `eval`, so also for a migration. Read
+the key there only if the process needs it:
+
+<!-- not compiled: the host's configuration -->
+```elixir
+if config_env() == :prod and System.get_env("PHX_SERVER") do
+  config :ehos_contract, EhosContract.Vault,
+    keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}]
+end
+```
+
+If you read the key without the condition, a migration without the key stops before its first step.
+This occurs on a platform that gives secrets only to the container that serves requests.
+
+| Process | Does it need the master key? |
+| --- | --- |
+| A node that serves requests | Yes |
+| A node that starts the engine and serves no request, such as a worker | Yes |
+| A migration that a release runs with `eval`, and that does not start the application | No |
+| A seed that writes a personal field, or that starts the application | Yes |
+| A rewrap | Yes |
+| A Mix task that starts the application, such as `mix ehos_contract.subscriptions` | Yes |
+
+- **`PHX_SERVER` is the sign in this example.** In a release of Phoenix, `bin/server` sets it and
+  `bin/migrate` does not.
+- **If a process needs the key and does not serve requests, use a sign of your own.** An example is a
+  variable `MY_APP_NEEDS_KEY` that you set for each process that needs the key. Test it in the
+  condition in place of `PHX_SERVER`.
+- **The name of the key variable is your choice.** The engine does not read `EHOS_CONTRACT_KEK`: only
+  your configuration does. Some platforms reserve a prefix for their own variables. If yours
+  reserves the prefix of this name, use another name.
+
+**Result:** the migration runs without the key. A process with the sign and without the variable
+stops when it reads the configuration, and the error names the variable. If a process without the
+sign starts the engine, the engine does not start. Its error is
+`… declare personal fields, and the vault cannot encrypt them: …`.
+
+The other examples on this page have the same condition.
+
 ## Rotate a master key
 
 The vault wraps each new data key with the first key of its list. It unwraps a data key with the
@@ -34,11 +79,13 @@ read what the new nodes write, until the rollout ends.
 
    <!-- not compiled: the host's configuration -->
    ```elixir
-   config :ehos_contract, EhosContract.Vault,
-     keys: [
-       {"2026-03", System.fetch_env!("EHOS_CONTRACT_KEK")},
-       {"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK_NEW")}
-     ]
+   if config_env() == :prod and System.get_env("PHX_SERVER") do
+     config :ehos_contract, EhosContract.Vault,
+       keys: [
+         {"2026-03", System.fetch_env!("EHOS_CONTRACT_KEK")},
+         {"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK_NEW")}
+       ]
+   end
    ```
 
    **Result:** each node can unwrap what the new key will wrap. The old key still wraps each new data
@@ -58,11 +105,16 @@ read what the new nodes write, until the rollout ends.
    ```
 
    A release has no `mix`. From a release, call
-   `EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")`.
+   `EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")` in a running node, with `rpc`. The call
+   then uses the master keys of that node:
+
+   ```bash
+   bin/my_app rpc 'IO.puts(EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09"))'
+   ```
 
    **Result:** the task prints how many data keys it rewrapped, and the id of the key that it used.
    Example: `120 data keys rewrapped with 2026-09`. The id must be the id of the new key. The
-   task does not rewrite an event.
+   call from a release prints only the count. The rewrap does not rewrite an event.
 
    The rewrap runs in batches of 500 data keys, each in its own transaction. If it stops, run it
    again. "What can go wrong" below tells what to do when it raises.
@@ -168,7 +220,9 @@ erasures before anything reads the log.
 
 1. Start each node of the application without its consumers and without its endpoint. Use
    `config :ehos_contract, subscriptions: :manual`, `queues: false` for Oban, and
-   `server: false` for the endpoint.
+   `server: false` for the endpoint. Each node still needs the master key. If your condition reads
+   `PHX_SERVER`, keep that variable set, and put `server: false` after the line that sets
+   `server: true`.
 
    **Result:** no effect job, timer, relay or subscription runs, and no request arrives. Steps 3
    and 4 keep the effect jobs, the timers and the endpoint off.
@@ -242,9 +296,11 @@ While a data key names a master key that the vault cannot unwrap with, the engin
 
    <!-- not compiled: the host's configuration -->
    ```elixir
-   config :ehos_contract, EhosContract.Vault,
-     keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}],
-     destroyed: ["2026-03"]
+   if config_env() == :prod and System.get_env("PHX_SERVER") do
+     config :ehos_contract, EhosContract.Vault,
+       keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}],
+       destroyed: ["2026-03"]
+   end
    ```
 
    Name only a key that you destroyed. If the vault still unwraps a data key of a key that
@@ -290,6 +346,10 @@ The rewrap raises with one of these messages:
 | `the vault wrapped with … and calls … current` | A vault of your own returns from `wrap/2` an id other than `current/0`. | Make `wrap/2` return the id of `current/0`. |
 
 Do not remove the old key while the rewrap raises.
+
+If a contract declares a personal field and the configuration of the process names no master key, the
+engine does not start.
+[Which process needs the master key?](#which-process-needs-the-master-key) tells what to do.
 
 At boot, the engine unwraps one data key of each master key in `ehos_contract_subject_keys`. If
 one does not unwrap, the engine does not start, and raises with this message:

@@ -2,8 +2,15 @@ defmodule EhosContract.Vault.Local do
   @moduledoc """
   `EhosContract.Vault` with the master keys in configuration, the default:
 
-      config :ehos_contract, EhosContract.Vault,
-        keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}]
+      # config/runtime.exs
+      if config_env() == :prod and System.get_env("PHX_SERVER") do
+        config :ehos_contract, EhosContract.Vault,
+          keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}]
+      end
+
+  A process that starts the engine needs the keys, and a migration does not.
+  [Which process needs the master key?](master-keys.md#which-process-needs-the-master-key)
+  tells which condition to use.
 
   Each key is 32 bytes, Base64-encoded, under an id of your choosing that is stored
   beside every data key it wraps. The first wraps; the others only unwrap, until

@@ -250,16 +250,21 @@ If a contract declares a personal field, give a master key before you start the 
 Without one, the application does not start. Each key is 32 bytes in Base64, with an id. The current
 key is first.
 
-In production, read the key from the environment in `config/runtime.exs`. Do not commit a key of
+In production, read the key from the environment in `config/runtime.exs`, only in a process that
+starts the engine. A migration also reads that file, and needs no key. Do not commit a key of
 production:
 
 <!-- not compiled: the host's configuration -->
 ```elixir
-if config_env() == :prod do
+if config_env() == :prod and System.get_env("PHX_SERVER") do
   config :ehos_contract, EhosContract.Vault,
     keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}]
 end
 ```
+
+A release of Phoenix sets `PHX_SERVER` when you start it with `bin/server`.
+[Which process needs the master key?](master-keys.md#which-process-needs-the-master-key) tells when
+to use another sign.
 
 For development and tests, write a separate key, which protects no real data, in `config/dev.exs`
 and `config/test.exs`.
