@@ -115,16 +115,18 @@ defmodule EhosContract.EiExportPlugTest do
   end
 
   # The door reads its query through Plug's defaults, as the door of a declared query does,
-  # so Plug's three limits hold here too: a query past one gets the same answer at both.
+  # so Plug's three limits hold here too: a query past one gets the same answer at both, after
+  # the same check of the caller, and a query within them is read.
   test "a query string too deep, with too many parameters or too long is answered as at a query" do
-    actor =
+    reader =
       Actor.credential("recipient-1", ["ehos_export", "dispatch_rig.balance_of"], %{
         "ehos_export" => %{"view" => ["export_rig_shelf_list"]}
       })
 
+    stranger = Actor.credential("u-2", [])
     ledger = EhosContract.Plug.init(contracts: [DispatchRig.Ledger])
 
-    answer = fn path, opts ->
+    answer = fn path, opts, actor ->
       conn =
         conn(:get, path) |> assign(:ehos_contract_actor, actor) |> EhosContract.Plug.call(opts)
 
@@ -136,19 +138,26 @@ defmodule EhosContract.EiExportPlugTest do
     params =
       &("view=export_rig_shelf_list&" <> Enum.map_join(1..&1//1, "&", fn n -> "p#{n}=1" end))
 
-    long = "view=" <> String.duplicate("a", 1_000_001)
+    # A query string of exactly this many bytes.
+    long = &("view=export_rig_shelf_list&x=" <> String.duplicate("a", &1 - 29))
     unreadable = {400, %{"error" => "invalid_query_string"}}
+    refused = {403, %{"refused" => "missing_capability"}}
 
-    for {query, expected} <- [
+    for {query, past} <- [
           {nested.(32), unreadable},
           {params.(10_000), unreadable},
-          {long, {414, %{"error" => "invalid_query_string"}}}
-        ] do
-      assert answer.("/queries/ehos_export?" <> query, @opts) == expected
-      assert answer.("/queries/dispatch_rig.balance_of?" <> query, ledger) == expected
+          {long.(1_000_001), {414, %{"error" => "invalid_query_string"}}}
+        ],
+        {actor, expected} <- [{reader, past}, {stranger, refused}] do
+      assert answer.("/queries/ehos_export?" <> query, @opts, actor) == expected
+      assert answer.("/queries/dispatch_rig.balance_of?" <> query, ledger, actor) == expected
     end
 
-    refute answer.("/queries/ehos_export?" <> nested.(31), @opts) == unreadable
-    assert {200, %{"rows" => [_, _]}} = answer.("/queries/ehos_export?" <> params.(9_999), @opts)
+    assert answer.("/queries/ehos_export?" <> nested.(31), @opts, reader) ==
+             {404, %{"error" => "not_found"}}
+
+    for query <- [params.(9_999), long.(1_000_000)] do
+      assert {200, %{"rows" => [_, _]}} = answer.("/queries/ehos_export?" <> query, @opts, reader)
+    end
   end
 end
