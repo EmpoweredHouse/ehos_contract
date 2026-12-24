@@ -214,6 +214,31 @@ defmodule EhosContract.PlugTest do
     assert input == %{"account_ids" => ["a-1", "a-2"]}
   end
 
+  # Plug does not count an empty piece of a query toward its limit of parameters, so a
+  # query of `&` alone reaches Plug's length limit, 1 MB, with no parameter at all.
+  test "a list query parameter is read without keeping the query's empty pieces" do
+    fields = [%{name: :account_ids, type: {:list, :id}}]
+    query = String.duplicate("&", 999_000) <> "account_ids=a-1&&account_ids=a-2"
+
+    assert heap_used(fn ->
+             EhosContract.Plug.decode_query_params(conn(:get, "/?" <> query), fields, %{})
+           end) == {:ok, %{"account_ids" => ["a-1", "a-2"]}}
+  end
+
+  # Within 8 MB of heap, as a process that a host limits would have, or :killed.
+  defp heap_used(fun) do
+    {pid, ref} =
+      spawn_monitor(fn ->
+        Process.flag(:max_heap_size, %{size: 1_000_000, kill: true, error_logger: false})
+        {_conn, input} = fun.()
+        exit({:ok, input})
+      end)
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, reason} -> reason
+    end
+  end
+
   test "a scoped command is refused for a branch the credential does not grant" do
     move = "dispatch_rig.move_account"
     clerk = Actor.credential("u-1", [move], %{move => %{"branch_id" => ["b-7"]}})
