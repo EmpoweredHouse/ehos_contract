@@ -413,6 +413,106 @@ defmodule EhosContract.PlugTest do
     end
   end
 
+  describe "a JSON body is read within Plug's limits" do
+    @deposit "/commands/dispatch_rig.deposit"
+    @body ~s({"account_id": "a-1", "amount": 1})
+    @too_large {413, %{"error" => "body_too_large"}}
+
+    defp sent(body, opts, actor \\ @clerk) do
+      conn(:post, @deposit, body)
+      |> put_req_header("content-type", "application/json")
+      |> assign(:ehos_contract_actor, actor)
+      |> EhosContract.Plug.call(EhosContract.Plug.init([contracts: [DispatchRig.Ledger]] ++ opts))
+    end
+
+    defp answer(conn), do: {conn.status, json(conn)}
+
+    test "a body past 1 MB answers 413 and closes the connection, and nothing is written" do
+      padded = @body <> String.duplicate(" ", 1_000_000)
+      conn = sent(padded, [])
+
+      assert answer(conn) == @too_large
+      assert get_resp_header(conn, "connection") == ["close"]
+      assert Repo.aggregate(Event, :count) == 1
+    end
+
+    # The adapter drains what the answered conn says is left of the body before it reads
+    # the next request on the connection: the answer goes out on the conn that read it.
+    test "a body that is not JSON, or too dense, is answered on the conn that read it" do
+      dense = ~s({"n": [) <> String.duplicate("0,", 2_000) <> "0]}"
+
+      for {body, opts, expected} <- [
+            {"{" <> String.duplicate(" ", 300_000), [],
+             {400, %{"error" => "body_is_not_a_json_object"}}},
+            {dense, [max_parse_heap_size: 1_000], @too_large}
+          ] do
+        conn = sent(body, opts)
+
+        assert answer(conn) == expected
+        assert {:ok, "", _conn} = read_body(conn)
+        refute Map.has_key?(conn.private, :ehos_contract_body)
+      end
+    end
+
+    test "a body within the limits keeps the connection open" do
+      conn = sent(@body, [])
+
+      assert conn.status == 200
+      assert get_resp_header(conn, "connection") == []
+      refute Map.has_key?(conn.private, :ehos_contract_body), "the raw body is not kept"
+    end
+
+    test "a limit is a positive integer, and init/1 refuses another value or option" do
+      for opts <- [
+            [length: :infinity],
+            [length: "4MB"],
+            [length: 0],
+            [max_parse_heap_size: :infinity],
+            [max_parse_heap_size: -1],
+            [max_heap_size: 1_000]
+          ] do
+        assert_raise ArgumentError, fn ->
+          EhosContract.Plug.init([contracts: [DispatchRig.Ledger]] ++ opts)
+        end
+      end
+    end
+
+    test "a body that needs more memory to decode than allowed answers 413" do
+      dense =
+        ~s({"account_id": "a-1", "amount": 1, "n": [) <> String.duplicate("0,", 2_000) <> "0]}"
+
+      assert answer(sent(dense, max_parse_heap_size: 1_000)) == @too_large
+    end
+
+    test "the control: a host raises the limit, and a larger body is read" do
+      padded = @body <> String.duplicate(" ", 1_500_000)
+
+      assert sent(padded, length: 2_000_000).status == 200
+      assert answer(sent(padded, length: 1_000_000)) == @too_large
+    end
+
+    test "a caller without the capability gets 403, not 413" do
+      stranger = Actor.credential("u-2", [])
+      refused = sent(@body <> String.duplicate(" ", 1_000_000), [], stranger)
+
+      assert answer(refused) == {403, %{"refused" => "missing_capability"}}
+    end
+
+    test "a body that is not an object, or not JSON, is still a 400" do
+      for body <- ["[1]", "1", ~s("a-1"), "{", "null"] do
+        assert answer(sent(body, [])) == {400, %{"error" => "body_is_not_a_json_object"}},
+               body
+      end
+    end
+
+    test "an object whose own key is \"_json\" is read as the object it is, and dispatched" do
+      conn = sent(~s({"_json": [1], "account_id": "a-1", "amount": 1}), [])
+
+      assert conn.status == 200
+      assert [%{"type" => "dispatch_rig.ledger.deposited"}] = json(conn)["events"]
+    end
+  end
+
   defp parsed_form(path) do
     conn(:post, path, "account_id=a-1&amount=1")
     |> put_req_header("content-type", "application/x-www-form-urlencoded")

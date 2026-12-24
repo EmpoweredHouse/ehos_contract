@@ -208,7 +208,7 @@ defmodule EhosContract.Auth.MixProject do
       {:ex_doc, "~> 0.36", only: [:dev, :test], runtime: false},
       # `EhosContract.Auth.Plug`, the bearer plug in front of `EhosContract.Plug`. The
       # suite also plays EHOS's JWKS endpoint as a function plug handed to Req.
-      {:plug, "~> 1.16"},
+      {:plug, "~> 1.20 and >= 1.20.5"},
       # The session's tokens are encrypted with `Plug.Crypto.MessageEncryptor` (S3), which is
       # XChaCha20-Poly1305 from 2.0; `plug` alone would also take 1.x, which is AES-GCM.
       {:plug_crypto, "~> 2.0"},
