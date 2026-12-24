@@ -379,8 +379,8 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     # Plug keeps the last of a repeated key, so a list's values are read from the query
     # again, only when a field is a list. As Plug reads it: one piece at a time, an empty
-    # piece skipped before it is decoded, which Plug counts toward none of its limits,
-    # and only the values of those fields kept.
+    # piece skipped before it is decoded (Plug does not count one toward its limit of
+    # parameters), and only the values of those fields kept.
     defp repeated_values(_query, []), do: %{}
 
     defp repeated_values(query, lists) do
