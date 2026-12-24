@@ -70,6 +70,7 @@ sign starts the engine, the engine does not start. Its error is
 this error and the variable of the key is set, the process does not have the sign.
 
 Each other example on this page that reads a master key from the environment has the same condition.
+If you change the condition, keep your own in each of them.
 A vault of your own needs no such condition if it reads no key from the environment.
 
 ## Rotate a master key
