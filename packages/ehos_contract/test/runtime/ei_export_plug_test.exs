@@ -113,4 +113,42 @@ defmodule EhosContract.EiExportPlugTest do
       assert {conn.status, json(conn)} == {status, body}, query <> ": " <> conn.resp_body
     end
   end
+
+  # The door reads its query through Plug's defaults, as the door of a declared query does,
+  # so Plug's three limits hold here too: a query past one gets the same answer at both.
+  test "a query string too deep, with too many parameters or too long is answered as at a query" do
+    actor =
+      Actor.credential("recipient-1", ["ehos_export", "dispatch_rig.balance_of"], %{
+        "ehos_export" => %{"view" => ["export_rig_shelf_list"]}
+      })
+
+    ledger = EhosContract.Plug.init(contracts: [DispatchRig.Ledger])
+
+    answer = fn path, opts ->
+      conn =
+        conn(:get, path) |> assign(:ehos_contract_actor, actor) |> EhosContract.Plug.call(opts)
+
+      {conn.status, json(conn)}
+    end
+
+    nested = &("view" <> String.duplicate("[a]", &1) <> "=1")
+
+    params =
+      &("view=export_rig_shelf_list&" <> Enum.map_join(1..&1//1, "&", fn n -> "p#{n}=1" end))
+
+    long = "view=" <> String.duplicate("a", 1_000_001)
+    unreadable = {400, %{"error" => "invalid_query_string"}}
+
+    for {query, expected} <- [
+          {nested.(32), unreadable},
+          {params.(10_000), unreadable},
+          {long, {414, %{"error" => "invalid_query_string"}}}
+        ] do
+      assert answer.("/queries/ehos_export?" <> query, @opts) == expected
+      assert answer.("/queries/dispatch_rig.balance_of?" <> query, ledger) == expected
+    end
+
+    refute answer.("/queries/ehos_export?" <> nested.(31), @opts) == unreadable
+    assert {200, %{"rows" => [_, _]}} = answer.("/queries/ehos_export?" <> params.(9_999), @opts)
+  end
 end
