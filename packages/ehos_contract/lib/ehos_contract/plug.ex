@@ -378,18 +378,34 @@ if Code.ensure_loaded?(Plug.Conn) do
     end
 
     # Plug keeps the last of a repeated key, so a list's values are read from the query
-    # again: only when a field is a list, one piece at a time, keeping only the values of
-    # those fields. Plug does not count an empty piece, so a query of `&` alone holds no
-    # parameter for Plug's limit, and is not kept here either.
+    # again, only when a field is a list. As Plug reads it: one piece at a time, an empty
+    # piece skipped before it is decoded, which Plug counts toward none of its limits,
+    # and only the values of those fields kept.
     defp repeated_values(_query, []), do: %{}
 
     defp repeated_values(query, lists) do
       query
-      |> URI.query_decoder()
-      |> Enum.reduce(%{}, fn {name, value}, repeated ->
-        if name in lists, do: Map.update(repeated, name, [value], &[value | &1]), else: repeated
-      end)
+      |> repeated_values(:binary.compile_pattern("&"), lists, %{})
       |> Map.new(fn {name, values} -> {name, Enum.reverse(values)} end)
+    end
+
+    defp repeated_values(query, ampersand, lists, repeated) do
+      case :binary.split(query, ampersand) do
+        [piece, rest] -> repeated_values(rest, ampersand, lists, take(piece, lists, repeated))
+        [piece] -> take(piece, lists, repeated)
+      end
+    end
+
+    defp take("", _lists, repeated), do: repeated
+
+    defp take(piece, lists, repeated) do
+      {name, value} =
+        case :binary.split(piece, "=") do
+          [name, value] -> {URI.decode_www_form(name), URI.decode_www_form(value)}
+          [name] -> {URI.decode_www_form(name), ""}
+        end
+
+      if name in lists, do: Map.update(repeated, name, [value], &[value | &1]), else: repeated
     end
 
     defp list_type?({:list, _inner}, _values), do: true
