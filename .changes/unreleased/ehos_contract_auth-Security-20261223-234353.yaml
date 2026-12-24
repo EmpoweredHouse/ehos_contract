@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Security
+body: The credential verifier requires `plug` `~> 1.20 and >= 1.20.5`, no longer `~> 1.16`, as the engine does. Its sign-in router reads query strings, and its development router query strings and forms, through Plug. Plug limits how deep their keys nest from 1.16.4, 1.17.2, 1.18.3 and 1.19.3 on (CVE-2026-54892), and how many parameters they hold from 1.20.5 on (CVE-2026-130409). A host on an older Plug runs `mix deps.update plug`.
+time: 2026-12-23T23:43:53.818009+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#829
+    MovesVerdict: "No"
