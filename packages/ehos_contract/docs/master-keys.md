@@ -45,26 +45,32 @@ This occurs on a platform that gives secrets only to the container that serves r
 | --- | --- |
 | A node that serves requests | Yes |
 | A node that starts the engine and serves no request, such as a worker | Yes |
-| A migration that a release runs with `eval`, and that does not start the application | No |
-| A seed that writes a personal field, or that starts the application | Yes |
+| A migration that a release runs with `eval`, such as the migration of the engine's tables | No |
+| A seed or a migration that reads or writes a personal field through the engine, or that starts the application | Yes |
 | A rewrap | Yes |
 | A Mix task that starts the application, such as `mix ehos_contract.subscriptions` | Yes |
 
 - **`PHX_SERVER` is the sign in this example.** In a release of Phoenix, `bin/server` sets it and
-  `bin/migrate` does not.
+  `bin/migrate` does not. Do not set it for a migration, or for the whole image. Each value counts,
+  also `false`.
 - **If a process needs the key and does not serve requests, use a sign of your own.** An example is a
-  variable `MY_APP_NEEDS_KEY` that you set for each process that needs the key. Test it in the
-  condition in place of `PHX_SERVER`.
+  variable `MY_APP_NEEDS_KEY` that you set for each such process. Then the condition is
+  `config_env() == :prod and (System.get_env("PHX_SERVER") || System.get_env("MY_APP_NEEDS_KEY"))`.
+  Do not set `PHX_SERVER` for a Mix task: it also starts the endpoint.
+- **Write no master key in `config/config.exs` or `config/prod.exs`.** A process without the sign
+  starts with that key, and can wrap personal data with it.
 - **The name of the key variable is your choice.** The engine does not read `EHOS_CONTRACT_KEK`: only
   your configuration does. Some platforms reserve a prefix for their own variables. If yours
-  reserves the prefix of this name, use another name.
+  reserves the prefix of this name, use another name, such as `MY_APP_MASTER_KEY`.
 
 **Result:** the migration runs without the key. A process with the sign and without the variable
 stops when it reads the configuration, and the error names the variable. If a process without the
 sign starts the engine, the engine does not start. Its error is
-`… declare personal fields, and the vault cannot encrypt them: …`.
+`… declare personal fields, and the vault cannot encrypt them: … names no master key`. If you see
+this error and the variable of the key is set, the process does not have the sign.
 
-The other examples on this page have the same condition.
+Each other example on this page that reads a master key from the environment has the same condition.
+A vault of your own needs no such condition if it reads no key from the environment.
 
 ## Rotate a master key
 
@@ -103,6 +109,9 @@ read what the new nodes write, until the rollout ends.
    ```bash
    mix ehos_contract.rewrap --expect 2026-09
    ```
+
+   The task starts the application, so it needs the master keys. In production, give it the sign of
+   your own that [Which process needs the master key?](#which-process-needs-the-master-key) tells.
 
    A release has no `mix`. From a release, call
    `EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")` in a running node, with `rpc`. The call
@@ -266,7 +275,7 @@ erasures before anything reads the log.
    - If its status is `rebuilding`, or its position is lower, wait.
    - If its status is `failing`, fix the read model and deploy it with the configuration of step 3.
      Then reset it: `mix ehos_contract.subscriptions --reset <name>`, with `queues: false` and
-     `server: false`. The reset needs `mix`.
+     `server: false`. The reset needs `mix`, and the master keys, as the rewrap does.
    - Do not use `--skip`: a read model moved past an erasure keeps the copy.
 
    The position of a read model that projects no personal data can stay lower.
@@ -347,8 +356,8 @@ The rewrap raises with one of these messages:
 
 Do not remove the old key while the rewrap raises.
 
-If a contract declares a personal field and the configuration of the process names no master key, the
-engine does not start.
+If a contract declares a personal field and `EhosContract.Vault.Local` has no master key, the engine
+does not start.
 [Which process needs the master key?](#which-process-needs-the-master-key) tells what to do.
 
 At boot, the engine unwraps one data key of each master key in `ehos_contract_subject_keys`. If

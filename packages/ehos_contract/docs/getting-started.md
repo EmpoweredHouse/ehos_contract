@@ -263,6 +263,7 @@ end
 ```
 
 A release of Phoenix sets `PHX_SERVER` when you start it with `bin/server`.
+If you start it another way, the process needs the variable too.
 [Which process needs the master key?](master-keys.md#which-process-needs-the-master-key) tells when
 to use another sign.
 
