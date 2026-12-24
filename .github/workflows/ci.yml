@@ -262,6 +262,8 @@ jobs:
         if: ${{ matrix.name == 'newest' }}
         env:
           MIX_ENV: test
+          # Offline, the audit reads no advisories and passes.
+          HEX_OFFLINE: "false"
         run: |
           hex=$(mix hex.info | awk '/^Hex:/ {print $2}')
           if [ "$(printf '%s\n' 2.8.0 "$hex" | sort -V | head -1)" != 2.8.0 ]; then
