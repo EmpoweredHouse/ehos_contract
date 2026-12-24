@@ -9,6 +9,7 @@ defmodule EhosContract.JsonSchema do
   # only in characters.
   @moduledoc false
 
+  alias EhosContract.EiExport.Fields
   alias EhosContract.Model
 
   @doc """
@@ -127,7 +128,9 @@ defmodule EhosContract.JsonSchema do
   `EhosContract.EiExport.Fields` resolved: only what leaves, members pruned. Each leaf
   carries `x-ehos-contract-type`, its base type, and, where it has them, its referent
   (`x-ehos-contract-refers-to`), its enum's labels (`x-ehos-contract-enum-labels`) and the
-  pseudonym domain EHOS hashes it in (`x-ehos-pseudonym`).
+  pseudonym domain EHOS hashes it in (`x-ehos-pseudonym`). A leaf of free text, a `:string`
+  that is not a code of the domain and does not leave as a pseudonym, carries
+  `x-ehos-contract-text: true`, which no other leaf carries: a name in it leaves as it is.
 
   It keeps to the keywords EHOS's reader accepts, so that no place in it can hold an
   identifier no marker covers: no `anyOf`, `$ref` or `title`, and a value that may be
@@ -147,6 +150,7 @@ defmodule EhosContract.JsonSchema do
     |> maybe_put("x-ehos-contract-refers-to", leaf.refers_to)
     |> maybe_put("x-ehos-contract-enum-labels", enum_labels(leaf.type))
     |> maybe_put("x-ehos-pseudonym", leaf.pseudonym)
+    |> text(Fields.text?(leaf))
   end
 
   defp exported_node(%{kind: :list, items: items}),
@@ -165,6 +169,9 @@ defmodule EhosContract.JsonSchema do
       "additionalProperties" => false
     }
   end
+
+  defp text(schema, true), do: Map.put(schema, "x-ehos-contract-text", true)
+  defp text(schema, false), do: schema
 
   defp exported_type({:enum, _members}), do: "enum"
   defp exported_type(type), do: Atom.to_string(type)

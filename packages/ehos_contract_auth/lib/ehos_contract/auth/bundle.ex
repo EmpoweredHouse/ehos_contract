@@ -4,46 +4,65 @@ defmodule EhosContract.Auth.Bundle do
   written together by `mix ehos_contract.bundle`, each named by its path, its size and its
   SHA-256. EHOS owns the format, and explains it in its `docs/bundle.md`.
 
-  `index/4` makes the index of a manifest, graph documents and an assistant document already
-  written, and checks it as EHOS will: against EHOS's own JSON Schema of `ehos.bundle/v3`, copied
-  unchanged into this package's `priv/schemas/ehos.bundle/`, and the two rules EHOS keeps beside
-  it, the graph documents at most 33554432 bytes in all and each path named once, without regard
-  to case.
+  `index/5` makes the index of a manifest, graph documents, an assistant document and, when
+  the application lets a read model out, its export document, all already written. It checks
+  the index as EHOS will: against the JSON Schema of its version in this package's
+  `priv/schemas/ehos.bundle/`, and the two rules EHOS keeps beside it, the graph documents at
+  most 33554432 bytes in all and each path named once, without regard to case.
+
+  An index without an export document is `ehos.bundle/v3`, whose schema is EHOS's own, copied
+  unchanged. An index with one is `ehos.bundle/v4`: EHOS's v3 and the export document, its
+  rules written here in this package's words.
   """
 
   alias EhosContract.Auth.EhosYaml.Schema.Ecma
 
-  @version "ehos.bundle/v3"
-  @file_path Path.expand("../../../priv/schemas/ehos.bundle/v3.json", __DIR__)
-  @external_resource @file_path
-  @schema @file_path |> File.read!() |> Jason.decode!()
+  @v3 "ehos.bundle/v3"
+  @v4 "ehos.bundle/v4"
+  @versions [@v3, @v4]
+  @dir Path.expand("../../../priv/schemas", __DIR__)
+  @files Map.new(@versions, &{&1, Path.join(@dir, &1 <> ".json")})
+  for {_version, file} <- @files, do: @external_resource(file)
+
+  @schemas Map.new(@files, fn {version, file} ->
+             {version, file |> File.read!() |> Jason.decode!()}
+           end)
   @max_graph_bytes 33_554_432
   @max_graph 512
   @max_file 1_048_576
 
-  @doc "The version of `bundle.json` this package writes."
-  @spec version() :: String.t()
-  def version, do: @version
+  @doc """
+  The versions of `bundle.json` this package writes: `ehos.bundle/v3` for an application that
+  lets no read model out, `ehos.bundle/v4` for one that does.
+  """
+  @spec versions() :: [String.t()]
+  def versions, do: @versions
 
-  @doc "Where the copy of EHOS's schema is."
-  @spec schema_file() :: Path.t()
-  def schema_file, do: @file_path
+  @doc "The newest version of `bundle.json` this package writes, `ehos.bundle/v4`."
+  @spec version() :: String.t()
+  def version, do: List.last(@versions)
+
+  @doc "Where the schema of `version`, one of `versions/0`, is."
+  @spec schema_file(String.t()) :: Path.t()
+  def schema_file(version \\ version()), do: Map.fetch!(@files, version)
 
   @doc """
-  The index of the bundle in `dir`: its manifest at `manifest`, its graph documents at `graph` and
-  its assistant document at `assistant`, each a path relative to `dir`. `{:ok, index}` as
-  `bundle.json` holds it, keys in the order EHOS's `docs/bundle.md` gives them, or
-  `{:error, reasons}` for one EHOS would refuse.
+  The index of the bundle in `dir`: its manifest at `manifest`, its graph documents at `graph`, its
+  assistant document at `assistant` and its export document at `export`, `nil` when it has none,
+  each a path relative to `dir`. `{:ok, index}` as `bundle.json` holds it, keys in the order of
+  EHOS's schema, or `{:error, reasons}` for one EHOS would refuse.
 
       Bundle.index("bundle", "ehos.manifest.json", ["graph/domain.Billing.Domain.json"],
-        "ehos.assistant.json")
+        "ehos.assistant.json", "ei_export.json")
   """
-  @spec index(Path.t(), String.t(), [String.t()], String.t()) ::
+  @spec index(Path.t(), String.t(), [String.t()], String.t(), String.t() | nil) ::
           {:ok, Jason.OrderedObject.t()} | {:error, [String.t()]}
-  def index(dir, manifest, graph, assistant) do
+  def index(dir, manifest, graph, assistant, export \\ nil) do
+    files = [manifest, assistant] ++ List.wrap(export)
+
     with :ok <- counted(graph),
-         :ok <- sized(dir, [manifest, assistant | graph]) do
-      described(dir, manifest, graph, assistant)
+         :ok <- sized(dir, files ++ graph) do
+      described(dir, manifest, graph, assistant, export)
     end
   end
 
@@ -66,27 +85,19 @@ defmodule EhosContract.Auth.Bundle do
     end
   end
 
-  defp described(dir, manifest, graph, assistant) do
-    files = Enum.map([manifest, assistant | Enum.sort(graph)], &described(dir, &1))
-    [manifest, assistant | graph] = files
+  defp described(dir, manifest, graph, assistant, export) do
+    graph = Enum.map(Enum.sort(graph), &described(dir, &1))
+    [manifest, assistant] = Enum.map([manifest, assistant], &described(dir, &1))
+    {version, export} = exported(dir, export)
 
-    plain = %{
-      "schema" => @version,
-      "manifest" => manifest,
-      "graph" => graph,
-      "assistant" => assistant
-    }
+    entries =
+      [{"schema", version}, {"manifest", manifest}, {"graph", graph}, {"assistant", assistant}] ++
+        Enum.map(export, &{"ei_export", &1})
 
-    with :ok <- schema(plain),
+    with :ok <- schema(version, Map.new(entries)),
          :ok <- total(graph),
-         :ok <- once(files) do
-      {:ok,
-       Jason.OrderedObject.new([
-         {"schema", @version},
-         {"manifest", ordered(manifest)},
-         {"graph", Enum.map(graph, &ordered/1)},
-         {"assistant", ordered(assistant)}
-       ])}
+         :ok <- once([manifest, assistant | graph] ++ export) do
+      {:ok, Jason.OrderedObject.new(Enum.map(entries, &ordered/1))}
     end
   end
 
@@ -100,13 +111,21 @@ defmodule EhosContract.Auth.Bundle do
     }
   end
 
-  defp ordered(file),
-    do: Jason.OrderedObject.new(for key <- ~w(path bytes sha256), do: {key, file[key]})
+  # An index names an export document only from `ehos.bundle/v4`, and one without it is v3.
+  defp exported(_dir, nil), do: {@v3, []}
+  defp exported(dir, export), do: {@v4, [described(dir, export)]}
+
+  defp ordered({"schema", version}), do: {"schema", version}
+  defp ordered({"graph", graph}), do: {"graph", Enum.map(graph, &file/1)}
+  defp ordered({key, described}), do: {key, file(described)}
+
+  defp file(described),
+    do: Jason.OrderedObject.new(for key <- ~w(path bytes sha256), do: {key, described[key]})
 
   # JSV's built schema holds compiled patterns, which a module attribute cannot, so it is built at
   # each check, with each pattern's `$` read as EHOS reads it.
-  defp schema(index) do
-    case JSV.validate(index, JSV.build!(Ecma.schema(@schema))) do
+  defp schema(version, index) do
+    case JSV.validate(index, JSV.build!(Ecma.schema(Map.fetch!(@schemas, version)))) do
       {:ok, _valid} ->
         :ok
 

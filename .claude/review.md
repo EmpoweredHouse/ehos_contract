@@ -229,5 +229,10 @@ Kinds of problems a review here found that neither file names yet:
 - A row lock that many readers take (`FOR KEY SHARE`) can keep a writer that waits for
   `FOR UPDATE` waiting for as long as the readers overlap: PostgreSQL grants a new share lock beside
   a waiting writer. A page that says a wait is bounded is read against that. Found in #808.
+- A step that a task now runs for every host is read for what it refuses where its output is not
+  used: the bundle built the export document for each application, and refused a label of one
+  that sends no such document. A file the bundle carries counts against EHOS's limit for each
+  file, and indentation nearly doubles a document: the graph and the export documents are on one
+  line. Found in #808.
 
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.

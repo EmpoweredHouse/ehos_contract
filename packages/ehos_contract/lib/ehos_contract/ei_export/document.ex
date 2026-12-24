@@ -55,7 +55,9 @@ defmodule EhosContract.EiExport.Document do
   as EHOS takes it, in the keywords its reader accepts: a leaf that carries
   `x-ehos-pseudonym` leaves as a pseudonym in that domain, which is an application's
   subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
-  nobody typed, one domain for the whole application; a leaf without one leaves as it is. `exit` is `"pseudonym"`
+  nobody typed, one domain for the whole application; a leaf without one leaves as it is. A
+  leaf of free text carries `x-ehos-contract-text: true`, and no other leaf does: a name in
+  it leaves as it is, so the review marks it. `exit` is `"pseudonym"`
   when a leaf of the field carries the marker, `"plain"` otherwise. `personal_allowed`
   says a personal field leaves because the field says so (`ei: :allowed` or
   `ei: :ehos_person`).
@@ -63,7 +65,8 @@ defmodule EhosContract.EiExport.Document do
   **Format.** A hash of what a row of the view is: its fields' names, types, referents,
   pseudonym domains, enum members, nullability and whether each is personal, its key and
   its document form. A
-  label does not move it. Each page the export serves carries it, and a cursor of another
+  label does not move it, nor does `x-ehos-contract-text`: a row has the same bytes either
+  way. Each page the export serves carries it, and a cursor of another
   format is refused, so EHOS compares the two and never computes it.
 
   **For the review.** `untyped_ids` lists every identifier with no referent in an
@@ -87,8 +90,10 @@ defmodule EhosContract.EiExport.Document do
   The document of `domain`, a module or a model, over `contracts`, modules or models:
   those of the domain are read, any other is left out.
 
-  Raises `ArgumentError` when a label, a title or a context's name holds a control or
-  an invisible character, which EHOS refuses in a document it shows in a review.
+  Raises `ArgumentError` when a read model leaves, as `leaves?/1` says, and a label or a
+  context's name holds a control or an invisible character, which EHOS refuses in a document it
+  shows in a review. A document where no read model leaves is not checked: EHOS gets no such
+  document.
   """
   @spec build(module() | map(), [module() | map()]) :: map()
   def build(domain, contracts) do
@@ -112,7 +117,7 @@ defmodule EhosContract.EiExport.Document do
       "unit_ids" => Enum.flat_map(exportable, & &1.unit_ids) |> Enum.map(&listed/1)
     }
 
-    visible!(document)
+    if leaves?(document), do: visible!(document)
     document
   end
 
@@ -139,6 +144,13 @@ defmodule EhosContract.EiExport.Document do
   @spec encode(map(), keyword()) :: String.t()
   def encode(document, opts \\ []),
     do: document |> ordered() |> Jason.encode!(pretty: Keyword.get(opts, :pretty, false))
+
+  @doc """
+  Whether EHOS's reader may read at least one read model of the document. A bundle
+  carries the document only then.
+  """
+  @spec leaves?(map()) :: boolean()
+  def leaves?(document), do: Enum.any?(document["views"], & &1["exportable"])
 
   @doc "Where the JSON Schema of an `ehos.ei_export/v1` document is: in the package's `priv/schema`."
   @spec schema_path() :: Path.t()

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ehos.bundle/v4",
+  "description": "bundle.json, the index of a bundle: the files a deployment of one image takes, each named by its path, its size and its SHA-256. This is ehos.bundle/v3 with one more file, the export document, in words of ehos_contract_auth's own. Beside these rules, EHOS refuses graph documents of more than 33554432 bytes in all, and a path named twice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "manifest",
+    "graph"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The version of the format the index is written in.",
+      "const": "ehos.bundle/v4"
+    },
+    "manifest": {
+      "$ref": "#/$defs/manifest"
+    },
+    "graph": {
+      "description": "The graph documents of the application, at most 512.",
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/graph_document"
+      }
+    },
+    "assistant": {
+      "$ref": "#/$defs/assistant"
+    },
+    "openapi": {
+      "$ref": "#/$defs/openapi"
+    },
+    "ei_export": {
+      "$ref": "#/$defs/ei_export"
+    }
+  },
+  "$defs": {
+    "manifest": {
+      "description": "The application's manifest, as `mix ehos_contract.manifest` writes it, at the bundle's root.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "Where it is, relative to `bundle.json`.",
+          "const": "ehos.manifest.json"
+        },
+        "bytes": {
+          "$ref": "#/$defs/bytes"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "graph_document": {
+      "description": "A graph document of the application, in `graph/`, named as `mix ehos_contract.graph --output-dir` names it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "Where it is, relative to `bundle.json`.",
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^graph/[A-Za-z0-9][A-Za-z0-9._-]*\\.json$"
+        },
+        "bytes": {
+          "$ref": "#/$defs/bytes"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "assistant": {
+      "description": "What the application opens to an AI assistant, as `mix ehos_contract.assistant` writes it, at the bundle's root. Only an application's bundle names one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "Where it is, relative to `bundle.json`.",
+          "const": "ehos.assistant.json"
+        },
+        "bytes": {
+          "$ref": "#/$defs/bytes"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "openapi": {
+      "description": "A utility service's description of its API, at the bundle's root. Only a utility service's bundle names one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "Where it is, relative to `bundle.json`, with the file's own extension.",
+          "enum": [
+            "openapi.json",
+            "openapi.yaml",
+            "openapi.yml"
+          ]
+        },
+        "bytes": {
+          "$ref": "#/$defs/bytes"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "bytes": {
+      "description": "Its size in bytes, at most 1 MiB.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    },
+    "sha256": {
+      "description": "The SHA-256 of its bytes, in lowercase hexadecimal.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ei_export": {
+      "description": "What of the application's read models EHOS's reader may read, `ehos.ei_export/v1`: the document `mix ehos_contract.ei_export` writes, on one line, at the bundle's root. Only an application's bundle names one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "description": "Where it is, relative to `bundle.json`.",
+          "const": "ei_export.json"
+        },
+        "bytes": {
+          "$ref": "#/$defs/bytes"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

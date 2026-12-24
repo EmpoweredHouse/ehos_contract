@@ -61,8 +61,9 @@ entity :customer, "Customer", context: :rentals, identity: :customer_id, subject
   one of them holds a person's id that nobody typed. Give it a referent, or `ei: :allowed` to let it
   leave as it is.
 
-An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one, so
-that the person who approves the export sees it.
+An id of a unit, such as `{:id, :rental}`, leaves as it is. The export document lists each one in
+`unit_ids`. When a person approves the export, EHOS shows each part of a row that starts to leave.
+The ids of units are among those parts, with no list of their own.
 
 <a id="what-does-the-compiler-refuse"></a>
 
@@ -214,9 +215,26 @@ changes cannot see a row that the restore took back to an earlier state.
 domain, it says whether the read model leaves and why not. It gives the schema of each field that
 leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
 
+The schema marks free text with `x-ehos-contract-text: true`, on each part of a field that holds it.
+Free text is a `:string` that is not a code of the domain and does not leave as a pseudonym. It
+leaves only with `ei: :allowed`, and a name in it leaves as it is. So the person who approves the
+export sees which parts hold such text.
+
 ```bash
 mix ehos_contract.ei_export --domain export_page
 ```
+
+In a deployment, the document goes to EHOS in the bundle, with the manifest of the application:
+
+1. `mix ehos_contract.bundle`, a task of `ehos_contract_auth`, writes the document as
+   `ei_export.json`, on one line. It writes the file only when at least one read model leaves.
+2. `ehosctl` X.Y.Z or later sends the bundle to EHOS. An earlier `ehosctl` refuses a bundle that
+   holds the document.
+3. EHOS keeps the document with the deployment. A deployment without the document lets no read
+   model out.
+
+Update `ehosctl` before you update `ehos_contract_auth`. The page of `ehos_contract_auth` on the
+manifest and the bundle tells the order.
 
 ## An example
 

@@ -7,11 +7,12 @@ defmodule EhosContract.EiExportDocumentTest do
 
   use ExUnit.Case, async: true
 
-  alias EhosContract.EiExport.Document
+  alias EhosContract.EiExport.{Document, Fields}
 
   @allowed ~w(type enum const format pattern minLength maxLength minimum maximum items
               properties required additionalProperties x-ehos-contract-type
-              x-ehos-contract-refers-to x-ehos-pseudonym x-ehos-contract-enum-labels)
+              x-ehos-contract-refers-to x-ehos-pseudonym x-ehos-contract-enum-labels
+              x-ehos-contract-text)
 
   defp member(name, type, opts \\ []),
     do:
@@ -261,6 +262,17 @@ defmodule EhosContract.EiExportDocumentTest do
     end
   end
 
+  test "a label with an invisible character is refused only where a read model leaves" do
+    domain = put_in(@domain, [:entities, Access.at(1), :label], "Bran\u200Bch")
+    blocked = contract([read_model(fields(), ei: :blocked)])
+
+    refute Document.leaves?(Document.build(domain, [blocked]))
+
+    assert_raise ArgumentError, ~r/an invisible character: entity branch$/, fn ->
+      Document.build(domain, [contract([read_model(fields())])])
+    end
+  end
+
   test "the document holds to its JSON Schema, a view that does not leave as well" do
     schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
 
@@ -270,6 +282,92 @@ defmodule EhosContract.EiExportDocumentTest do
     case JSV.validate(document, schema) do
       {:ok, _valid} -> :ok
       {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
+    end
+  end
+
+  # The review marks free text, since a name in it leaves as it is. A leaf says it is text
+  # exactly where the compiler would refuse its field without `ei: :allowed`: a code of the
+  # domain, an id, an EHOS person's `sub` and an enum are not.
+  test "a leaf of free text says so, where the compiler refuses a field without ei: :allowed" do
+    domain =
+      Map.update!(
+        @domain,
+        :values,
+        &[%{name: :shelf_code, type: :string, code: true, fields: []} | &1]
+      )
+
+    fields = [
+      member(:membership_id, :id, label: "Membership"),
+      member(:member_id, :member_ref, label: "Member"),
+      member(:shelf, :shelf_code),
+      member(:status, {:enum, [{:open, "Open"}, {:closed, "Closed"}]}),
+      member(:note, :note_text, ei: :allowed),
+      member(:notes, {:list, :note_text}, ei: :allowed),
+      member(:email, :string, personal: :member_id, ei: :allowed),
+      member(:card, :card, optional: true, ei: :allowed),
+      member(:handled_by, :string, ei: :ehos_person)
+    ]
+
+    contracts = [contract([read_model(fields)])]
+    [%{"fields" => exported}] = Document.build(domain, contracts)["views"]
+    [view] = Fields.views(domain, contracts)
+
+    marked =
+      for field <- exported,
+          path <- texts(field["schema"], []),
+          do: [String.to_atom(field["name"]) | path]
+
+    refused =
+      for field <- view.fields,
+          field.tree != nil,
+          {:free_text, paths} <- Fields.problems(view, %{field | mark: nil}),
+          path <- paths,
+          do: [field.name | path]
+
+    assert Enum.sort(marked) == Enum.sort(refused)
+    assert Enum.sort(marked) == [[:email], [:note], [:notes]]
+
+    # The mark moves no format: a row has the same bytes whether its string is a code or text.
+    code = fn %{name: name} = value ->
+      if name == :note_text, do: Map.put(value, :code, true), else: value
+    end
+
+    [coded] =
+      Document.build(Map.update!(domain, :values, &Enum.map(&1, code)), contracts)["views"]
+
+    [plain] = Document.build(domain, contracts)["views"]
+
+    assert coded["format"] == plain["format"]
+
+    assert for(field <- coded["fields"], _path <- texts(field["schema"], []), do: field["name"]) ==
+             ["email"]
+  end
+
+  test "the schema takes a leaf marked as text, and only with true" do
+    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+    document = build([read_model(fields())]) |> Document.encode() |> Jason.decode!()
+    note = ["views", Access.at(0), "fields", Access.filter(&(&1["name"] == "note")), "schema"]
+
+    assert [%{"x-ehos-contract-text" => true}] = get_in(document, note)
+    assert {:ok, _valid} = JSV.validate(document, schema)
+
+    for wrong <- [false, "true", 1] do
+      document = put_in(document, note ++ ["x-ehos-contract-text"], wrong)
+      assert {:error, _} = JSV.validate(document, schema), inspect(wrong)
+    end
+  end
+
+  # The paths under a field's schema of each leaf marked as text; a list adds no name.
+  defp texts(%{"properties" => properties}, path),
+    do: Enum.flat_map(properties, fn {name, s} -> texts(s, path ++ [String.to_atom(name)]) end)
+
+  defp texts(%{"items" => items}, path), do: texts(items, path)
+
+  defp texts(leaf, path) do
+    case Map.fetch(leaf, "x-ehos-contract-text") do
+      {:ok, true} -> [path]
+      {:ok, other} -> flunk("x-ehos-contract-text is #{inspect(other)} at #{inspect(path)}")
+      :error -> []
     end
   end
 
@@ -317,5 +415,18 @@ defmodule EhosContract.EiExportDocumentTest do
 
     assert Document.encode(one) == Document.encode(two)
     assert Enum.map(one["views"], & &1["contract"]) == ["lending.a", "lending.membership"]
+  end
+
+  test "a document leaves when one read model does" do
+    assert Document.leaves?(
+             build([
+               read_model(fields()),
+               read_model(fields(), name: :a_list, table: "a_list", ei: :blocked)
+             ])
+           )
+
+    refute Document.leaves?(build([read_model(fields(), ei: :blocked)]))
+    refute Document.leaves?(build([read_model(fields(), table: nil, key: [])]))
+    refute Document.leaves?(build([]))
   end
 end

@@ -341,6 +341,10 @@
           "description": "The domain EHOS hashes the value in: an application's subject, ehos.person for an EHOS person's sub, or untyped:id for an identifier nobody typed, one domain for the whole application.",
           "type": "string",
           "pattern": "^([a-z][a-z0-9_]*|ehos\\.person|untyped:id)$"
+        },
+        "x-ehos-contract-text": {
+          "description": "On a leaf of free text, and on no other: a string that is not a code of the domain and does not leave as a pseudonym. A name in it leaves as it is.",
+          "const": true
         }
       }
     },
