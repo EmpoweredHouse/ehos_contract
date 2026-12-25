@@ -1,8 +1,0 @@
-project: ehos_contract_auth
-kind: Security
-body: 'The credential verifier requires `mint` `~> 1.12 and >= 1.12.1`, no longer `~> 1.11`, `plug_crypto` `~> 2.0 and >= 2.2.1`, and, as the engine does, `postgrex` `~> 0.23 and >= 0.23.1`. It fetches key sets and talks to EHOS over TLS through Req and Mint, and Mint 1.12 fixes six advisories. The critical one: a trust store that held a server''s own certificate accepted any host name for a server with that certificate''s key (CVE-2026-144982). Mint 1.12 also sets a send timeout of 30 seconds by default, and no longer trusts a certificate that is neither a CA nor self-signed when the trust store holds it. Mint 1.12.1 no longer crashes every connection on the default trust store when the system''s store holds a certificate it cannot decode, as the macOS keychain can. Plug.Crypto 2.2.1 keeps a key and a compared secret out of the stack trace of a failed guard (CVE-2026-105963); the verifier''s own checks already kept them out. A host runs `mix deps.update mint plug_crypto postgrex hpax db_connection`.'
-time: 2026-12-24T04:03:42.03633+01:00
-custom:
-    Breaking: "Yes"
-    Issue: EmpoweredHouse/ehos_contract#834
-    MovesVerdict: "No"

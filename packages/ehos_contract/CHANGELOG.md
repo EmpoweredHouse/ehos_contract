@@ -37,6 +37,19 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.24.0] - 2026-12-25
+
+### Added
+
+- A form shows the rule a command was refused on as the contract states it: `EhosContract.Form.refused/3` puts `label:` on a rejection's error, and `EhosContract.Form.label/2` and `/3` give the same label to a page that shows a rejection without a form. A host test that compares a rejection's form error with its whole keyword list now sees `label:` in it. (EmpoweredHouse/ehos_contract#814)
+
+### Security
+
+- **Breaking:** The engine requires `plug` `~> 1.20 and >= 1.20.5`, no longer `~> 1.16`. `EhosContract.Plug` reads a query string through Plug, and only those versions limit it as the table of `EhosContract.Plug` says: Plug limits how deep its keys nest only from 1.16.4, 1.17.2, 1.18.3 and 1.19.3 (CVE-2026-54892), and to 10 000 parameters, a nested key counting at most once per level, only from 1.20.5 (CVE-2026-130409). Past either limit, a query that this plug reads first answers 400 `invalid_query_string`. A host on an older Plug runs `mix deps.update plug`. (EmpoweredHouse/ehos_contract#829)
+- **Breaking:** `EhosContract.Plug` reads at most 1 MB of the JSON body of a command or a recording, and decodes it through `Plug.Parsers.JSON`, which limits the memory that decoding one body takes to 32 MB (CVE-2026-130409). Before, it read up to 8 MB and decoded it with no memory limit, so a caller with any credential could exhaust the memory of the application with a few large bodies. A body past either limit now answers 413 `{"error": "body_too_large"}`, not 400 `unreadable_body`, and closes an HTTP/1 connection. A host whose callers send larger bodies gives the plug `length:` and `max_parse_heap_size:`; each takes only a positive integer, and `EhosContract.Plug.init/1` raises on another value and on an option it does not take. A body that a `Plug.Parsers` in front of the plug has read is taken as before. (EmpoweredHouse/ehos_contract#830)
+- **Breaking:** The engine requires `postgrex` `~> 0.23 and >= 0.23.1`, no longer `~> 0.22`. 0.23.1 fixes an encoding of a `Decimal` parameter that a large exponent made slow (CVE-2026-139965), and enforces a required channel binding, which 0.23.0 did not (CVE-2026-151446). A host on an older Postgrex runs `mix deps.update postgrex`; 0.23 changes no function a host calls; it logs errors as reports, and refuses an integer or a `timestamptz` out of range before it sends it. Run `mix deps.update db_connection` too: 2.10.3 no longer runs the `:log` option of a forged `DBConnection.Stream`, which could run code (CVE-2026-133555). (EmpoweredHouse/ehos_contract#834)
+- A query through `EhosContract.Plug` no longer costs memory for each empty piece of its query string. The door read every query a second time for list parameters, and kept every piece, though Plug counts no empty piece toward its limit of parameters: a query of 1 MB of `&` took about 200 MB and a second of CPU, before the caller was authorized. It now reads the query again only when the query declares a list field, as Plug reads it: an empty piece is skipped before it is decoded, and only the values of list fields are kept. That second read costs about as much as Plug's own. No answer changes. (EmpoweredHouse/ehos_contract#835)
+
 ## [0.23.0] - 2026-12-14
 
 ### Added

@@ -1,8 +1,0 @@
-project: ehos_contract_auth
-kind: Added
-body: '`assert_every_entry_refuses/3` checks a page signed in through EHOS: an entry `{:browser, fn browser_token -> … end}` gets a browser signed in without the capability, a capability takes a list of entries, each with a subject of its own, and `scopes:` reaches every credential and browser. A door passes on at least one `refused` row with `missing_capability`, so a page whose mount asks as well passes. The check raises on an option it does not take, and on an entry of another shape'
-time: 2026-12-17T20:02:21.234261+01:00
-custom:
-    Breaking: "No"
-    Issue: EmpoweredHouse/ehos_contract#815
-    MovesVerdict: "No"
