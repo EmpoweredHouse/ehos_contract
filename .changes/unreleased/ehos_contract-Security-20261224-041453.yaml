@@ -1,8 +1,0 @@
-project: ehos_contract
-kind: Security
-body: 'A query through `EhosContract.Plug` no longer costs memory for each empty piece of its query string. The door read every query a second time for list parameters, and kept every piece, though Plug counts no empty piece toward its limit of parameters: a query of 1 MB of `&` took about 200 MB and a second of CPU, before the caller was authorized. It now reads the query again only when the query declares a list field, as Plug reads it: an empty piece is skipped before it is decoded, and only the values of list fields are kept. That second read costs about as much as Plug''s own. No answer changes.'
-time: 2026-12-24T04:14:53.542006+01:00
-custom:
-    Breaking: "No"
-    Issue: EmpoweredHouse/ehos_contract#835
-    MovesVerdict: "No"
