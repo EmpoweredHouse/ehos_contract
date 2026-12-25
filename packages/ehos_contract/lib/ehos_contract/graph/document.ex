@@ -82,11 +82,49 @@ defmodule EhosContract.Graph.Document do
       "version" => model.version,
       "nodes" => Model.json_data(facts.nodes),
       "relations" => Model.json_data(facts.relations),
-      "scenarios" => Model.json_data(facts.scenarios)
+      "scenarios" => scenarios(facts.scenarios)
     }
     |> described(model)
     |> seal()
   end
+
+  # EHOS bounds each graph entry at 2,000 JSON values, counting containers but
+  # not keys. Count after redaction and conversion, before sealing the document.
+  # The graph.v1 reader shows the description and hides an empty Given. Keep the
+  # id built from the original description so links to this example still work.
+  @entry_limit 2_000
+
+  defp scenarios(groups) do
+    groups
+    |> Model.json_data()
+    |> Map.update!("unit", fn examples -> Enum.map(examples, &summarize/1) end)
+  end
+
+  defp summarize(%{"given" => []} = scenario), do: scenario
+
+  defp summarize(%{"given" => history} = scenario) do
+    without_history = %{scenario | "given" => []}
+
+    if oversized?([scenario], 0) and not oversized?([without_history], 0) do
+      count = length(history)
+      noun = if count == 1, do: "event", else: "events"
+      notice = " (#{count} prior #{noun} omitted from this graph.)"
+      Map.update!(without_history, "description", &(&1 <> notice))
+    else
+      scenario
+    end
+  end
+
+  defp oversized?(_, count) when count > @entry_limit, do: true
+  defp oversized?([], _count), do: false
+
+  defp oversized?([map | rest], count) when is_map(map),
+    do: oversized?([Map.values(map) | rest], count)
+
+  defp oversized?([list | rest], count) when is_list(list),
+    do: oversized?(list ++ rest, count + 1)
+
+  defp oversized?([_ | rest], count), do: oversized?(rest, count + 1)
 
   @doc """
   The document of the process module `process` (`use EhosContract.Process`): its graph
