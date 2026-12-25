@@ -296,7 +296,9 @@ defmodule EhosContract.MixProject do
       # the engine's — the same shape as Oban, which is also a library that owns
       # tables and ships the migration for them.
       {:ecto_sql, "~> 3.14"},
-      {:postgrex, "~> 0.22"},
+      # 0.23.1 fixes a numeric encoding that a large exponent made slow (EEF-CVE-2026-139965)
+      # and enforces a required channel binding (CVE-2026-151446) (#834).
+      {:postgrex, "~> 0.23 and >= 0.23.1"},
       # What is delivered at least once — effects, timers — crosses a process
       # boundary through a queue.
       {:oban, "~> 2.20"},

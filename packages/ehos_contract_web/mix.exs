@@ -199,10 +199,14 @@ defmodule EhosContract.Web.MixProject do
       # The renderer the graph is drawn with (plan E13b), its script and stylesheet bundled
       # into this package's own by `mix assets.build`.
       ehos_contract_graph_dep(),
-      {:phoenix, "~> 1.8"},
+      # The dashboard's LiveView socket: 1.8.18 limits the memory a socket message takes to
+      # decode (EEF-CVE-2026-121807, #834).
+      {:phoenix, "~> 1.8 and >= 1.8.18"},
       # The first versions that fix EEF-CVE-2026-126334 on each line: a join without its
-      # "url" skipped a live_session's on_mount hooks (#660).
-      {:phoenix_live_view, "~> 1.1.34 or >= 1.2.14 and < 2.0.0"},
+      # "url" skipped a live_session's on_mount hooks (#660). 1.1.36 and 1.2.17 fix four
+      # more, among them swapped session tokens that skipped them too (EEF-CVE-2026-147458,
+      # #834).
+      {:phoenix_live_view, "~> 1.1.36 or >= 1.2.17 and < 2.0.0"},
       {:phoenix_html, "~> 4.0"},
       {:phoenix_pubsub, "~> 2.1"},
       {:boundary, "~> 0.10", runtime: false},
