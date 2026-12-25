@@ -373,20 +373,39 @@ if Code.ensure_loaded?(Plug.Conn) do
     @spec decode_query_params(Plug.Conn.t(), [map()], map()) :: {Plug.Conn.t(), map()}
     def decode_query_params(conn, fields, values) do
       conn = fetch_query_params(conn)
-      pairs = Enum.to_list(URI.query_decoder(conn.query_string))
+      lists = for field <- fields, list_type?(field.type, values), do: Atom.to_string(field.name)
+      {conn, Map.merge(conn.query_params, repeated_values(conn.query_string, lists))}
+    end
 
-      input =
-        Enum.reduce(fields, conn.query_params, fn field, params ->
-          if list_type?(field.type, values) do
-            name = Atom.to_string(field.name)
-            repeated = for {^name, value} <- pairs, do: value
-            if repeated == [], do: params, else: Map.put(params, name, repeated)
-          else
-            params
-          end
-        end)
+    # Plug keeps the last of a repeated key, so a list's values are read from the query
+    # again, only when a field is a list. As Plug reads it: one piece at a time, an empty
+    # piece skipped before it is decoded (Plug does not count one toward its limit of
+    # parameters), and only the values of those fields kept.
+    defp repeated_values(_query, []), do: %{}
 
-      {conn, input}
+    defp repeated_values(query, lists) do
+      query
+      |> repeated_values(:binary.compile_pattern("&"), lists, %{})
+      |> Map.new(fn {name, values} -> {name, Enum.reverse(values)} end)
+    end
+
+    defp repeated_values(query, ampersand, lists, repeated) do
+      case :binary.split(query, ampersand) do
+        [piece, rest] -> repeated_values(rest, ampersand, lists, take(piece, lists, repeated))
+        [piece] -> take(piece, lists, repeated)
+      end
+    end
+
+    defp take("", _lists, repeated), do: repeated
+
+    defp take(piece, lists, repeated) do
+      {name, value} =
+        case :binary.split(piece, "=") do
+          [name, value] -> {URI.decode_www_form(name), URI.decode_www_form(value)}
+          [name] -> {URI.decode_www_form(name), ""}
+        end
+
+      if name in lists, do: Map.update(repeated, name, [value], &[value | &1]), else: repeated
     end
 
     defp list_type?({:list, _inner}, _values), do: true
