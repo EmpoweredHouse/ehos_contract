@@ -1,0 +1,98 @@
+<!-- title: Which lines of a part are a statement of their own? -->
+<!-- desc: Each word, rule, promise and decision of a part is one statement; a part counts its words and rules, and explains the words it uses. -->
+<!-- words: decision, promise, state -->
+<!-- technical: Heading, Words, Rules, Words used here, Adds 1 to words, Adds 1 to rules, Adds to no count -->
+<!-- parts: heading = -, words = -, rules = -, decisions = -, used = -, countwords = -, countrules = -, countnone = -, countused = - -->
+<svg viewBox="0 0 1000 660" xmlns="http://www.w3.org/2000/svg">
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- 1. The part -->
+  <rect class="zone" x="40" y="48" width="920" height="424" rx="8"/>
+  <rect class="mask" x="52" y="41" width="80" height="14" rx="2"/>
+  <circle class="badge" cx="62" cy="48" r="6"/>
+  <text class="badget" x="62" y="51" text-anchor="middle">1</text>
+  <text class="zlabel" x="74" y="51">ONE PART</text>
+  <text class="zlabel" x="736" y="84">WHAT ONE STATEMENT ADDS</text>
+
+  <rect class="knock" x="72" y="72" width="640" height="56" rx="6"/>
+  <rect id="business-part-heading" class="n-back" x="72" y="72" width="640" height="56" rx="6"/>
+  <circle class="badge" cx="92" cy="92" r="6"/>
+  <text class="badget" x="92" y="95" text-anchor="middle">2</text>
+  <text class="name" x="108" y="96">Heading</text>
+  <text class="sub" x="108" y="114">Repairs. A context of the application, in its core subdomain Bicycle repairs.</text>
+
+  <rect class="knock" x="72" y="144" width="640" height="56" rx="6"/>
+  <rect id="business-part-words" class="n-back" x="72" y="144" width="640" height="56" rx="6"/>
+  <circle class="badge" cx="92" cy="164" r="6"/>
+  <text class="badget" x="92" y="167" text-anchor="middle">3</text>
+  <text class="name" x="108" y="168">Words</text>
+  <text class="sub" x="108" y="186">Job: A bike taken in for a repair</text>
+  <rect id="business-part-countwords" class="chip" x="736" y="158" width="192" height="28" rx="4"/>
+  <text class="chipt" x="832" y="176" text-anchor="middle">Adds 1 to words</text>
+
+  <rect class="knock" x="72" y="216" width="640" height="72" rx="6"/>
+  <rect id="business-part-rules" class="n-focal" x="72" y="216" width="640" height="72" rx="6"/>
+  <circle class="badge" cx="92" cy="236" r="6"/>
+  <text class="badget" x="92" y="239" text-anchor="middle">4</text>
+  <text class="name" x="108" y="240">Rules; in a process, its promises</text>
+  <text class="sub" x="108" y="258">A job is booked once</text>
+  <text class="sub" x="124" y="274">Refuses: Book a bike in, Start the repair.</text>
+  <rect id="business-part-countrules" class="chip" x="736" y="238" width="192" height="28" rx="4"/>
+  <text class="chipt" x="832" y="256" text-anchor="middle">Adds 1 to rules</text>
+
+  <rect class="knock" x="72" y="304" width="640" height="72" rx="6"/>
+  <rect id="business-part-decisions" class="n-back" x="72" y="304" width="640" height="72" rx="6"/>
+  <circle class="badge" cx="92" cy="324" r="6"/>
+  <text class="badget" x="92" y="327" text-anchor="middle">5</text>
+  <text class="name" x="108" y="328">States and decisions</text>
+  <text class="sub" x="108" y="346">Book a bike in: Takes a bike in for a repair</text>
+  <text class="sub" x="124" y="362">Decided by: Customer. Records: Job booked. Examples: a job is not booked twice</text>
+  <rect id="business-part-countnone" class="chip" x="736" y="326" width="192" height="28" rx="4"/>
+  <text class="chipt" x="832" y="344" text-anchor="middle">Adds to no count</text>
+
+  <rect class="knock" x="72" y="392" width="640" height="56" rx="6"/>
+  <rect id="business-part-used" class="n-shared" x="72" y="392" width="640" height="56" rx="6"/>
+  <circle class="badge" cx="92" cy="412" r="6"/>
+  <text class="badget" x="92" y="415" text-anchor="middle">6</text>
+  <text class="name" x="108" y="416">Words used here</text>
+  <text class="sub" x="108" y="434">words that another part defines, with their translations</text>
+  <rect id="business-part-countused" class="chip" x="736" y="406" width="192" height="28" rx="4"/>
+  <text class="chipt" x="832" y="424" text-anchor="middle">Adds to no count</text>
+
+  <!-- Key: the numbers in words -->
+  <g class="key">
+  <line class="rule" x1="40" y1="500" x2="960" y2="500"/>
+  <text class="eyes" x="40" y="520">HOW TO READ IT</text>
+  <circle class="badge" cx="46" cy="540" r="6"/>
+  <text class="badget" x="46" y="543" text-anchor="middle">1</text>
+  <text class="keyt" x="60" y="544">A part holds one scope, or a piece of a scope over the budget.</text>
+  <circle class="badge" cx="46" cy="564" r="6"/>
+  <text class="badget" x="46" y="567" text-anchor="middle">2</text>
+  <text class="keyt" x="60" y="568">The name of the scope, and one sentence that says what it is.</text>
+  <circle class="badge" cx="46" cy="588" r="6"/>
+  <text class="badget" x="46" y="591" text-anchor="middle">3</text>
+  <text class="keyt" x="60" y="592">Each word that the part defines is one statement.</text>
+  <circle class="badge" cx="506" cy="540" r="6"/>
+  <text class="badget" x="506" y="543" text-anchor="middle">4</text>
+  <text class="keyt" x="520" y="544">Each rule is one line. The decisions it refuses stand under it.</text>
+  <circle class="badge" cx="506" cy="564" r="6"/>
+  <text class="badget" x="506" y="567" text-anchor="middle">5</text>
+  <text class="keyt" x="520" y="568">Each one is a statement with its own lines under it.</text>
+  <circle class="badge" cx="506" cy="588" r="6"/>
+  <text class="badget" x="506" y="591" text-anchor="middle">6</text>
+  <text class="keyt" x="520" y="592">Not statements: the names to use for words from other parts.</text>
+  </g>
+
+  <!-- Legend strip -->
+  <g class="legend">
+  <line class="rule" x1="40" y1="612" x2="960" y2="612"/>
+  <rect class="n-focal" x="40" y="628" width="14" height="10" rx="2"/>
+  <text class="legt" x="60" y="637">Counted in rules</text>
+  <rect class="n-back" x="180" y="628" width="14" height="10" rx="2"/>
+  <text class="legt" x="200" y="637">Other content of a part</text>
+  <rect class="n-shared" x="352" y="628" width="14" height="10" rx="2"/>
+  <text class="legt" x="372" y="637">Help for the reader</text>
+  <rect class="chip" x="508" y="628" width="14" height="10" rx="2"/>
+  <text class="legt" x="528" y="637">What one statement adds to the counts</text>
+  </g>
+</svg>

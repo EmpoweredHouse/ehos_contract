@@ -1,0 +1,138 @@
+<!-- title: How do the graph documents of an application become its business in words? -->
+<!-- desc: The package writes the graph documents as a description in parts, and compares them with an earlier set to write only what changed for the business. -->
+<!-- words: graph document -->
+<!-- technical: document/2, diff/3, Description, What changed, Reader -->
+<!-- verbs: reads, writes, reaches -->
+<!-- parts: now = -, earlier = -, document = -, diff = -, description = -, changes = -, reader = - -->
+<svg viewBox="0 0 1000 564" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="business-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="head" points="0 0, 8 3, 0 6"/></marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- What each column holds -->
+  <text class="zlabel" x="40" y="60">THE HOST KEEPS</text>
+  <text class="zlabel" x="304" y="60">A FUNCTION OF THIS PACKAGE</text>
+  <text class="zlabel" x="560" y="60">TEXT, IN PARTS</text>
+  <text class="zlabel" x="824" y="60">WHO READS IT</text>
+
+  <!-- Connectors (behind the parts) -->
+  <line class="arr" marker-end="url(#business-flow-arrow)" x1="220" y1="112" x2="303" y2="112"/>
+  <line class="arr" marker-end="url(#business-flow-arrow)" x1="476" y1="112" x2="559" y2="112"/>
+  <polyline class="arr" marker-end="url(#business-flow-arrow)" points="220,128 260,128 260,280 303,280"/>
+  <line class="arr" marker-end="url(#business-flow-arrow)" x1="220" y1="312" x2="303" y2="312"/>
+  <line class="arr" marker-end="url(#business-flow-arrow)" x1="476" y1="296" x2="559" y2="296"/>
+  <polyline class="arr" marker-end="url(#business-flow-arrow)" points="740,112 892,112 892,171"/>
+  <polyline class="arr" marker-end="url(#business-flow-arrow)" points="740,296 892,296 892,237"/>
+
+  <!-- Connector labels, numbered to match the key -->
+  <rect class="mask" x="232" y="88" width="60" height="14" rx="2"/>
+  <circle class="badge" cx="242" cy="95" r="6"/>
+  <text class="badget" x="242" y="98" text-anchor="middle">1</text>
+  <text class="lbl" x="254" y="98">READS</text>
+  <rect class="mask" x="488" y="88" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="498" cy="95" r="6"/>
+  <text class="badget" x="498" y="98" text-anchor="middle">2</text>
+  <text class="lbl" x="510" y="98">WRITES</text>
+  <rect class="mask" x="270" y="197" width="60" height="14" rx="2"/>
+  <circle class="badge" cx="280" cy="204" r="6"/>
+  <text class="badget" x="280" y="207" text-anchor="middle">3</text>
+  <text class="lbl" x="292" y="207">READS</text>
+  <rect class="mask" x="232" y="322" width="60" height="14" rx="2"/>
+  <circle class="badge" cx="242" cy="329" r="6"/>
+  <text class="badget" x="242" y="332" text-anchor="middle">4</text>
+  <text class="lbl" x="254" y="332">READS</text>
+  <rect class="mask" x="488" y="272" width="64" height="14" rx="2"/>
+  <circle class="badge" cx="498" cy="279" r="6"/>
+  <text class="badget" x="498" y="282" text-anchor="middle">5</text>
+  <text class="lbl" x="510" y="282">WRITES</text>
+  <rect class="mask" x="752" y="88" width="68" height="14" rx="2"/>
+  <circle class="badge" cx="762" cy="95" r="6"/>
+  <text class="badget" x="762" y="98" text-anchor="middle">6</text>
+  <text class="lbl" x="774" y="98">REACHES</text>
+  <rect class="mask" x="752" y="306" width="68" height="14" rx="2"/>
+  <circle class="badge" cx="762" cy="313" r="6"/>
+  <text class="badget" x="762" y="316" text-anchor="middle">7</text>
+  <text class="lbl" x="774" y="316">REACHES</text>
+
+  <!-- The documents, the functions, the text, the reader -->
+  <rect class="knock" x="40" y="80" width="180" height="64" rx="6"/>
+  <rect id="business-flow-now" class="n-store" x="40" y="80" width="180" height="64" rx="6"/>
+  <text class="name" x="130" y="106" text-anchor="middle">Graph documents</text>
+  <text class="sub" x="130" y="124" text-anchor="middle">the set of now</text>
+
+  <rect class="knock" x="40" y="264" width="180" height="64" rx="6"/>
+  <rect id="business-flow-earlier" class="n-store" x="40" y="264" width="180" height="64" rx="6"/>
+  <text class="name" x="130" y="290" text-anchor="middle">Graph documents</text>
+  <text class="sub" x="130" y="308" text-anchor="middle">the set described last</text>
+
+  <rect class="knock" x="304" y="80" width="172" height="64" rx="6"/>
+  <rect id="business-flow-document" class="n-back" x="304" y="80" width="172" height="64" rx="6"/>
+  <text class="name" x="390" y="106" text-anchor="middle">document/2</text>
+  <text class="sub" x="390" y="124" text-anchor="middle">cuts at the budget</text>
+
+  <rect class="knock" x="304" y="264" width="172" height="64" rx="6"/>
+  <rect id="business-flow-diff" class="n-back" x="304" y="264" width="172" height="64" rx="6"/>
+  <text class="name" x="390" y="290" text-anchor="middle">diff/3</text>
+  <text class="sub" x="390" y="308" text-anchor="middle">compares by node id</text>
+
+  <rect class="knock" x="560" y="80" width="180" height="64" rx="6"/>
+  <rect id="business-flow-description" class="n-focal" x="560" y="80" width="180" height="64" rx="6"/>
+  <text class="name" x="650" y="106" text-anchor="middle">Description</text>
+  <text class="sub" x="650" y="124" text-anchor="middle">the whole business</text>
+
+  <rect class="knock" x="560" y="264" width="180" height="64" rx="6"/>
+  <rect id="business-flow-changes" class="n-shared" x="560" y="264" width="180" height="64" rx="6"/>
+  <text class="name" x="650" y="290" text-anchor="middle">What changed</text>
+  <text class="sub" x="650" y="308" text-anchor="middle">or an empty list</text>
+
+  <rect class="knock" x="824" y="172" width="136" height="64" rx="6"/>
+  <rect id="business-flow-reader" class="n-ext" x="824" y="172" width="136" height="64" rx="6"/>
+  <text class="name" x="892" y="198" text-anchor="middle">Reader</text>
+  <text class="sub" x="892" y="216" text-anchor="middle">a person or a model</text>
+
+  <!-- Key: the numbers in words -->
+  <g class="key">
+  <line class="rule" x1="40" y1="368" x2="960" y2="368"/>
+  <text class="eyes" x="40" y="388">HOW TO READ IT</text>
+  <circle class="badge" cx="46" cy="408" r="6"/>
+  <text class="badget" x="46" y="411" text-anchor="middle">1</text>
+  <text class="keyt" x="60" y="412">The domain of one application, its contracts and process modules.</text>
+  <circle class="badge" cx="46" cy="432" r="6"/>
+  <text class="badget" x="46" y="435" text-anchor="middle">2</text>
+  <text class="keyt" x="60" y="436">Each part is as full as the budget of rules and bytes allows.</text>
+  <circle class="badge" cx="46" cy="456" r="6"/>
+  <text class="badget" x="46" y="459" text-anchor="middle">3</text>
+  <text class="keyt" x="60" y="460">The comparison needs the same set again.</text>
+  <circle class="badge" cx="46" cy="480" r="6"/>
+  <text class="badget" x="46" y="483" text-anchor="middle">4</text>
+  <text class="keyt" x="60" y="484">It also needs the set that the reader knows.</text>
+  <circle class="badge" cx="506" cy="408" r="6"/>
+  <text class="badget" x="506" y="411" text-anchor="middle">5</text>
+  <text class="keyt" x="520" y="412">What changed for the business. If nothing did, the list is empty.</text>
+  <circle class="badge" cx="506" cy="432" r="6"/>
+  <text class="badget" x="506" y="435" text-anchor="middle">6</text>
+  <text class="keyt" x="520" y="436">A new reader starts from the whole description.</text>
+  <circle class="badge" cx="506" cy="456" r="6"/>
+  <text class="badget" x="506" y="459" text-anchor="middle">7</text>
+  <text class="keyt" x="520" y="460">After a deployment, the reader needs only what changed.</text>
+  </g>
+
+  <!-- Legend strip -->
+  <g class="legend">
+  <line class="rule" x1="40" y1="516" x2="960" y2="516"/>
+  <rect class="n-store" x="40" y="532" width="14" height="10" rx="2"/>
+  <text class="legt" x="60" y="541">Documents that the host keeps</text>
+  <rect class="n-back" x="228" y="532" width="14" height="10" rx="2"/>
+  <text class="legt" x="248" y="541">A function</text>
+  <rect class="n-focal" x="328" y="532" width="14" height="10" rx="2"/>
+  <text class="legt" x="348" y="541">The description</text>
+  <rect class="n-shared" x="452" y="532" width="14" height="10" rx="2"/>
+  <text class="legt" x="472" y="541">The changes</text>
+  <rect class="n-ext" x="560" y="532" width="14" height="10" rx="2"/>
+  <text class="legt" x="580" y="541">The reader</text>
+  <line class="arr" x1="668" y1="537" x2="695" y2="537" marker-end="url(#business-flow-arrow)"/>
+  <text class="legt" x="704" y="541">Data goes this way</text>
+  </g>
+</svg>

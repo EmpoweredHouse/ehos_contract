@@ -423,6 +423,52 @@ L4, #326), which gave the reader the switch.
 
 Recorded on [#490](https://github.com/EmpoweredHouse/eh-os-contract/issues/490).
 
+## Amendment, 16 December 2026: the package also writes a document as text
+
+This record framed the package as what *draws* a `graph.v1` document, for four human readers. A fifth reader
+is not human and does not look: a host that keeps applications' graph documents wants to hand their business,
+as text, to a person or a language model that reads it a part at a time, and to say after each deployment what
+changed. The host depends on this package alone, without the engine, for the reason the decision gave: a
+document is plain data. So the package now also writes a document set as a business description in Markdown
+parts, and two sets as what changed between them (`EhosContract.GraphRenderer.Business`).
+
+It renders from `graph.v1`, not from the engine's model as the owner's pages do (`mix ehos_contract.pages
+--audience owner`), because the host has only the documents. What it prints is a list of business keys, not
+the owner view of the canvas, since that view still names the code (a contract's last word, `actor_is`'s
+field). Its parts are cut greedily within a budget of rules and bytes, and a part's id is a hash of its
+Markdown, so that the parts before a change keep theirs. *Rejected:* parts balanced in size, since an edit at
+the end of a scope then moved every boundary of it and changed every id.
+
+What it compares must not take a document's shape for business, since a host keeps documents cut to the schema
+of the package it pins. A group a document lacks, a key `graph.v1` gained after its first bundle that no node
+of its kind carries, and a domain service whose functions were pruned are unknown, not empty. *Rejected:*
+comparing a key only where both sets showed it, since that hid the first deadline and the last `actor_is` a
+contract gained or lost.
+
+Recorded on [#807](https://github.com/EmpoweredHouse/ehos_contract/issues/807).
+
+## Amendment, 23 December 2026: a part is read alone, one statement at a time
+
+The amendment above cut the description into parts that read alone, and its first text did not hold to that.
+Trials in December gave the parts, one at a time, to a language model that writes a statement for each rule and
+each word. Four things in the text stood in its way, and each changed.
+
+- **The rules of one thing stood on one line, joined with semicolons**, and a rule can hold a semicolon. Each
+  rule is now a line of its own.
+- **A decision listed the rules that refuse it**, so one rule stood in the text once and again under each
+  decision. A rule now names the decisions it refuses, and a decision names no rule. A decision's own rule is
+  listed with the rules of its unit. A rule reworded is then one line of a change, not one for each decision.
+- **A part used words that another part defines**, and a reader who sees one part at a time gave them names of
+  its own. A part now ends with the words it uses and does not define, each with its translations. An inflected
+  form counts as a use, by a guess from the letters: the package knows no language and depends on no dictionary,
+  so it misses some forms and lists some words a part does not need. The list takes half of the budget's bytes
+  at most and leaves out what does not fit, or a long translation, repeated in every part, would make most of
+  the text. The price is that a translation reworded changes the id of each part that lists the word.
+- **A reader could not tell whether it took every word**, as it could for the rules. A part now counts the words
+  it defines beside its rules.
+
+Part of [#807](https://github.com/EmpoweredHouse/ehos_contract/issues/807).
+
 ## Sources
 
 - npm registry, versions, licences and dependencies as of 7 October 2026; bundles built and scanned with
