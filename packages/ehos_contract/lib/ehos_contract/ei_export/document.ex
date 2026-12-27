@@ -49,8 +49,8 @@ defmodule EhosContract.EiExport.Document do
   `name` is its `table:`, which the export's query takes as `view`, and `nil` without
   one. A view is `exportable` when it has a table and is not `ei: :blocked`; one that is
   not says `because`: `"blocked"`, `"no_table"`, or `"refused"` when the compiler's check
-  between modules refuses it, which a host can compile without. It has no fields and no
-  format. `title` and `date` name fields of a view read as documents: the one whose value
+  between modules refuses it, which a host can compile without. It has no fields, no
+  format, no title and no date. `title` and `date` name fields of a view read as documents: the one whose value
   is a document's title, and the one that says when what a document tells of happened.
 
   **Fields.** Only what leaves, in declaration order. `schema` is the field's JSON Schema

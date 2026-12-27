@@ -183,7 +183,7 @@
           ]
         },
         "date": {
-          "description": "The field that says when what a document tells of happened: a leaf of x-ehos-contract-type date or timestamp that leaves as it is. null without one, and for a view that is not read as documents.",
+          "description": "The field that says when what a document tells of happened: a leaf of x-ehos-contract-type date or timestamp that leaves as it is. null without one, for a view that is not read as documents, and for one that does not leave.",
           "anyOf": [
             {
               "$ref": "#/$defs/name"
