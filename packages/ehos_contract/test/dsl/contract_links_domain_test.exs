@@ -304,6 +304,11 @@ defmodule EhosContract.ContractLinksDomainTest do
           "field :amounts, {:list, :money}",
           "field :amounts, {:list, :money}\n      field :contacts, {:list, :contact_ref}, subject: :patient"
         )
+        # A read model that leaves: P8 reads the field too, and says nothing beside X3.
+        |> String.replace(
+          "projects: :payment_recorded do",
+          "projects: :payment_recorded, table: \"clinic_payments\", key: :clinic_id do"
+        )
         |> String.replace(
           "field :clinic_id, :id\n    field :amount, :money",
           "field :clinic_id, :id\n    field :contact, :contact, subject: :patient\n" <>
