@@ -229,7 +229,8 @@ leaves, and the pseudonym of each id. EHOS reads it when a person approves the e
 
 In this document, a field without a `label:` has the label of its value: the first value in its
 chain that has one. Example: a field of `value :fee, :money` has the label of `:money` when `:fee`
-has none.
+has none. A list has the label of the value that it holds. When no value has a label, the label is
+`null`.
 
 ```bash
 mix ehos_contract.ei_export --domain export_page

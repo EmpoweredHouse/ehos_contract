@@ -263,7 +263,10 @@ defmodule EhosContract.EiExport.Document do
       for(e <- document["entities"], do: {"entity #{e["name"]}", e["label"]}) ++
         Enum.flat_map(document["views"], fn v ->
           [{"view #{v["read_model"]} of #{v["contract"]}", v["label"]}, {"context", v["context"]}] ++
-            for f <- v["fields"], do: {"field #{f["name"]} of #{v["read_model"]}", f["label"]}
+            for f <- v["fields"] do
+              {"field #{f["name"]} of #{v["read_model"]} (its own label, or its value's)",
+               f["label"]}
+            end
         end)
 
     bad = for {where, word} <- words, is_binary(word), Regex.match?(@invisible, word), do: where

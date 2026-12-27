@@ -292,9 +292,11 @@ defmodule EhosContract.EiExportDocumentTest do
     assert hd(labelled["views"])["format"] == hd(unlabelled["views"])["format"]
     valid!(labelled)
 
-    assert_raise ArgumentError, ~r/an invisible character: field fee of/, fn ->
-      build.(%{label: "Amo\u200Bunt"})
-    end
+    assert_raise ArgumentError,
+                 ~r/character: field fee of member_directory \(its own label, or its value's\)/,
+                 fn ->
+                   build.(%{label: "Amo\u200Bunt"})
+                 end
   end
 
   test "a view read as documents says the field that dates each one" do
