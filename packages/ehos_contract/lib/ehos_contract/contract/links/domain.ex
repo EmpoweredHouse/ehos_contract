@@ -694,8 +694,12 @@ defmodule EhosContract.Contract.Links.Domain do
     end
   end
 
-  defp exported_problems(view, field),
-    do: Enum.map(Fields.problems(view, field), &exported_problem(field, &1))
+  # A `subject:` on a value made of fields is X3's, in any struct (`subjects/1`).
+  defp exported_problems(view, field) do
+    for problem <- Fields.problems(view, field), problem != :subject do
+      exported_problem(field, problem)
+    end
+  end
 
   defp exported_problem(field, {:free_text, paths}), do: free_text(field, paths)
   defp exported_problem(field, :unkeyed), do: unkeyed(field)

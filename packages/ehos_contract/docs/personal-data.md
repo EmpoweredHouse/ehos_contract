@@ -32,8 +32,8 @@ field :customer_phone, :string, personal: :customer_id
   itself ([`F5`](refusals.md#refusals-f)).
 - The domain declares the subject ([`X3`](refusals.md#refusals-x)).
 - `subject:` goes on the identifier itself, or on a list of identifiers. On a field whose value is
-  made of fields it has no effect, so the compiler refuses it. Put it on the field of that value that
-  identifies the subject.
+  made of fields it has no effect. The compiler refuses it there, in a contract and in a domain
+  value. Put it on the field of that value that identifies the subject.
 
 <a id="personal-data-in-a-value"></a>
 

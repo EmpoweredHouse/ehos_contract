@@ -288,21 +288,41 @@ defmodule EhosContract.EiExportFieldsTest do
   describe "a view as it is served" do
     test "is not exportable where the compiler's check would refuse a field of it" do
       # Free text nobody decided on, a key field that does not leave, a field marked
-      # ei: :ehos_person that holds what is not an id or a string, and a unit the export
-      # document has no form for.
+      # ei: :ehos_person that holds what is not an id or a string, a unit the export
+      # document has no form for, and a subject its members do not take: a code in the card
+      # would leave in clear although the whole says whose it is.
       for {fields, key} <- [
             {[{:membership_id, :id, []}, {:remark, :string, []}], [:membership_id]},
             {[{:membership_id, :id, ei: :blocked}], [:membership_id]},
             {[{:membership_id, :id, []}, {:visits, :integer, ei: :ehos_person}],
              [:membership_id]},
-            {[{:membership_id, :id, []}, {:fee, :fee, []}], [:membership_id]}
+            {[{:membership_id, :id, []}, {:fee, :fee, []}], [:membership_id]},
+            {[{:membership_id, :id, []}, {:card, :card, subject: :member}], [:membership_id]},
+            {[{:membership_id, :id, []}, {:cards, {:list, :card_alias}, subject: :member}],
+             [:membership_id]}
           ] do
-        v = view(fields, [key: key], [value(:fee, :integer, unit: :PLN)])
+        card = value(:card, nil, fields: [member(:number, :tax_number)])
+        values = [value(:fee, :integer, unit: :PLN), card, value(:card_alias, :card, [])]
+        v = view(fields, [key: key], values)
         assert v.exportable
         assert %{exportable: false, because: :refused} = Fields.served(v)
       end
 
-      ok = view([{:membership_id, :id, []}, {:remark, :string, ei: :blocked}])
+      card = value(:card, nil, fields: [member(:number, :tax_number)])
+
+      ok =
+        view(
+          [
+            {:membership_id, :id, []},
+            {:remark, :string, ei: :blocked},
+            {:card, :card, []},
+            {:kept, :card, subject: :member, ei: :blocked},
+            {:holders, {:list, :plain_id}, subject: :member}
+          ],
+          [],
+          [card]
+        )
+
       assert Fields.served(ok) == ok
     end
 

@@ -79,12 +79,17 @@ In a read model that leaves, the compiler refuses
 - a number whose unit is not in snake_case, such as `unit: :PLN`. The export document gives a unit
   as a snake_case name. Write `unit: :pln`.
 
-The compiler `:ehos_contract` makes these checks. It also refuses 2 read models with one table, and
-a title or a date that a document cannot use. An application can compile without that compiler. The
-export then applies these rules when it serves a page. A read model that they refuse does not leave,
-and the export document gives `"refused"` as the reason. A title that they refuse is not shown, and
-a date that they refuse is not used. The other checks of a document apply only when the compiler
-runs.
+The compiler `:ehos_contract` makes these checks. It also refuses:
+
+- 2 read models with one table;
+- a title or a date that a document cannot use;
+- `subject:` on a field whose value is made of fields ([`X3`](refusals.md#refusals-x)). It marks none
+  of those fields. Put it on the field that identifies the subject.
+
+An application can compile without that compiler. The export then applies these rules when it serves
+a page. A read model that they refuse does not leave, and the export document gives `"refused"` as
+the reason. A title that they refuse is not shown, and a date that they refuse is not used. The
+other checks of a document apply only when the compiler runs.
 
 ## How is a read model read as documents?
 

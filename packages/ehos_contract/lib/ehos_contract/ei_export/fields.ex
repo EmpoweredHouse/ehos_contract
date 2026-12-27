@@ -76,6 +76,7 @@ defmodule EhosContract.EiExport.Fields do
           label: String.t() | nil,
           optional: boolean(),
           personal: boolean(),
+          subject: atom() | nil,
           mark: :blocked | :allowed | :ehos_person | nil,
           tree: tree() | nil,
           because: :blocked | :personal | :absent | nil
@@ -136,10 +137,10 @@ defmodule EhosContract.EiExport.Fields do
   A view as EHOS's reader is served it. The compiler refuses, between modules, a field
   of a view that leaves when it holds free text nobody decided on, when it is a key field
   that does not leave, when it is `ei: :ehos_person` and holds what is not an id or a
-  string, or when it counts in a unit that is not a snake_case name (`problems/2`); a
-  title that is not one plain value of no one's personal data (`title_problem/1`); a date
-  that is not one plain date (`date_problem/1`); and either on a view that is not a
-  document. A host may compile without that check, so what it would refuse does not leave
+  string, when it counts in a unit that is not a snake_case name, or when it has a
+  `subject:` its members do not take (`problems/2`); a title that is not one plain value of
+  no one's personal data (`title_problem/1`); a date that is not one plain date
+  (`date_problem/1`); and either on a view that is not a document. A host may compile without that check, so what it would refuse does not leave
   here either: such a view is not exportable, `because: :refused`, such a title is not
   shown, and such a date is not used. A view that does not leave names neither. The
   compiler's other checks of a document, a label on each field and one document view for
@@ -189,10 +190,16 @@ defmodule EhosContract.EiExport.Fields do
   paths}`, the paths of text nobody decided on; `:unkeyed`, a key field that does not
   leave; `{:ehos_person, types}`, the types other than `:id` and `:string` a field marked
   `ei: :ehos_person` holds; `{:unit, units}`, the units it counts in whose names are not
-  snake_case, which the export document could not say.
+  snake_case, which the export document could not say; `:subject`, a `subject:` on a value
+  made of fields, or on a list of them, which each leave by their own marks (`X3`).
   """
-  @spec problems(view(), field()) ::
-          [{:free_text, [[atom()]]} | :unkeyed | {:ehos_person, [term()]} | {:unit, [atom()]}]
+  @spec problems(view(), field()) :: [
+          {:free_text, [[atom()]]}
+          | :unkeyed
+          | {:ehos_person, [term()]}
+          | {:unit, [atom()]}
+          | :subject
+        ]
   def problems(view, field) do
     leaves = if field.tree == nil, do: [], else: leaves(field.tree)
     text = for {path, leaf} <- leaves, field.mark != :allowed, text?(leaf), do: path
@@ -214,9 +221,14 @@ defmodule EhosContract.EiExport.Fields do
       if(text == [], do: [], else: [{:free_text, text}]),
       if(field.name in view.key and field.tree == nil, do: [:unkeyed], else: []),
       if(others == [], do: [], else: [{:ehos_person, others}]),
-      if(units == [], do: [], else: [{:unit, units}])
+      if(units == [], do: [], else: [{:unit, units}]),
+      if(field.subject != nil and composite?(field.tree), do: [:subject], else: [])
     ])
   end
+
+  defp composite?(%{kind: :composite}), do: true
+  defp composite?(%{kind: :list, items: items}), do: composite?(items)
+  defp composite?(_leaf_or_nothing), do: false
 
   @doc """
   Why a view's `title:` cannot be shown, or `nil` when it can or there is none: it names
@@ -386,6 +398,7 @@ defmodule EhosContract.EiExport.Fields do
       label: Map.get(field, :label),
       optional: Map.get(field, :optional, false),
       personal: personal?,
+      subject: Map.get(field, :subject),
       mark: mark
     }
 
