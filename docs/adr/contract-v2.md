@@ -1952,10 +1952,10 @@ the person's.
 > what a number counts, the `unit:` of its value, and with `date:` on a read model the field that dates each
 > document. `date:` is in no digest, as `title:` is not. It is a `:date` or a `:timestamp` that leaves as it is
 > (P9), and unlike a title it may be personal, since no reference shows it. A unit is a snake_case name in a view
-> that leaves (P8). In that document a field without a label of its own has its value's; a page does not, and P9
-> still asks for the field's own. A `subject:` on a field whose value is made of fields is now refused, in a
-> contract (X3) and in a domain value (F5): each of those fields leaves by its own marks, so the mark on the
-> whole marked nothing, and its author could think that it did.
+> that leaves (P8). In the export document a field without a label of its own has its value's, if that has one; a
+> page does not, and P9 still asks for the field's own. A `subject:` on a field whose value is made of fields is
+> now refused, in a contract (X3) and in a domain value (F5): each of those fields leaves by its own marks, so
+> the mark on the whole marked nothing, and its author could think that it did.
 > https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
 ## 16. Decisions taken with the plan, and findings

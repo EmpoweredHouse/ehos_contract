@@ -230,7 +230,8 @@ leaves, and the pseudonym of each id. EHOS reads it when a person approves the e
 
 In this document, a field without a `label:` has the label of its value: the first value in its
 chain that has one. Example: a field of `value :fee, :money` has the label of `:money` when `:fee`
-has none.
+has none. A list has the label of the value that it holds. When no value has a label, the label is
+`null`.
 
 The schema marks free text with `x-ehos-contract-text: true`, on each part of a field that holds it.
 Free text is a `:string` that is not a code of the domain and does not leave as a pseudonym. It
