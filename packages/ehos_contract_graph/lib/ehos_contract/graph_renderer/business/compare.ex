@@ -219,14 +219,15 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
     lines =
       Enum.flat_map(a_items, fn a ->
-        same = restated[a.key]
+        id = {a.kind, a.key}
+        same = restated[id]
         as_one = if same, do: pair(same.before, same.now, scope_map, anchors, headings), else: []
 
         own =
           cond do
-            MapSet.member?(settled, a.key) -> []
-            MapSet.member?(added_keys, {a.kind, a.key}) -> [new_line(a)]
-            b = b_index[{a.kind, a.key}] -> pair(b, a, scope_map, anchors, headings)
+            MapSet.member?(settled, id) -> []
+            MapSet.member?(added_keys, id) -> [new_line(a)]
+            b = b_index[id] -> pair(b, a, scope_map, anchors, headings)
             true -> []
           end
 
@@ -267,8 +268,10 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
   # words stand on both sides, they are compared as one, with all that they refuse: a decision's own
   # rule that is the unit's now, a rule renamed in code that refuses one decision more, one of two
   # decisions that no longer has the rule, two rules that swap their decisions. A rule still in
-  # force is then never written as dropped. Answers the pairs by the key of the first that is there
-  # now, what is left of `removed` and `added`, and the keys of the rules these pairs speak for.
+  # force is then never written as dropped. Answers the pairs by the kind and key of the first that
+  # is there now, what is left of `removed` and `added`, and the kinds and keys of the rules these
+  # pairs speak for: the schema lets a rule and its unit share an id, and a key alone would then
+  # settle the unit too.
   defp restated(b_items, a_items, removed, added, scope_map, anchors) do
     was =
       Map.new(rules(b_items), fn rule ->
@@ -306,7 +309,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
     pairs =
       Map.new(groups, fn {_same, went, came} ->
-        {hd(came).key, %{before: one_rule(went), now: one_rule(came)}}
+        {{:rule, hd(came).key}, %{before: one_rule(went), now: one_rule(came)}}
       end)
 
     settled =
@@ -314,9 +317,9 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
           rule <- went ++ came,
           here?.(rule, same),
           into: MapSet.new(),
-          do: rule.key
+          do: {:rule, rule.key}
 
-    rest = fn items -> Enum.reject(items, &MapSet.member?(settled, &1.key)) end
+    rest = fn items -> Enum.reject(items, &MapSet.member?(settled, {&1.kind, &1.key})) end
     {pairs, rest.(removed), rest.(added), settled}
   end
 

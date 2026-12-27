@@ -714,6 +714,35 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
                "- Rule reworded (Work bay): The key is in the box — was: The bay is free"
              ]
     end
+
+    test "nor does it hide what changed about that unit, or write its own line twice" do
+      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
+      units = add(docs(), "nodes", "unit", bay)
+      rule = node(bay["id"], "The key is in the box", %{"of" => @job})
+      before = add(units, "nodes", "invariant", rule)
+
+      assert changes(
+               diff(
+                 before,
+                 put_node(units, bay["id"], "label", "Repair bay")
+                 |> add("nodes", "invariant", rule)
+               )
+             ) == [
+               "- Unit changed: **Repair bay**",
+               "  - Was called Work bay"
+             ]
+
+      refusing = add(before, "relations", "refused_on", relation("refused_on", @start, bay["id"]))
+
+      assert changes(diff(before, refusing)) == [
+               "- Rule changed (Job): **The key is in the box**",
+               "  - Refuses, now also: Start the repair"
+             ]
+
+      gone = add(docs(), "nodes", "invariant", rule)
+      assert changes(diff(before, gone)) == changes(diff(units, docs()))
+      assert changes(diff(units, docs())) != []
+    end
   end
 
   describe "the words a change uses" do
