@@ -229,5 +229,8 @@ Kinds of problems a review here found that neither file names yet:
 - A row lock that many readers take (`FOR KEY SHARE`) can keep a writer that waits for
   `FOR UPDATE` waiting for as long as the readers overlap: PostgreSQL grants a new share lock beside
   a waiting writer. A page that says a wait is bounded is read against that. Found in #808.
+- A refusal that asks a host to change a declaration is read with all that the change moves: each
+  consumer whose digest holds it, the schema lock, and each publication that needs a new version,
+  also of the declarations that only hold the same value. The fragment says so. Found in #808.
 
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.
