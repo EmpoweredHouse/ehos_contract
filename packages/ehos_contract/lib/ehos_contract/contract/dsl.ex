@@ -190,7 +190,7 @@ defmodule EhosContract.Contract.Dsl do
 
   defmodule ReadModel do
     @moduledoc false
-    defstruct [:name, :label, :source, :delivery, :table, :ei, :title] ++
+    defstruct [:name, :label, :source, :delivery, :table, :ei, :title, :date] ++
                 [projects: [], fields: [], key: [], __spark_metadata__: nil]
   end
 
@@ -914,6 +914,12 @@ defmodule EhosContract.Contract.Dsl do
         doc:
           "The row field whose value is each document's title, with `ei: :document`. Moves " <>
             "no version."
+      ],
+      date: [
+        type: :atom,
+        doc:
+          "The row field that says when what a document tells of happened, a `:date` or a " <>
+            "`:timestamp`, with `ei: :document`. Moves no version."
       ],
       source: [type: :string, doc: "Where the read model comes from in the material."]
     ]

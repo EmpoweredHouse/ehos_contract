@@ -82,11 +82,15 @@ defmodule EhosContract.EiExportFieldsTest do
       assert [%{name: :membership_id, tree: %{kind: :leaf}}] = view(fields, ei: :blocked).fields
     end
 
-    test "says whether it is read as documents, and by which title" do
-      assert %{document: true, title: :name} =
-               view([{:name, :string, []}], ei: :document, title: :name)
+    test "says whether it is read as documents, and by which title and date" do
+      assert %{document: true, title: :name, date: :joined_on} =
+               view([{:name, :string, []}, {:joined_on, :date, []}],
+                 ei: :document,
+                 title: :name,
+                 date: :joined_on
+               )
 
-      assert %{document: false, title: nil} = view([{:name, :string, []}])
+      assert %{document: false, title: nil, date: nil} = view([{:name, :string, []}])
     end
   end
 
@@ -283,14 +287,17 @@ defmodule EhosContract.EiExportFieldsTest do
 
   describe "a view as it is served" do
     test "is not exportable where the compiler's check would refuse a field of it" do
-      # Free text nobody decided on, a key field that does not leave, and a field marked
-      # ei: :ehos_person that holds what is not an id or a string.
+      # Free text nobody decided on, a key field that does not leave, a field marked
+      # ei: :ehos_person that holds what is not an id or a string, and a unit the export
+      # document has no form for.
       for {fields, key} <- [
             {[{:membership_id, :id, []}, {:remark, :string, []}], [:membership_id]},
             {[{:membership_id, :id, ei: :blocked}], [:membership_id]},
-            {[{:membership_id, :id, []}, {:visits, :integer, ei: :ehos_person}], [:membership_id]}
+            {[{:membership_id, :id, []}, {:visits, :integer, ei: :ehos_person}],
+             [:membership_id]},
+            {[{:membership_id, :id, []}, {:fee, :fee, []}], [:membership_id]}
           ] do
-        v = view(fields, key: key)
+        v = view(fields, [key: key], [value(:fee, :integer, unit: :PLN)])
         assert v.exportable
         assert %{exportable: false, because: :refused} = Fields.served(v)
       end
@@ -314,6 +321,69 @@ defmodule EhosContract.EiExportFieldsTest do
 
       v = view(fields, ei: :document, title: :card_name)
       assert Fields.served(v) == v
+    end
+
+    test "uses no date the compiler's check would refuse, and keeps one it would not" do
+      card = value(:card, nil, fields: [member(:issued_on, :date)])
+      day = value(:day, :date, [])
+
+      fields = [
+        {:membership_id, :id, []},
+        {:holder, :member_ref, subject: :member},
+        {:born_on, :date, personal: :holder},
+        {:met_on, :date, personal: :holder, ei: :allowed},
+        {:left_on, :date, ei: :blocked},
+        {:seen_on, :date, subject: :member},
+        {:visits, {:list, :date}, []},
+        {:card, :card, []},
+        {:joined_on, :day, optional: true},
+        {:renewed_at, :timestamp, []}
+      ]
+
+      for {date, problem} <- [
+            nowhere: :missing,
+            born_on: :withheld,
+            left_on: :withheld,
+            visits: :not_one_value,
+            card: :not_one_value,
+            membership_id: :not_a_date,
+            seen_on: :pseudonym
+          ] do
+        v = view(fields, [ei: :document, date: date], [card, day])
+        assert Fields.date_problem(v) == problem
+        assert %{exportable: true, date: nil} = Fields.served(v)
+      end
+
+      # Through an alias, optional, and of someone's personal data that leaves.
+      for date <- [:joined_on, :renewed_at, :met_on] do
+        v = view(fields, [ei: :document, date: date], [card, day])
+        assert Fields.date_problem(v) == nil
+        assert Fields.served(v) == v
+      end
+    end
+
+    test "names a title and a date only where it is served as documents" do
+      fields = [
+        {:membership_id, :id, []},
+        {:name, :string, ei: :allowed},
+        {:joined_on, :date, []},
+        {:remark, :string, ei: :blocked}
+      ]
+
+      named = [title: :name, date: :joined_on]
+
+      assert %{title: :name, date: :joined_on} =
+               Fields.served(view(fields, [ei: :document] ++ named))
+
+      undecided = List.replace_at(fields, 3, {:remark, :string, []})
+
+      for v <- [
+            view(fields, named),
+            view(fields, [ei: :blocked] ++ named),
+            view(fields, [ei: :document, table: nil] ++ named),
+            view(undecided, [ei: :document] ++ named)
+          ],
+          do: assert(%{title: nil, date: nil} = Fields.served(v))
     end
 
     test "is not exportable when another read model keeps its rows in the same table" do

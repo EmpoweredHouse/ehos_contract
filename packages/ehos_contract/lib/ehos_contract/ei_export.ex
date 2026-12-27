@@ -57,6 +57,9 @@ defmodule EhosContract.EiExport do
   holds it; otherwise it stays the id. The compiler refuses a document view that could
   not be read as one (`P9`).
 
+  No page says what a number counts, nor which field dates a document. The export
+  document does, for each field and each view (`EhosContract.EiExport.Document`).
+
   It answers `{:error, reason}`, and the Plug the status beside it:
 
   | Reason | Status | When |

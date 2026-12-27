@@ -29,6 +29,7 @@ Rows projected from events, for queries to read.
 | `key` | `atom \| list(atom)` |  | `[]` | The row fields that make a row unique, its table's primary key: required with `table:`, and only with it. |
 | `ei` | `:blocked \| :document` |  |  | How EHOS's reader takes the read model: `:blocked`, not at all; `:document`, each row as a document. Without it, a read model with a `table:` is read as rows. Moves no version. |
 | `title` | `atom` |  |  | The row field whose value is each document's title, with `ei: :document`. Moves no version. |
+| `date` | `atom` |  |  | The row field that says when what a document tells of happened, a `:date` or a `:timestamp`, with `ei: :document`. Moves no version. |
 | `source` | `String.t` |  |  | Where the read model comes from in the material. |
 
 Inside it: [`field`](#contract-read_model-field).

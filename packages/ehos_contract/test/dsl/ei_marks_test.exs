@@ -1,7 +1,7 @@
 defmodule EhosContract.EiMarksTest do
   @moduledoc """
   What a read model, its row fields and a domain value say EHOS's reader takes (#808):
-  `ei:` and `title:` are in the model only where they are written, only a read model's
+  `ei:`, `title:` and `date:` are in the model only where they are written, only a read model's
   row field takes `ei:` among the fields (F11), and none of them moves a version, a
   digest or a text digest, so writing one rebuilds no read model.
   """
@@ -67,17 +67,19 @@ defmodule EhosContract.EiMarksTest do
       model =
         compile_contract(
           "EiWritten",
-          body("", "", ", ei: :document, title: :note", ", ei: :allowed")
+          body("", "", ", ei: :document, title: :note, date: :note", ", ei: :allowed")
         )
 
       [read_model] = model.read_models
       assert read_model.ei == :document
       assert read_model.title == :note
+      assert read_model.date == :note
 
       unmarked = compile_contract("EiUnwritten", body())
       [plain] = unmarked.read_models
       refute Map.has_key?(plain, :ei)
       refute Map.has_key?(plain, :title)
+      refute Map.has_key?(plain, :date)
       refute Enum.any?(plain.fields, &Map.has_key?(&1, :ei))
     end
 
@@ -87,7 +89,7 @@ defmodule EhosContract.EiMarksTest do
       marked =
         compile_contract(
           "EiDigestMarked",
-          body("", "", ", ei: :document, title: :note", ", ei: :ehos_person"),
+          body("", "", ", ei: :document, title: :note, date: :note", ", ei: :ehos_person"),
           id: "clinic.ei_digest"
         )
 

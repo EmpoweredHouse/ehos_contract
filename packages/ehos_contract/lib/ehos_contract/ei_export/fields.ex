@@ -41,6 +41,8 @@ defmodule EhosContract.EiExport.Fields do
   # Anything else leaves plain.
   @moduledoc false
 
+  alias EhosContract.DslRules
+
   @built_in EhosContract.Domain.Rules.built_in_types()
   @person "ehos.person"
   @untyped "untyped:id"
@@ -91,6 +93,7 @@ defmodule EhosContract.EiExport.Fields do
           because: :blocked | :no_table | :refused | nil,
           document: boolean(),
           title: atom() | nil,
+          date: atom() | nil,
           key: [atom()],
           fields: [field()],
           untyped_ids: [map()],
@@ -132,28 +135,31 @@ defmodule EhosContract.EiExport.Fields do
   @doc """
   A view as EHOS's reader is served it. The compiler refuses, between modules, a field
   of a view that leaves when it holds free text nobody decided on, when it is a key field
-  that does not leave, or when it is `ei: :ehos_person` and holds what is not an id or a
-  string (`problems/2`); and a title that is not one plain value of no one's personal
-  data (`title_problem/1`). A host may compile without that check, so what it would
-  refuse does not leave here either: such a view is not exportable, `because: :refused`,
-  and such a title is not shown. The compiler's other checks of a document, a label on
-  each field and one document view for each referent, are not held here.
+  that does not leave, when it is `ei: :ehos_person` and holds what is not an id or a
+  string, or when it counts in a unit that is not a snake_case name (`problems/2`); a
+  title that is not one plain value of no one's personal data (`title_problem/1`); a date
+  that is not one plain date (`date_problem/1`); and either on a view that is not a
+  document. A host may compile without that check, so what it would refuse does not leave
+  here either: such a view is not exportable, `because: :refused`, such a title is not
+  shown, and such a date is not used. A view that does not leave names neither. The
+  compiler's other checks of a document, a label on each field and one document view for
+  each referent, are not held here.
   """
   @spec served(view()) :: view()
   def served(%{exportable: true} = view) do
-    cond do
-      Enum.any?(view.fields, &(problems(view, &1) != [])) ->
-        %{view | exportable: false, because: :refused}
-
-      title_problem(view) != nil ->
-        %{view | title: nil}
-
-      true ->
-        view
+    if Enum.any?(view.fields, &(problems(view, &1) != [])) do
+      refused(view)
+    else
+      title = if view.document and title_problem(view) == nil, do: view.title
+      date = if view.document and date_problem(view) == nil, do: view.date
+      %{view | title: title, date: date}
     end
   end
 
-  def served(view), do: view
+  def served(view), do: %{view | title: nil, date: nil}
+
+  defp refused(view),
+    do: %{view | exportable: false, because: :refused, title: nil, date: nil}
 
   @doc """
   `view` as `served/1` gives it, and not exportable either when another read model of
@@ -164,9 +170,7 @@ defmodule EhosContract.EiExport.Fields do
   def served(view, contracts) do
     served = served(view)
 
-    if served.exportable and shared?(view.name, contracts),
-      do: %{served | exportable: false, because: :refused},
-      else: served
+    if served.exportable and shared?(view.name, contracts), do: refused(served), else: served
   end
 
   defp shared?(table, contracts) do
@@ -184,10 +188,11 @@ defmodule EhosContract.EiExport.Fields do
   What the compiler refuses in `field` of `view`, a view that leaves: `{:free_text,
   paths}`, the paths of text nobody decided on; `:unkeyed`, a key field that does not
   leave; `{:ehos_person, types}`, the types other than `:id` and `:string` a field marked
-  `ei: :ehos_person` holds.
+  `ei: :ehos_person` holds; `{:unit, units}`, the units it counts in whose names are not
+  snake_case, which the export document could not say.
   """
   @spec problems(view(), field()) ::
-          [{:free_text, [[atom()]]} | :unkeyed | {:ehos_person, [term()]}]
+          [{:free_text, [[atom()]]} | :unkeyed | {:ehos_person, [term()]} | {:unit, [atom()]}]
   def problems(view, field) do
     leaves = if field.tree == nil, do: [], else: leaves(field.tree)
     text = for {path, leaf} <- leaves, field.mark != :allowed, text?(leaf), do: path
@@ -199,10 +204,17 @@ defmodule EhosContract.EiExport.Fields do
           uniq: true,
           do: leaf.type
 
+    units =
+      for {_path, leaf} <- leaves,
+          leaf.unit != nil and not DslRules.name?(leaf.unit),
+          uniq: true,
+          do: leaf.unit
+
     Enum.concat([
       if(text == [], do: [], else: [{:free_text, text}]),
       if(field.name in view.key and field.tree == nil, do: [:unkeyed], else: []),
-      if(others == [], do: [], else: [{:ehos_person, others}])
+      if(others == [], do: [], else: [{:ehos_person, others}]),
+      if(units == [], do: [], else: [{:unit, units}])
     ])
   end
 
@@ -217,15 +229,41 @@ defmodule EhosContract.EiExport.Fields do
   def title_problem(%{title: nil}), do: nil
 
   def title_problem(view) do
-    field = Enum.find(view.fields, &(&1.name == view.title))
+    case one_value(view, view.title) do
+      problem when is_atom(problem) -> problem
+      %{personal: true} -> :personal
+      %{tree: %{pseudonym: pseudonym}} when pseudonym != nil -> :pseudonym
+      _field -> nil
+    end
+  end
 
-    cond do
-      field == nil -> :missing
-      field.tree == nil -> :withheld
-      field.tree.kind != :leaf -> :not_one_value
-      field.personal -> :personal
-      field.tree.pseudonym != nil -> :pseudonym
-      true -> nil
+  @doc """
+  Why a view's `date:` cannot be used, or `nil` when it can or there is none: it names no
+  field (`:missing`), a field that does not leave (`:withheld`), one that is not one value
+  (`:not_one_value`), one whose value is not a `:date` or a `:timestamp` (`:not_a_date`),
+  or one that leaves as a pseudonym (`:pseudonym`). It may be of someone's personal data,
+  when it leaves with `ei: :allowed`: unlike a title, it is shown only in its own document.
+  """
+  @spec date_problem(view()) ::
+          :missing | :withheld | :not_one_value | :not_a_date | :pseudonym | nil
+  def date_problem(%{date: nil}), do: nil
+
+  def date_problem(view) do
+    case one_value(view, view.date) do
+      problem when is_atom(problem) -> problem
+      %{tree: %{type: type}} when type not in [:date, :timestamp] -> :not_a_date
+      %{tree: %{pseudonym: pseudonym}} when pseudonym != nil -> :pseudonym
+      _field -> nil
+    end
+  end
+
+  # The field `name` of the view, when it leaves as one value; otherwise why not.
+  defp one_value(view, name) do
+    case Enum.find(view.fields, &(&1.name == name)) do
+      nil -> :missing
+      %{tree: nil} -> :withheld
+      %{tree: %{kind: :leaf}} = field -> field
+      _list_or_composite -> :not_one_value
     end
   end
 
@@ -257,6 +295,7 @@ defmodule EhosContract.EiExport.Fields do
       because: because,
       document: mark == :document,
       title: Map.get(read_model, :title),
+      date: Map.get(read_model, :date),
       key: Map.get(read_model, :key, []),
       fields: fields,
       untyped_ids: listed(fields, called, :untyped),

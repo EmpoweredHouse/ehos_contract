@@ -37,6 +37,8 @@ defmodule EhosContract.ContractLinksDomainTest do
 
       subject :patient, "Patient"
       value :money, :integer, unit: :cents
+      value :deposit, :integer, unit: :PLN
+      value :settled_on, :date
 
       value :contact do
         field :patient_id, :id, subject: :patient
@@ -1068,6 +1070,27 @@ defmodule EhosContract.ContractLinksDomainTest do
       assert message =~ "P8: read model :payments, field :notes holds free text at notes.text,"
     end
 
+    test "a unit that is not a snake_case name" do
+      read_model = """
+        read_model :payments, "Payments", projects: :payment_recorded,
+          table: "clinic_payments", key: :visit_id do
+          field :visit_id, {:id, :visit}
+          field :clinic_id, :id
+          field :amount, :money
+          field :deposits, {:list, :deposit}
+        end
+      """
+
+      assert p8("LinksExportedUnit", read_model) == [
+               "P8: read model :payments, field :deposits counts in :PLN, and EHOS's reader " <>
+                 "takes a unit as a snake_case name, as :cents; name it so in the domain, or " <>
+                 "mark the field ei: :blocked"
+             ]
+
+      kept = String.replace(read_model, "{:list, :deposit}", "{:list, :deposit}, ei: :blocked")
+      assert p8("LinksExportedUnitKept", kept) == []
+    end
+
     test "a key field that does not leave" do
       messages =
         p8("LinksExportedKey", """
@@ -1111,7 +1134,7 @@ defmodule EhosContract.ContractLinksDomainTest do
       for %{message: m} <- links(name, exported_body(read_models)), m =~ "P9:", do: m
     end
 
-    test "a document view without a table, and a title without a document" do
+    test "a document view without a table, and a title or a date without a document" do
       assert p9("LinksDocumentNoTable", """
                read_model :payments, "Payments", projects: :payment_recorded,
                  ei: :document do
@@ -1132,6 +1155,18 @@ defmodule EhosContract.ContractLinksDomainTest do
              """) == [
                "P9: read model :payments has title: :visit_id and is not ei: :document; a " <>
                  "title is a document's, so mark the read model ei: :document or leave title: out"
+             ]
+
+      assert p9("LinksDocumentDateAlone", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, date: :paid_on do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+                 field :paid_on, :date
+               end
+             """) == [
+               "P9: read model :payments has date: :paid_on and is not ei: :document; a " <>
+                 "date is a document's, so mark the read model ei: :document or leave date: out"
              ]
     end
 
@@ -1163,6 +1198,47 @@ defmodule EhosContract.ContractLinksDomainTest do
                    "is a field that leaves as it is, one plain value of no one's personal data"
                ]
       end
+    end
+
+    test "a date that is not one plain date" do
+      for {date, why} <- [
+            {:nothing, "names no field of the read model"},
+            {:hidden_on, "names a field that does not leave"},
+            {:born_on, "names a field that does not leave"},
+            {:contact, "names a field that is not one value"},
+            {:clinic_id, "names a field that is not a :date or a :timestamp"},
+            {:seen_on, "names a field that leaves as a pseudonym"}
+          ] do
+        assert p9("LinksDocumentDate" <> Macro.camelize(Atom.to_string(date)), dated(date)) == [
+                 "P9: read model :payments has date: #{inspect(date)}, which #{why}; a " <>
+                   "document's date is a field that leaves as it is, one :date or :timestamp, " <>
+                   "and one of someone's personal data leaves with ei: :allowed"
+               ]
+      end
+    end
+
+    test "control: a date through a domain value, a timestamp, and a personal one that leaves" do
+      for date <- [:settled_on, :paid_at, :met_on] do
+        assert p9("LinksDocumentDate" <> Macro.camelize(Atom.to_string(date)), dated(date)) == []
+      end
+    end
+
+    defp dated(date) do
+      """
+        read_model :payments, "Payments", projects: :payment_recorded,
+          table: "clinic_payments", key: :visit_id, ei: :document, date: #{inspect(date)} do
+          field :visit_id, {:id, :visit}, label: "Visit"
+          field :clinic_id, :id, label: "Clinic"
+          field :hidden_on, :date, ei: :blocked
+          field :contact, :contact, label: "Contact"
+          field :patient_id, :id, subject: :patient, label: "Patient"
+          field :born_on, :date, personal: :patient_id, label: "Born on"
+          field :met_on, :date, personal: :patient_id, ei: :allowed, label: "Met on"
+          field :seen_on, :date, subject: :patient, label: "Seen on"
+          field :settled_on, :settled_on, optional: true, label: "Settled on"
+          field :paid_at, :timestamp, label: "Paid at"
+        end
+      """
     end
 
     test "a field a document sends without a label" do

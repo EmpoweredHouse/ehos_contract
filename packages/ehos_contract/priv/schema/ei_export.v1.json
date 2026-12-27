@@ -119,6 +119,7 @@
         "because",
         "document",
         "title",
+        "date",
         "key",
         "format",
         "fields"
@@ -172,6 +173,17 @@
           "type": "boolean"
         },
         "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date": {
+          "description": "The field that says when what a document tells of happened: a leaf of x-ehos-contract-type date or timestamp that leaves as it is. null without one, and for a view that is not read as documents.",
           "anyOf": [
             {
               "$ref": "#/$defs/name"
@@ -327,6 +339,10 @@
             "timestamp",
             "enum"
           ]
+        },
+        "x-ehos-contract-unit": {
+          "description": "What a number counts, as cents: the unit: of its value. Only on a leaf, and only when its value has one. Nobody converts the value.",
+          "$ref": "#/$defs/name"
         },
         "x-ehos-contract-refers-to": {
           "$ref": "#/$defs/name"

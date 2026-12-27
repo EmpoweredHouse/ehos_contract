@@ -1,8 +1,0 @@
-project: ehos_contract
-kind: Security
-body: '`EhosContract.Plug` reads at most 1 MB of the JSON body of a command or a recording, and decodes it through `Plug.Parsers.JSON`, which limits the memory that decoding one body takes to 32 MB (CVE-2026-130409). Before, it read up to 8 MB and decoded it with no memory limit, so a caller with any credential could exhaust the memory of the application with a few large bodies. A body past either limit now answers 413 `{"error": "body_too_large"}`, not 400 `unreadable_body`, and closes an HTTP/1 connection. A host whose callers send larger bodies gives the plug `length:` and `max_parse_heap_size:`; each takes only a positive integer, and `EhosContract.Plug.init/1` raises on another value and on an option it does not take. A body that a `Plug.Parsers` in front of the plug has read is taken as before.'
-time: 2026-12-24T00:02:11.647865+01:00
-custom:
-    Breaking: "Yes"
-    Issue: EmpoweredHouse/ehos_contract#830
-    MovesVerdict: "No"
