@@ -1,7 +1,7 @@
 defmodule EhosContract.Migrations.V09 do
   @moduledoc false
 
-  # The record of changes of a read model that leaves to EHOS's reader (C10, after #808):
+  # The record of changes of a read model that leaves to EHOS's reader (#808):
   # the date of each row's last change, in a column of the read model's own table, and
   # the key of each row that left it. This version adds what every such table shares:
   # the keys that left, one row per table with the earliest date its record can answer
