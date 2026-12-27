@@ -4,7 +4,7 @@ defmodule EhosContract.MixProject do
   # One source for `project/0` and, through `EhosContract.version/0`, for the line every
   # conformance report carries. A change that can move a verdict raises the minor
   # version and gets a line in CHANGELOG.md — the rule is written there.
-  @version "0.23.0"
+  @version "0.24.0"
   @source_url "https://github.com/EmpoweredHouse/ehos_contract"
 
   # The concept pages, in `docs/` beside the others, in the order a reader takes them. ExDoc
@@ -298,7 +298,9 @@ defmodule EhosContract.MixProject do
       # the engine's — the same shape as Oban, which is also a library that owns
       # tables and ships the migration for them.
       {:ecto_sql, "~> 3.14"},
-      {:postgrex, "~> 0.22"},
+      # 0.23.1 fixes a numeric encoding that a large exponent made slow (EEF-CVE-2026-139965)
+      # and enforces a required channel binding (CVE-2026-151446) (#834).
+      {:postgrex, "~> 0.23 and >= 0.23.1"},
       # What is delivered at least once — effects, timers — crosses a process
       # boundary through a queue.
       {:oban, "~> 2.20"},

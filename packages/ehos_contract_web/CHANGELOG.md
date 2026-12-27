@@ -37,6 +37,17 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.19.0] - 2026-12-25
+
+### Changed
+
+- **Breaking:** Requires `ehos_contract` 0.24.0 instead of 0.23.0. (EmpoweredHouse/ehos_contract#814, EmpoweredHouse/ehos_contract#829, EmpoweredHouse/ehos_contract#830, EmpoweredHouse/ehos_contract#834, EmpoweredHouse/ehos_contract#835)
+- **Breaking:** Requires `ehos_contract_graph` 0.15.0 instead of 0.14.0. (EmpoweredHouse/ehos_contract#834)
+
+### Security
+
+- **Breaking:** The dashboard requires `phoenix` `~> 1.8 and >= 1.8.18` and `phoenix_live_view` `~> 1.1.36 or >= 1.2.17 and < 2.0.0`. Phoenix 1.8.18 limits the memory that decoding a socket message takes (CVE-2026-121807). LiveView 1.1.36 and 1.2.17 fix four advisories, among them swapped session tokens that skipped a `live_session`'s `on_mount` hooks (CVE-2026-147458), which the dashboard's pages rely on, and cross-site scripting through `dynamic_tag/1` (CVE-2026-144442). A host runs `mix deps.update phoenix phoenix_live_view`. (EmpoweredHouse/ehos_contract#834)
+
 ## [0.18.0] - 2026-12-14
 
 ### Changed
