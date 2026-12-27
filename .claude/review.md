@@ -234,5 +234,8 @@ Kinds of problems a review here found that neither file names yet:
   that sends no such document. A file the bundle carries counts against EHOS's limit for each
   file, and indentation nearly doubles a document: the graph and the export documents are on one
   line. Found in #808.
+- A refusal that asks a host to change a declaration is read with all that the change moves: each
+  consumer whose digest holds it, the schema lock, and each publication that needs a new version,
+  also of the declarations that only hold the same value. The fragment says so. Found in #808.
 
 A new kind of problem goes on this list; a rule about the code goes in `CLAUDE.md` instead.
