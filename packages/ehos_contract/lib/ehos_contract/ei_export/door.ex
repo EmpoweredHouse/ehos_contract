@@ -20,7 +20,7 @@ defmodule EhosContract.EiExport.Door do
   # as that row's title, unless the reference leaves as a pseudonym. The page locks each
   # such view's subscription row too, in the order of their names, after its own.
   #
-  # A read of rows by changes (C10, after #808) reads the record of changes that
+  # A read by changes (#808) reads the record of changes that
   # `EhosContract.Migrations.record_changes/2` keeps: the rows dated at or after `since`
   # and the keys that left since then. Its first page gives `read_at`, the date the
   # reader sends back next time, and it must be safe to send back: no change the read
