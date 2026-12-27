@@ -143,7 +143,7 @@ part of it itself, and the rest is yours:
   leaves to EHOS's reader unless it says `ei: :blocked`, and its table keeps a record of changes:
   the generated migration calls `EhosContract.Migrations.record_changes/2`, and for a table that
   exists, `mix ehos_contract.gen.migration --all` writes the migration that adds it. The projection
-  writes no date: the database's triggers do. An engine of 0.23.0 or older has neither `ei:` nor
+  writes no date: the database's triggers do. An engine of 0.24.0 or older has neither `ei:` nor
   the record.
 - **Another application's event is deduplicated by the inbox**, by the message's key: the
   publisher's `idempotent_on:` values, or the message id when it declares none. A redelivery reacts
@@ -193,9 +193,17 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
   that subject's pseudonym. A bare `:id` leaves as a pseudonym in `untyped:id`, one domain for the
   whole application, so equal ids join across read models, a person's id among them; the export
   document lists it for the person who approves the export.
+- Put `subject:` on the identifier itself. On a field whose value is made of fields it marks none of
+  them, and does not compile (`X3`, or `F5` in the domain): mark the field of that value.
+- Type a number that counts something by a value with a `unit:` (`value :money, :integer, unit:
+  :cents`). The export document says the unit, and a bare `:integer` leaves without one. A unit is a
+  snake_case name, `:pln` and not `:PLN` (`P8`).
 - `ei: :document`, with a `title:` that leaves as one plain value and a `label:` on each field that
   leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
   the same referent are refused.
+- Give a document a `date:` when a field says when what it tells of happened: the day of the
+  payment, not the day the row was written. It is one `:date` or `:timestamp` that leaves, and may
+  be personal with `ei: :allowed`, which a title may not (`P9`). With no such field, leave it out.
 - No mark moves the contract's version, so none rebuilds the read model.
 - An ordered read model that sends a personal field is not served to the reader until it has taken
   each erasure in the log; its `forget/2` is what it takes it with. What EI took before stays in
@@ -204,7 +212,7 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
 `mix ehos_contract.ei_export --domain <name>` writes what leaves. Read the read model's entry before
 the pull request, and say in it what now leaves that did not.
 
-An engine of 0.23.0 or older has no `ei:` and no export: no read model leaves, and this section does
+An engine of 0.24.0 or older has no `ei:` and no export: no read model leaves, and this section does
 not apply.
 
 ## A process manager, in particular

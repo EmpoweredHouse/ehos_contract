@@ -569,6 +569,39 @@ defmodule EhosContract.DomainRulesTest do
                "field :name is personal to :note, which is not an :id field declaring a subject"
     end
 
+    test "a value's field made of fields takes no subject, through an alias and a list" do
+      message =
+        refused("SubjectOnFields", """
+          subject :patient, "Patient"
+
+          value :contact do
+            field :patient_id, :id, subject: :patient
+          end
+
+          value :contacts, {:list, :contact_ref}
+          value :contact_ref, :contact
+          value :patient_ref, :id
+          value :patient_refs, {:list, :patient_ref}
+
+          value :visit do
+            field :contact, :contact, subject: :patient
+            field :others, {:list, :contacts}, subject: :patient
+            field :patients, :patient_refs, subject: :patient
+          end
+        """)
+
+      for name <- [:contact, :others] do
+        assert message =~
+                 "F5: value :visit, field #{inspect(name)} has subject: :patient, and its value " <>
+                   ":contact is made of fields, each with its own marks, so this one marks none " <>
+                   "of them; put subject: on the field of :contact that identifies the subject"
+      end
+
+      # A list of identifiers is marked by the field: each is the subject's.
+      refute message =~ "field :patients"
+      refute message =~ "field :patient_id"
+    end
+
     test "the control: a unit on a value whose type is another numeric value compiles" do
       compiles("UnitOnAlias", """
         value :money, :integer

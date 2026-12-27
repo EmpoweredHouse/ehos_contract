@@ -1947,6 +1947,15 @@ the person's.
 > leaves as a pseudonym is never replaced by a title, and a title comes only from a view the reader may read.
 > https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
+> **27 December 2026 — a document's date, a number's unit, and a subject on a whole value (#808).** Before the
+> format `ehos.ei_export/v1` freezes, its document says two more facts that no page of rows or documents says:
+> what a number counts, the `unit:` of its value, and with `date:` on a read model the field that dates each
+> document. `date:` is in no digest, as `title:` is not. It is a `:date` or a `:timestamp` that leaves as it is
+> (P9), and unlike a title it may be personal, since no reference shows it. A unit is a snake_case name in a view
+> that leaves (P8). X3 and F5 of §6 now also refuse a `subject:` on a field whose value is made of fields: each
+> of them leaves by its own marks, so the mark on the whole marked nothing, and its author could think that it
+> did. https://github.com/EmpoweredHouse/ehos_contract/issues/808
+
 ## 16. Decisions taken with the plan, and findings
 
 Recommended in the plan and accepted with it on 25 September 2026. Any of them can be reopened; reopening

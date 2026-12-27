@@ -440,8 +440,9 @@ defmodule EhosContract.Domain.Rules do
   # those options are checked here with the rule letters v2 §6 gives them. F3: a
   # default belongs only to a contract's state. F5: `personal: f` needs `f` to be
   # a required, non-personal `:id` field of the same value declaring `subject:`,
-  # and that subject must be declared; and a personal field is not of a value that
-  # holds personal data of its own, which would be sealed under this field's subject.
+  # and that subject must be declared; a `subject:` is not on a field made of fields of
+  # its own, which it would mark none of (#808); and a personal field is not of a value
+  # that holds personal data of its own, which would be sealed under this field's subject.
   defp field_options(value, subjects, values) do
     by_name = Map.new(value.fields, &{&1.name, &1})
 
@@ -503,7 +504,18 @@ defmodule EhosContract.Domain.Rules do
         ],
         else: []
 
-    default ++ subject ++ personal ++ nested
+    inner = field.subject && EhosContract.Key.made_of_fields(field.type, values)
+
+    without_effect =
+      if inner,
+        do: [
+          {"F5: #{where} has subject: #{inspect(field.subject)}, and its value #{inspect(inner)} " <>
+             "is made of fields, each with its own marks, so this one marks none of them; put " <>
+             "subject: on the field of #{inspect(inner)} that identifies the subject", field}
+        ],
+        else: []
+
+    default ++ subject ++ without_effect ++ personal ++ nested
   end
 
   defp value_shape(value, names, contexts, aliases, values) do

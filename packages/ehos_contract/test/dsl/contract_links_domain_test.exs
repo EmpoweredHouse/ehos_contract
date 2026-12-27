@@ -294,6 +294,37 @@ defmodule EhosContract.ContractLinksDomainTest do
     ])
   end
 
+  describe "X3: a subject is on a field that comes down to one value" do
+    # #808: a value made of fields says whose each of them is by its own marks, so a
+    # `subject:` on the whole would mark nothing, and its author would believe it did.
+    test "a field made of fields takes none, in an event and in a read model's row" do
+      body =
+        @body
+        |> String.replace(
+          "field :amounts, {:list, :money}",
+          "field :amounts, {:list, :money}\n      field :contacts, {:list, :contact_ref}, subject: :patient"
+        )
+        |> String.replace(
+          "field :clinic_id, :id\n    field :amount, :money",
+          "field :clinic_id, :id\n    field :contact, :contact, subject: :patient\n" <>
+            "    field :patients, {:list, :id}, subject: :patient"
+        )
+
+      violations = for %{message: m} <- links("LinksSubjectOnFields", body), do: m
+
+      why =
+        "has subject: :patient, and its value :contact is made of fields, each with its own " <>
+          "marks, so this one marks none of them; put subject: in #{inspect(@domain)}, on the " <>
+          "field of :contact that identifies the subject"
+
+      # A list of identifiers is marked by the field: each is the subject's.
+      assert Enum.sort(violations) == [
+               "X3: event :payment_recorded, field :contacts " <> why,
+               "X3: read model :payments, field :contact " <> why
+             ]
+    end
+  end
+
   describe "X3: a unit's identifier names exactly one unit or entity of the domain" do
     test "control: {:id, unit} naming a unit of another contract compiles, and refers to it" do
       assert scheduling_links("LinksUnitRef", scheduling(:booking, "{:id, :visit}")) == []
