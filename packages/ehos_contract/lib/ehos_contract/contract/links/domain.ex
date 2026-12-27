@@ -57,13 +57,16 @@ defmodule EhosContract.Contract.Links.Domain do
   # - **P8** (#808): what a read model EHOS's reader takes sends is decided, not assumed.
   #   In a read model with a `table:` that is not `ei: :blocked`, no field sends free text
   #   unless it says `ei: :allowed`; a key field leaves, or EI could not tell the rows
-  #   apart; and a field marked as an EHOS person's `sub` holds an `:id` or a `:string`.
+  #   apart; a field marked as an EHOS person's `sub` holds an `:id` or a `:string`; and
+  #   a unit is a snake_case name, the only form the export document has for it.
   #   What leaves is `EhosContract.EiExport.Fields`'s to say; every way out moves no
   #   version.
   # - **P9** (#808): a read model EHOS's reader takes as documents can be read as one. It
   #   has a `table:`; its `title:` is a field that leaves as it is, one plain value of no
   #   one's personal data, since EHOS shows it wherever another document refers to this
-  #   one; a `title:` belongs to a read model that is `ei: :document`; each field it sends
+  #   one; its `date:` is a field that leaves as it is, one `:date` or `:timestamp`,
+  #   personal or not, since only its own document shows it; a `title:` and a `date:`
+  #   belong to a read model that is `ei: :document`; each field it sends
   #   has a `label:`, which EHOS shows beside the value; and no two such read models of a
   #   domain are keyed by one referent, which would leave a reference two titles.
   @moduledoc false
@@ -684,6 +687,12 @@ defmodule EhosContract.Contract.Links.Domain do
       "EHOS person's sub is an :id or a :string; mark only the field that holds it"
   end
 
+  defp exported_problem(_field, {:unit, units}) do
+    "counts in #{Enum.map_join(units, ", ", &inspect/1)}, and EHOS's reader takes a unit " <>
+      "as a snake_case name, as :cents; name it so in the domain, or mark the field " <>
+      "ei: :blocked"
+  end
+
   defp free_text(field, paths) do
     at =
       if paths == [[]],
@@ -728,14 +737,15 @@ defmodule EhosContract.Contract.Links.Domain do
              "table:, or leave ei: :document out", declared}
         ]
 
-      view.title != nil and not view.document ->
-        [
-          {" has title: #{inspect(view.title)} and is not ei: :document; a title is a " <>
-             "document's, so mark the read model ei: :document or leave title: out", declared}
-        ]
+      not view.document ->
+        for {option, name} <- [title: view.title, date: view.date], name != nil do
+          {" has #{option}: #{inspect(name)} and is not ei: :document; a #{option} is a " <>
+             "document's, so mark the read model ei: :document or leave #{option}: out", declared}
+        end
 
-      view.document and view.exportable ->
+      view.exportable ->
         title_problems(view, declared) ++
+          date_problems(view, declared) ++
           for field <- view.fields, field.tree != nil, field.label == nil do
             at = Enum.find(declared.fields, &(&1.name == field.name)) || declared
 
@@ -755,18 +765,33 @@ defmodule EhosContract.Contract.Links.Domain do
 
       problem ->
         [
-          {" has title: #{inspect(view.title)}, which #{title_why(problem)}; a document's " <>
+          {" has title: #{inspect(view.title)}, which #{names_why(problem)}; a document's " <>
              "title is shown wherever another document refers to it, so it is a field that " <>
              "leaves as it is, one plain value of no one's personal data", declared}
         ]
     end
   end
 
-  defp title_why(:missing), do: "names no field of the read model"
-  defp title_why(:withheld), do: "names a field that does not leave"
-  defp title_why(:not_one_value), do: "names a field that is not one value"
-  defp title_why(:personal), do: "names a field of someone's personal data"
-  defp title_why(:pseudonym), do: "names a field that leaves as a pseudonym"
+  defp date_problems(view, declared) do
+    case Fields.date_problem(view) do
+      nil ->
+        []
+
+      problem ->
+        [
+          {" has date: #{inspect(view.date)}, which #{names_why(problem)}; a document's " <>
+             "date is a field that leaves as it is, one :date or :timestamp, and one of " <>
+             "someone's personal data leaves with ei: :allowed", declared}
+        ]
+    end
+  end
+
+  defp names_why(:missing), do: "names no field of the read model"
+  defp names_why(:withheld), do: "names a field that does not leave"
+  defp names_why(:not_one_value), do: "names a field that is not one value"
+  defp names_why(:not_a_date), do: "names a field that is not a :date or a :timestamp"
+  defp names_why(:personal), do: "names a field of someone's personal data"
+  defp names_why(:pseudonym), do: "names a field that leaves as a pseudonym"
 
   # Two read models of a domain taken as documents and keyed by one referent: a reference
   # to it would have two titles. Reported at each after the first, by contract and read

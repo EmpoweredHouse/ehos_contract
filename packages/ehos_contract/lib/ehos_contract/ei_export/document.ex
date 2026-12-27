@@ -22,6 +22,7 @@ defmodule EhosContract.EiExport.Document do
             "because" => nil,
             "document" => false,
             "title" => nil,
+            "date" => nil,
             "key" => ["membership_id"],
             "format" => "3f2a9c41d0e7",
             "fields" => [
@@ -49,20 +50,23 @@ defmodule EhosContract.EiExport.Document do
   one. A view is `exportable` when it has a table and is not `ei: :blocked`; one that is
   not says `because`: `"blocked"`, `"no_table"`, or `"refused"` when the compiler's check
   between modules refuses it, which a host can compile without. It has no fields and no
-  format.
+  format. `title` and `date` name fields of a view read as documents: the one whose value
+  is a document's title, and the one that says when what a document tells of happened.
 
   **Fields.** Only what leaves, in declaration order. `schema` is the field's JSON Schema
   as EHOS takes it, in the keywords its reader accepts: a leaf that carries
   `x-ehos-pseudonym` leaves as a pseudonym in that domain, which is an application's
   subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
   nobody typed, one domain for the whole application; a leaf without one leaves as it is. `exit` is `"pseudonym"`
-  when a leaf of the field carries the marker, `"plain"` otherwise. `personal_allowed`
+  when a leaf of the field carries the marker, `"plain"` otherwise. A leaf that counts
+  something says what in `x-ehos-contract-unit`, the `unit:` of its value, as `cents`; the
+  value itself is sent as the read model holds it. `personal_allowed`
   says a personal field leaves because the field says so (`ei: :allowed` or
   `ei: :ehos_person`).
 
   **Format.** A hash of what a row of the view is: its fields' names, types, referents,
-  pseudonym domains, enum members, nullability and whether each is personal, its key and
-  its document form. A
+  pseudonym domains, enum members, units, nullability and whether each is personal, its
+  key and its document form, title and date. A
   label does not move it. Each page the export serves carries it, and a cursor of another
   format is refused, so EHOS compares the two and never computes it.
 
@@ -127,6 +131,7 @@ defmodule EhosContract.EiExport.Document do
     Digest.document_hash(%{
       "document" => view.document,
       "title" => name(view.title),
+      "date" => name(view.date),
       "key" => Enum.map(view.key, &Atom.to_string/1),
       "fields" => for(field <- view.fields, field.tree != nil, do: canonical(field))
     })
@@ -168,6 +173,7 @@ defmodule EhosContract.EiExport.Document do
       "because" => name(view.because),
       "document" => view.document,
       "title" => name(view.title),
+      "date" => name(view.date),
       "key" => Enum.map(view.key, &Atom.to_string/1),
       "format" => format(view),
       "fields" => Enum.map(exported, &field/1)

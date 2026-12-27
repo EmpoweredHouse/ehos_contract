@@ -487,7 +487,7 @@ defmodule EhosContract.Contract.Build do
   # also walks a scenario's data, whose keys are field names a host chose.
   defp for_digest(:read_models, read_model) do
     read_model
-    |> Map.drop([:ei, :title])
+    |> Map.drop([:ei, :title, :date])
     |> Map.update!(:fields, fn fields -> Enum.map(fields, &Map.delete(&1, :ei)) end)
   end
 
@@ -577,13 +577,13 @@ defmodule EhosContract.Contract.Build do
   defp plain(other), do: other
 
   # #713: a `description:` is kept only where it is written, so no declaration written
-  # without one moves its text digest. #808: so are `ei:` and `title:`, which no digest
-  # holds at all (`for_digest/2`), so that the model says only what was written.
+  # without one moves its text digest. #808: so are `ei:`, `title:` and `date:`, which no
+  # digest holds at all (`for_digest/2`), so that the model says only what was written.
   defp plain_struct(struct) do
     struct
     |> Map.from_struct()
     |> Map.delete(:__spark_metadata__)
-    |> Map.reject(&(&1 in [{:description, nil}, {:ei, nil}, {:title, nil}]))
+    |> Map.reject(&(&1 in [{:description, nil}, {:ei, nil}, {:title, nil}, {:date, nil}]))
     |> Map.new(fn {key, value} -> {key, plain(value)} end)
     |> EhosContract.Domain.Build.reference()
   end

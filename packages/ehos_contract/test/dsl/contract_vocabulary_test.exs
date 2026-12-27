@@ -95,9 +95,9 @@ defmodule EhosContract.ContractVocabularyTest do
         [:process_manager, :constraint] => [:name, :label, :source],
         [:process_manager, :invariant] => [:name, :label, :source],
         # #472: the table a read model's rows are kept in, and their key.
-        # #808: whether EHOS's reader takes it, and as documents by which title.
+        # #808: whether EHOS's reader takes it, and as documents by which title and date.
         [:read_model] =>
-          [:name, :label, :projects, :delivery, :table, :key, :ei, :title] ++
+          [:name, :label, :projects, :delivery, :table, :key, :ei, :title, :date] ++
             [:source],
         [:read_model, :field] => @field,
         [:query] => [:name, :label, :description, :reads, :by, :returns, :scope, :source],

@@ -11,7 +11,8 @@ defmodule EhosContract.EiExportDocumentTest do
 
   @allowed ~w(type enum const format pattern minLength maxLength minimum maximum items
               properties required additionalProperties x-ehos-contract-type
-              x-ehos-contract-refers-to x-ehos-pseudonym x-ehos-contract-enum-labels)
+              x-ehos-contract-refers-to x-ehos-pseudonym x-ehos-contract-enum-labels
+              x-ehos-contract-unit)
 
   defp member(name, type, opts \\ []),
     do:
@@ -29,6 +30,8 @@ defmodule EhosContract.EiExportDocumentTest do
       %{name: :member_ref, type: :id, refers_to: :member, fields: []},
       %{name: :loan_ref, type: :id, refers_to: :loan, fields: []},
       %{name: :note_text, type: :string, fields: []},
+      %{name: :money, type: :integer, unit: :cents, fields: []},
+      %{name: :fee, type: :money, fields: []},
       %{
         name: :card,
         type: nil,
@@ -87,16 +90,18 @@ defmodule EhosContract.EiExportDocumentTest do
 
   defp build(read_models), do: Document.build(@domain, [contract(read_models)])
 
-  # Every keyword of a field's schema is one EHOS's reader accepts, and every leaf says
-  # its type.
+  # Every keyword of a field's schema is one EHOS's reader accepts, every leaf says its
+  # type, and only a leaf says a unit.
   defp walk(schema) do
     assert Map.keys(schema) -- @allowed == []
 
     cond do
       Map.has_key?(schema, "properties") ->
+        refute Map.has_key?(schema, "x-ehos-contract-unit")
         Enum.each(schema["properties"], fn {_, s} -> walk(s) end)
 
       Map.has_key?(schema, "items") ->
+        refute Map.has_key?(schema, "x-ehos-contract-unit")
         walk(schema["items"])
 
       true ->
@@ -210,6 +215,88 @@ defmodule EhosContract.EiExportDocumentTest do
     end
   end
 
+  test "a leaf says the unit its value counts in, through an alias, a list and a member" do
+    bill = %{
+      name: :bill,
+      type: nil,
+      fields: [member(:total, :money), member(:issued_on, :date)]
+    }
+
+    domain = %{@domain | values: @domain.values ++ [bill]}
+
+    fields = [
+      member(:membership_id, :id, label: "Membership"),
+      member(:owed, :money, optional: true),
+      member(:fee, :fee),
+      member(:fines, {:list, :money}),
+      member(:last_bill, :bill),
+      member(:visits, :integer)
+    ]
+
+    document = Document.build(domain, [contract([read_model(fields)])])
+    schema = Map.new(hd(document["views"])["fields"], &{&1["name"], &1["schema"]})
+
+    assert %{"x-ehos-contract-unit" => "cents", "type" => ["integer", "null"]} = schema["owed"]
+    assert schema["fee"]["x-ehos-contract-unit"] == "cents"
+    assert schema["fines"]["items"]["x-ehos-contract-unit"] == "cents"
+
+    assert schema["last_bill"]["properties"]["total"]["x-ehos-contract-unit"] == "cents"
+
+    for leaf <- [
+          schema["visits"],
+          schema["membership_id"],
+          schema["last_bill"]["properties"]["issued_on"]
+        ],
+        do: refute(Map.has_key?(leaf, "x-ehos-contract-unit"))
+
+    for {_name, s} <- schema, do: walk(s)
+    valid!(document)
+  end
+
+  test "a view read as documents says the field that dates each one" do
+    fields = fields() ++ [member(:joined_on, :date, label: "Joined on")]
+    build = &hd(build([read_model(fields, &1)])["views"])
+
+    dated = build.(ei: :document, date: :joined_on)
+    undated = build.(ei: :document)
+
+    assert %{"document" => true, "title" => nil, "date" => "joined_on"} = dated
+    assert undated["date"] == nil
+    refute dated["format"] == undated["format"]
+
+    # What the compiler refuses is not in the document: a date of rows, one that is not a
+    # date, and one of a view that does not leave.
+    assert %{"document" => false, "date" => nil} = build.(date: :joined_on)
+    assert build.(ei: :document, date: :status)["date"] == nil
+    assert %{"exportable" => false, "date" => nil} = build.(ei: :blocked, date: :joined_on)
+
+    valid!(build([read_model(fields, ei: :document, date: :joined_on)]))
+  end
+
+  test "a field says whether it is personal and leaves because it says so" do
+    fields = [
+      member(:membership_id, :id, label: "Membership"),
+      member(:holder, :member_ref),
+      member(:name, :string, personal: :holder, ei: :allowed),
+      member(:login, :string, personal: :holder, ei: :ehos_person),
+      member(:email, :string, personal: :holder),
+      member(:note, :note_text, ei: :allowed)
+    ]
+
+    allowed =
+      Map.new(hd(build([read_model(fields)])["views"])["fields"], fn field ->
+        {field["name"], field["personal_allowed"]}
+      end)
+
+    assert allowed == %{
+             "membership_id" => false,
+             "holder" => false,
+             "name" => true,
+             "login" => true,
+             "note" => false
+           }
+  end
+
   test "a view that does not leave says why, with no fields and no format" do
     blocked = read_model(fields(), ei: :blocked)
     untabled = read_model(fields(), name: :member_counts, table: nil, key: [])
@@ -243,6 +330,16 @@ defmodule EhosContract.EiExportDocumentTest do
 
     for fields <- changed, do: refute(format.(build([read_model(fields)])) == format.(base))
 
+    # Two values of one type and name in two units: only the unit tells them apart.
+    counted = fn unit ->
+      money = %{name: :money, type: :integer, unit: unit, fields: []}
+      values = Enum.reject(@domain.values, &(&1.name == :money)) ++ [money]
+      fields = fields() ++ [member(:owed, :money)]
+      Document.build(%{@domain | values: values}, [contract([read_model(fields)])])
+    end
+
+    refute format.(counted.(:cents)) == format.(counted.(:pence))
+
     # An optional field that leaves and becomes personal: nullable before and after, so
     # only the field's being personal tells an approval apart.
     note = &List.replace_at(fields(), 4, member(:note, :note_text, [ei: :allowed] ++ &1))
@@ -262,13 +359,31 @@ defmodule EhosContract.EiExportDocumentTest do
   end
 
   test "the document holds to its JSON Schema, a view that does not leave as well" do
-    schema = Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
-
     blocked = read_model(fields(), name: :blocked_directory, table: "blocked", ei: :blocked)
-    document = build([read_model(fields()), blocked]) |> Document.encode() |> Jason.decode!()
+    document = valid!(build([read_model(fields()), blocked]))
 
-    case JSV.validate(document, schema) do
-      {:ok, _valid} -> :ok
+    # A view says its date, and a unit is a name.
+    [_, view] = document["views"]
+    undated = put_in(document, ["views", Access.at(1)], Map.delete(view, "date"))
+
+    counted =
+      put_in(
+        document,
+        ["views", Access.at(1), "fields", Access.at(0), "schema", "x-ehos-contract-unit"],
+        "PLN"
+      )
+
+    for wrong <- [undated, counted], do: assert({:error, _} = JSV.validate(wrong, schema()))
+  end
+
+  defp schema, do: Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
+
+  # The document as a reader has it, held to its JSON Schema.
+  defp valid!(document) do
+    document = document |> Document.encode() |> Jason.decode!()
+
+    case JSV.validate(document, schema()) do
+      {:ok, _valid} -> document
       {:error, error} -> flunk(inspect(JSV.normalize_error(error)))
     end
   end

@@ -47,6 +47,7 @@ spark_locals_without_parens = [
   correlate: 2,
   creates: 1,
   data: 1,
+  date: 1,
   dcb: 2,
   dcb: 3,
   deadline: 1,

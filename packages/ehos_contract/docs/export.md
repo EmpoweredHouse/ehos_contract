@@ -1,6 +1,6 @@
 # What of a read model leaves for EHOS's reader?
 
-<!-- covers: keys contract.read_model.ei, contract.read_model.title, contract.read_model.field.ei, domain.value.ei, domain.entity.subject -->
+<!-- covers: keys contract.read_model.ei, contract.read_model.title, contract.read_model.date, contract.read_model.field.ei, domain.value.ei, domain.entity.subject -->
 
 EHOS, the platform that hosts the application, has a reader that takes the rows of the
 application's read models for EI. This page tells which read models and which fields leave, how
@@ -75,13 +75,16 @@ In a read model that leaves, the compiler refuses
   that a person typed can hold anything. Say what it is: `ei: :blocked`, `personal:`,
   `ei: :allowed` or `ei: :ehos_person`;
 - a field of the key that does not leave. The reader could not tell the rows apart;
-- a field with `ei: :ehos_person` that holds anything but an `:id` or a `:string`.
+- a field with `ei: :ehos_person` that holds anything but an `:id` or a `:string`;
+- a number whose unit is not in snake_case, such as `unit: :PLN`. The export document gives a unit
+  as a snake_case name. Write `unit: :pln`.
 
 The compiler `:ehos_contract` makes these checks. It also refuses 2 read models with one table, and
-a title that a document cannot show. An application can compile without that compiler. The export
-then applies these rules when it serves a page. A read model that they refuse does not leave, and the
-export document gives `"refused"` as the reason. A title that they refuse is not shown. The other
-checks of a document apply only when the compiler runs.
+a title or a date that a document cannot use. An application can compile without that compiler. The
+export then applies these rules when it serves a page. A read model that they refuse does not leave,
+and the export document gives `"refused"` as the reason. A title that they refuse is not shown, and
+a date that they refuse is not used. The other checks of a document apply only when the compiler
+runs.
 
 ## How is a read model read as documents?
 
@@ -91,11 +94,16 @@ person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
 
 - it has a `table:`;
 - `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
+- `date:` names a field that leaves as it is: one `:date` or `:timestamp`. It can be personal, when
+  the field has `ei: :allowed`: a reference shows the title of a document, not its date;
 - each field that leaves has a `label:`;
 - no other read model of the domain with `ei: :document` has a key that refers to the same thing.
 
 A reference to the key of another document is shown as that document's title, unless it leaves as
 a pseudonym. An enum is shown as the label of its member.
+
+`title:` and `date:` are optional. `date:` says when what a document tells of happened. Example: a
+document of a rental has the day of the rental as its date.
 
 ## When does the reader get no page?
 
@@ -218,11 +226,37 @@ leaves, and the pseudonym of each id. EHOS reads it when a person approves the e
 mix ehos_contract.ei_export --domain export_page
 ```
 
+Two facts are in the export document only. No page that the application serves says them:
+
+- **The unit of a number.** A field of a value with `unit: :cents` has
+  `"x-ehos-contract-unit": "cents"` in its schema. The application sends the number as the read model
+  holds it. Nobody converts it.
+- **The date of a document.** The entry of the read model has `"date"`, the name of its `date:`
+  field, or `null`. The date of each document is the value of that field in the document.
+
+For the rentals of the example below, the export document has these lines, among others:
+
+```json
+{
+  "read_model": "rentals",
+  "document": true,
+  "date": "rented_on",
+  "fields": [
+    {
+      "name": "deposit",
+      "label": "Deposit",
+      "schema": {"type": "integer", "x-ehos-contract-type": "integer", "x-ehos-contract-unit": "cents"}
+    }
+  ]
+}
+```
+
 ## An example
 
 A tool rental keeps its rentals by depot, with the customer who referred the renter. The
-customer's name is personal. The note is free text that the shop keeps. A depot is read as a
-document, with its name as the title:
+customer's name is personal. The note is free text that the shop keeps. The deposit is in cents. A
+rental is read as a document, with the day of the rental as its date. A depot is read as a document
+too, with its name as the title:
 
 ```elixir
 defmodule Concepts.Export.Domain do
@@ -234,6 +268,7 @@ defmodule Concepts.Export.Domain do
   subject :customer, "Customer"
 
   value :shop_note, :string, ei: :blocked
+  value :money, :integer, unit: :cents
 
   entity :customer, "Customer", context: :rentals, identity: :customer_id, subject: :customer
   entity :depot, "Depot", context: :rentals, identity: :depot_id
@@ -255,6 +290,8 @@ defmodule Concepts.Export.Contracts.Rentals do
       field :customer_name, :string, personal: :customer_id
       field :referred_by, {:id, :customer}, optional: true
       field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :deposit, :money
+      field :rented_on, :date
       field :note, :shop_note
     end
 
@@ -265,6 +302,8 @@ defmodule Concepts.Export.Contracts.Rentals do
       field :customer_name, :string, personal: :customer_id
       field :referred_by, {:id, :customer}, optional: true
       field :tool, {:enum, [:drill, :saw, :ladder]}
+      field :deposit, :money
+      field :rented_on, :date
       field :note, :shop_note
     end
   end
@@ -272,13 +311,17 @@ defmodule Concepts.Export.Contracts.Rentals do
   read_model :rentals, "Rentals",
     projects: :tool_rented,
     table: "export_page_rentals",
-    key: :rental_id do
-    field :rental_id, {:id, :rental}
-    field :depot_id, {:id, :depot}
-    field :customer_id, :id, subject: :customer
+    key: :rental_id,
+    ei: :document,
+    date: :rented_on do
+    field :rental_id, {:id, :rental}, label: "Rental"
+    field :depot_id, {:id, :depot}, label: "Depot"
+    field :customer_id, :id, subject: :customer, label: "Customer"
     field :customer_name, :string, personal: :customer_id
-    field :referred_by, {:id, :customer}, optional: true
-    field :tool, {:enum, [:drill, :saw, :ladder]}
+    field :referred_by, {:id, :customer}, optional: true, label: "Referred by"
+    field :tool, {:enum, [:drill, :saw, :ladder]}, label: "Tool"
+    field :deposit, :money, label: "Deposit"
+    field :rented_on, :date, label: "Rented on"
     field :note, :shop_note
   end
 
@@ -304,10 +347,12 @@ The reader takes from `rentals`:
 | `referred_by` | as a pseudonym of the subject `customer`: the entity `customer` names it |
 | `customer_name` | no: personal |
 | `tool` | as it is: an enum, not free text |
+| `deposit` | as it is: a number, with its unit in the export document |
+| `rented_on` | as it is: the date of the document |
 | `note` | no: its value is `ei: :blocked` |
 
-A document of `depots` has the depot's name as its title. When a document of another read model
-refers to a depot, it shows the depot's name.
+A document of `depots` has the depot's name as its title. A document of `rentals` refers to a depot,
+so it shows the depot's name.
 
 ## Next steps
 

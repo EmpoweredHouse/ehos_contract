@@ -125,9 +125,10 @@ defmodule EhosContract.JsonSchema do
   @doc """
   The schema of a read model's field as EHOS's reader takes it (#808), from what
   `EhosContract.EiExport.Fields` resolved: only what leaves, members pruned. Each leaf
-  carries `x-ehos-contract-type`, its base type, and, where it has them, its referent
-  (`x-ehos-contract-refers-to`), its enum's labels (`x-ehos-contract-enum-labels`) and the
-  pseudonym domain EHOS hashes it in (`x-ehos-pseudonym`).
+  carries `x-ehos-contract-type`, its base type, and, where it has them, its unit
+  (`x-ehos-contract-unit`), its referent (`x-ehos-contract-refers-to`), its enum's labels
+  (`x-ehos-contract-enum-labels`) and the pseudonym domain EHOS hashes it in
+  (`x-ehos-pseudonym`).
 
   It keeps to the keywords EHOS's reader accepts, so that no place in it can hold an
   identifier no marker covers: no `anyOf`, `$ref` or `title`, and a value that may be
@@ -144,6 +145,7 @@ defmodule EhosContract.JsonSchema do
     |> base_property(%{}, false)
     |> Map.delete("x-ehos-contract-max-bytes")
     |> Map.put("x-ehos-contract-type", exported_type(leaf.type))
+    |> maybe_put("x-ehos-contract-unit", leaf.unit)
     |> maybe_put("x-ehos-contract-refers-to", leaf.refers_to)
     |> maybe_put("x-ehos-contract-enum-labels", enum_labels(leaf.type))
     |> maybe_put("x-ehos-pseudonym", leaf.pseudonym)
