@@ -765,7 +765,8 @@ defmodule EhosContract.Contract.Links.Domain do
              "document's, so mark the read model ei: :document or leave #{option}: out", declared}
         end
 
-      view.exportable ->
+      # A document view with a table leaves.
+      true ->
         title_problems(view, declared) ++
           date_problems(view, declared) ++
           for field <- view.fields, field.tree != nil, field.label == nil do
@@ -774,9 +775,6 @@ defmodule EhosContract.Contract.Links.Domain do
             {", field #{inspect(field.name)} leaves in a document and has no label:, which " <>
                "EHOS shows beside its value; give it one", at}
           end
-
-      true ->
-        []
     end
   end
 
