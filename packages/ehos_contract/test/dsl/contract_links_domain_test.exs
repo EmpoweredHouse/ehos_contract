@@ -39,6 +39,7 @@ defmodule EhosContract.ContractLinksDomainTest do
       value :money, :integer, unit: :cents
       value :deposit, :integer, unit: :PLN
       value :settled_on, :date
+      value :fee, :money, label: "Fee"
 
       value :contact do
         field :patient_id, :id, subject: :patient
@@ -1284,9 +1285,13 @@ defmodule EhosContract.ContractLinksDomainTest do
                  field :visit_id, {:id, :visit}, label: "Visit"
                  field :clinic_id, :id
                  field :note, :string, ei: :blocked
+                 field :fee, :fee
                end
              """) == [
                "P9: read model :payments, field :clinic_id leaves in a document and has no " <>
+                 "label:, which EHOS shows beside its value; give it one",
+               # Its value's label is the export document's alone: a page shows the field's.
+               "P9: read model :payments, field :fee leaves in a document and has no " <>
                  "label:, which EHOS shows beside its value; give it one"
              ]
     end

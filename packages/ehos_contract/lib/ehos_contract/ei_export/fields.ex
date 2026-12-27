@@ -71,9 +71,15 @@ defmodule EhosContract.EiExport.Fields do
           tree: tree()
         }
 
+  @typedoc """
+  A row field. `label` is the one its contract gives it, which a page of documents shows
+  and P9 asks for; `shown` is what the export document shows: that one, or without it the
+  label of its value.
+  """
   @type field :: %{
           name: atom(),
           label: String.t() | nil,
+          shown: String.t() | nil,
           optional: boolean(),
           personal: boolean(),
           subject: atom() | nil,
@@ -396,6 +402,7 @@ defmodule EhosContract.EiExport.Fields do
     resolved = %{
       name: field.name,
       label: Map.get(field, :label),
+      shown: Map.get(field, :label) || value_label(field.type, scope.values),
       optional: Map.get(field, :optional, false),
       personal: personal?,
       subject: Map.get(field, :subject),
@@ -416,6 +423,19 @@ defmodule EhosContract.EiExport.Fields do
       end
 
     Map.merge(resolved, %{tree: tree, because: because})
+  end
+
+  # The label of the first value in a type's chain that has one, through lists; of a value
+  # made of fields its own, never a member's. A value already followed is not followed
+  # again, since a cycle is D3's.
+  defp value_label({:list, items}, values), do: value_label(items, values)
+
+  defp value_label(name, values) do
+    case values do
+      %{^name => %{label: label}} when label != nil -> label
+      %{^name => %{type: type}} -> value_label(type, Map.delete(values, name))
+      _built_in_or_undeclared -> nil
+    end
   end
 
   defp start(declared),

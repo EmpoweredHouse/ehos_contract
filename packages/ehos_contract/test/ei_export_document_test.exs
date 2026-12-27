@@ -253,6 +253,50 @@ defmodule EhosContract.EiExportDocumentTest do
     valid!(document)
   end
 
+  test "a field without a label has its value's, which moves no format" do
+    build = fn money ->
+      values =
+        Enum.map(@domain.values, &if(&1.name == :money, do: Map.merge(&1, money), else: &1))
+
+      fields = [
+        member(:membership_id, :id),
+        member(:owed, :money, label: "Owed today"),
+        member(:fee, :fee),
+        member(:fines, {:list, :money})
+      ]
+
+      Document.build(%{@domain | values: values}, [contract([read_model(fields)])])
+    end
+
+    labels = fn document ->
+      Map.new(hd(document["views"])["fields"], &{&1["name"], &1["label"]})
+    end
+
+    labelled = build.(%{label: "Amount, in cents"})
+    unlabelled = build.(%{})
+
+    assert labels.(labelled) == %{
+             "membership_id" => nil,
+             "owed" => "Owed today",
+             "fee" => "Amount, in cents",
+             "fines" => "Amount, in cents"
+           }
+
+    assert labels.(unlabelled) == %{
+             "membership_id" => nil,
+             "owed" => "Owed today",
+             "fee" => nil,
+             "fines" => nil
+           }
+
+    assert hd(labelled["views"])["format"] == hd(unlabelled["views"])["format"]
+    valid!(labelled)
+
+    assert_raise ArgumentError, ~r/an invisible character: field fee of/, fn ->
+      build.(%{label: "Amo\u200Bunt"})
+    end
+  end
+
   test "a view read as documents says the field that dates each one" do
     fields = fields() ++ [member(:joined_on, :date, label: "Joined on")]
     build = &hd(build([read_model(fields, &1)])["views"])

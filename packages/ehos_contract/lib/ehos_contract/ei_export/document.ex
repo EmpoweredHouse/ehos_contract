@@ -53,7 +53,9 @@ defmodule EhosContract.EiExport.Document do
   format, no title and no date. `title` and `date` name fields of a view read as documents: the one whose value
   is a document's title, and the one that says when what a document tells of happened.
 
-  **Fields.** Only what leaves, in declaration order. `schema` is the field's JSON Schema
+  **Fields.** Only what leaves, in declaration order. `label` is the field's own, or
+  without one the label of its value: the first in its chain of values that has one,
+  through a list too, and `nil` when none has. `schema` is the field's JSON Schema
   as EHOS takes it, in the keywords its reader accepts: a leaf that carries
   `x-ehos-pseudonym` leaves as a pseudonym in that domain, which is an application's
   subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
@@ -198,7 +200,7 @@ defmodule EhosContract.EiExport.Document do
 
     %{
       "name" => Atom.to_string(field.name),
-      "label" => field.label,
+      "label" => field.shown,
       "exit" => if(pseudonym?, do: "pseudonym", else: "plain"),
       "personal_allowed" => field.personal,
       "schema" => JsonSchema.exported(field)
