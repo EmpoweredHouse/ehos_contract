@@ -86,10 +86,10 @@ The compiler `:ehos_contract` makes these checks. It also refuses:
 - `subject:` on a field whose value is made of fields ([`X3`](refusals.md#refusals-x)). It marks none
   of those fields. Put it on the field that identifies the subject.
 
-An application can compile without that compiler. The export then applies these rules when it serves
-a page. A read model that they refuse does not leave, and the export document gives `"refused"` as
-the reason. A title that they refuse is not shown, and a date that they refuse is not used. The
-other checks of a document apply only when the compiler runs.
+An application can compile without that compiler. The export then applies these rules to the fields
+that leave, when it serves a page. A read model that they refuse does not leave, and the export
+document gives `"refused"` as the reason. A title that they refuse is not shown, and a date that
+they refuse is not used. The other checks of a document apply only when the compiler runs.
 
 ## How is a read model read as documents?
 
