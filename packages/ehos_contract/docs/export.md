@@ -101,7 +101,7 @@ person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
 - `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
 - `date:` names a field that leaves as it is: one `:date` or `:timestamp`. It can be personal, when
   the field has `ei: :allowed`: a reference shows the title of a document, not its date;
-- each field that leaves has a `label:`;
+- each field that leaves has a `label:` of its own;
 - no other read model of the domain with `ei: :document` has a key that refers to the same thing.
 
 A reference to the key of another document is shown as that document's title, unless it leaves as
@@ -226,6 +226,10 @@ changes cannot see a row that the restore took back to an earlier state.
 `mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
 domain, it says whether the read model leaves and why not. It gives the schema of each field that
 leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
+
+In this document, a field without a `label:` has the label of its value: the first value in its
+chain that has one. Example: a field of `value :fee, :money` has the label of `:money` when `:fee`
+has none.
 
 ```bash
 mix ehos_contract.ei_export --domain export_page

@@ -285,6 +285,43 @@ defmodule EhosContract.EiExportFieldsTest do
     end
   end
 
+  describe "a field's label" do
+    defp labelled(type, opts \\ []) do
+      values = [
+        value(:amount, :integer, label: "Amount", unit: :cents),
+        value(:fee, :amount, []),
+        value(:late_fee, :fee, label: "Late fee"),
+        value(:fees, {:list, :fee}, []),
+        value(:card, nil, label: "Card", fields: [member(:issued_on, :date, label: "Issued on")]),
+        value(:address, nil, fields: [member(:street_code, :tax_number, label: "Street")]),
+        value(:loop, {:list, :loop}, [])
+      ]
+
+      [field] = view([{:field, type, opts}], [], values).fields
+      {field.label, field.shown}
+    end
+
+    test "is shown when it has one, whatever its value's" do
+      assert labelled(:amount, label: "Owed") == {"Owed", "Owed"}
+      assert labelled(:integer, label: "Owed") == {"Owed", "Owed"}
+    end
+
+    test "is its value's without one: the first in the chain that has one, through a list" do
+      assert labelled(:amount) == {nil, "Amount"}
+      assert labelled(:fee) == {nil, "Amount"}
+      assert labelled(:late_fee) == {nil, "Late fee"}
+      assert labelled({:list, :fee}) == {nil, "Amount"}
+      assert labelled(:fees) == {nil, "Amount"}
+      assert labelled(:card) == {nil, "Card"}
+      assert labelled({:list, :card}) == {nil, "Card"}
+    end
+
+    test "is none where no value of its chain has one, a member's included" do
+      for type <- [:integer, :price, :address, {:id, :branch}, {:enum, [:open]}, :loop],
+          do: assert(labelled(type) == {nil, nil}, inspect(type))
+    end
+  end
+
   describe "a view as it is served" do
     test "is not exportable where the compiler's check would refuse a field of it" do
       # Free text nobody decided on, a key field that does not leave, a field marked
