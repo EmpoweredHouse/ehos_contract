@@ -226,7 +226,7 @@ leaves, and the pseudonym of each id. EHOS reads it when a person approves the e
 mix ehos_contract.ei_export --domain export_page
 ```
 
-Two facts are in the export document only. No page that the application serves says them:
+The export document also says two facts that no page of the application says:
 
 - **The unit of a number.** A field of a value with `unit: :cents` has
   `"x-ehos-contract-unit": "cents"` in its schema. The application sends the number as the read model

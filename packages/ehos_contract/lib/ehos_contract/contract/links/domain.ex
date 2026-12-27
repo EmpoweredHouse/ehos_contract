@@ -14,7 +14,8 @@ defmodule EhosContract.Contract.Links.Domain do
   # - **X3.** Every field type that is not built in is a value of the domain, inside
   #   a list as well; every `{:id, name}` names exactly one entity of the domain or
   #   unit of one of its contracts (plan DD, L3 (#286)); every `subject:` is a subject
-  #   of the domain.
+  #   of the domain, and on a field that comes down to one value or a list of them: a
+  #   value made of fields says whose each of them is by its own marks (#808).
   # - **X4.** An event's `depends_on`, an effect's `calls` and, since plan EL2, a field's
   #   `issued_by` name externals of the domain. Since plan EP5a, a call that names an
   #   operation, `{:p1, :submit_report}`, names one of that external's; and a call to an
@@ -326,14 +327,31 @@ defmodule EhosContract.Contract.Links.Domain do
 
   defp subjects(%{declarations: d, domain: domain}) do
     subjects = Enum.map(domain.subjects, & &1.name)
+    values = Map.new(domain.values, &{&1.name, &1})
 
-    for {where, field} <- fields(d),
-        subject = Map.get(field, :subject),
-        subject != nil,
-        subject not in subjects do
-      {"X3: #{where}, field #{inspect(field.name)}: subject #{inspect(subject)} is not a subject " <>
-         "of #{inspect(domain.module)}; #{suggest(subject, subjects)}", Links.at(field)}
-    end
+    named =
+      for {where, field} <- fields(d),
+          subject = Map.get(field, :subject),
+          subject != nil,
+          do: {where, field, subject}
+
+    undeclared =
+      for {where, field, subject} <- named, subject not in subjects do
+        {"X3: #{where}, field #{inspect(field.name)}: subject #{inspect(subject)} is not a subject " <>
+           "of #{inspect(domain.module)}; #{suggest(subject, subjects)}", Links.at(field)}
+      end
+
+    without_effect =
+      for {where, field, subject} <- named,
+          value = Key.made_of_fields(field.type, values),
+          value != nil do
+        {"X3: #{where}, field #{inspect(field.name)} has subject: #{inspect(subject)}, and its " <>
+           "value #{inspect(value)} is made of fields, each with its own marks, so this one " <>
+           "marks none of them; put subject: in #{inspect(domain.module)}, on the field of " <>
+           "#{inspect(value)} that identifies the subject", Links.at(field)}
+      end
+
+    undeclared ++ without_effect
   end
 
   # --- F8: what a run is told by, typed by a domain value -------------------------------

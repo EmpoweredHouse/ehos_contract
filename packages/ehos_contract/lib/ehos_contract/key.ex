@@ -157,6 +157,24 @@ defmodule EhosContract.Key do
 
   def base_type(type, _values), do: type
 
+  # The domain value made of fields that a field's type comes down to, through aliases and
+  # lists; `nil` when it comes down to one value, a list of them, or a name the domain does
+  # not declare. A value already followed is not followed again, since a cycle is D3's.
+  # Called by contract/links/domain.ex, domain/rules.ex.
+  @doc false
+  @spec made_of_fields(term(), map()) :: atom() | nil
+  def made_of_fields({:list, inner}, values), do: made_of_fields(inner, values)
+
+  def made_of_fields(type, values) do
+    base = base_type(type, values)
+
+    case values do
+      %{^base => %{fields: [_ | _]}} -> base
+      %{^base => %{type: {:list, inner}}} -> made_of_fields(inner, Map.delete(values, base))
+      _ -> nil
+    end
+  end
+
   # One value, with `%` and `|` percent-escaped.
   @doc false
   @spec escape(term()) :: String.t()

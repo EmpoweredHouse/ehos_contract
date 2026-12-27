@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: '`subject:` on a field whose value is made of fields does not compile, and neither does it on a list of such values (X3; in a domain value, F5). It marked none of those fields, although its author could think that it did. Put `subject:` on the field of that value that identifies the subject. A read model that has such a field, or that takes an event with one, is stale after the change until it is rebuilt.'
+time: 2026-12-27T12:00:00.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"
