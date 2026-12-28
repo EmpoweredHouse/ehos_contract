@@ -29,7 +29,7 @@ defmodule EhosContract.Auth.People do
       alias EhosContract.Auth.People
 
       {:ok, %{people: people, next: next}} = People.list(in: :application, q: "ad")
-      {:ok, %{people: more, next: _}} = People.list(after: next)
+      {:ok, %{people: more, next: _}} = People.list(in: :application, after: next)
       {:ok, person} = People.get(id)
       {:ok, %{^id => may?}} = People.check(people: [id], capabilities: ["shop.approve_order"])
 
@@ -43,9 +43,9 @@ defmodule EhosContract.Auth.People do
   each call of `list/1`. One that says `people: read` need not, and then lists the company.
 
   **An older EHOS is refused, not believed.** An EHOS that does not know the two lists ignores
-  their names, and would answer `in: :application` with the whole company. So before a call
-  that names a list, this module asks EHOS which routes it serves, once for each credential,
-  and answers `:unsupported` where it does not serve the check, which came with the lists.
+  their names, and would answer `in: :application` with the whole company. A newer one says in
+  each answer whose people it lists and for which capabilities. A call that names a list gives
+  only an answer that says so, and `:unsupported` for one that does not.
 
   **A person** is an `EhosContract.Auth.People.Person`: `id`, `email`, `name` (or nil)
   and `state`. Store the `id`: it never changes, and it is the `sub` sign-in gives for
@@ -179,7 +179,8 @@ defmodule EhosContract.Auth.People do
 
   **The cursor is not signed.** When it comes back from a browser, give `in:` and
   `capabilities:` again beside it: the call raises if the cursor carries another list or other
-  capabilities. Without them, the cursor alone says whose people the page lists.
+  capabilities. Without them, the cursor alone says whose people the page lists. A changed `q`,
+  `state` or `limit` in it is not seen: a page that must hold these keeps the cursor on the server.
 
   Raises `ArgumentError` for an option it does not take, as documented in
   `t:list_option/0`.
@@ -547,7 +548,17 @@ defmodule EhosContract.Auth.People do
   end
 
   defp same_list?(named, carried),
-    do: Enum.sort(named) == carried |> Keyword.take([:in, :capabilities]) |> Enum.sort()
+    do: list_of(named) == carried |> Keyword.take([:in, :capabilities]) |> list_of()
+
+  # The names in any order, and one given twice, are the same filter.
+  defp list_of(opts) do
+    opts
+    |> Enum.map(fn
+      {:capabilities, [_ | _] = names} -> {:capabilities, names |> Enum.uniq() |> Enum.sort()}
+      other -> other
+    end)
+    |> Enum.sort()
+  end
 
   defp first_query!(opts) do
     # EHOS filters by capabilities only the application's list, whose holders have all joined.

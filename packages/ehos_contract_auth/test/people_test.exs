@@ -379,11 +379,16 @@ defmodule EhosContract.Auth.PeopleTest do
 
     test "takes a next page only of the list the page names, when it names one", %{ehos: ehos} do
       server = start!(ehos)
-      asked = [in: :application, capabilities: [@approve]]
-      assert {:ok, %{next: next}} = People.list([server: server] ++ asked)
+      asked = [server: server, in: :application, capabilities: [@approve, "a.b"]]
+      assert {:ok, %{next: next}} = People.list(asked)
 
       assert {:ok, %{people: [%Person{}]}} =
-               People.list([server: server, after: next] ++ Enum.reverse(asked))
+               People.list(
+                 server: server,
+                 after: next,
+                 capabilities: ["a.b", @approve, "a.b"],
+                 in: :application
+               )
     end
 
     test "an EHOS that does not say whose people it lists is :unsupported, never a list",

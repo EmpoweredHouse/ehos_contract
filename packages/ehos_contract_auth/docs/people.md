@@ -132,7 +132,9 @@ An option that EHOS would refuse raises `ArgumentError` before the package asks 
 
 **If `next` goes through the browser, give `in:` and `capabilities:` again beside `after:`.** The
 package does not sign `next`, and a person can change it. If `next` is for another list than the
-call names, the call raises. A call with `after:` alone gives the list that `next` names.
+call names, the call raises. A call with `after:` alone gives the list that
+`next` names. The package does not see a change of `q:`, `state:` or `limit:` in `next`. If the page
+must hold these, keep `next` on the server.
 
 To read every person at one time, use `EhosContract.Auth.People.all/1`. It reads pages of 500, and
 answers `{:error, :too_many}` if there are more people than its `max:`, 10,000 by default. It
