@@ -504,8 +504,12 @@ key that it used:
 - An erasure of a subject in the current batch waits for that batch. It holds the
   append lock while it waits, so each other append waits too. Run the task at a
   quiet time.
+- The task needs the master keys.
+  [Which process needs the master key?](master-keys.md#which-process-needs-the-master-key)
+  tells how to give them to it in production.
 - A release has no `mix`. From a release, call
-  `EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")`.
+  `EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")` in a running node, with
+  `rpc`.
 
 ## mix ehos_contract.schema
 

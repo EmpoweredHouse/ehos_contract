@@ -34,7 +34,7 @@ defmodule EhosContractHost.MixProject do
   defp deps do
     [
       {:ecto_sql, "~> 3.14"},
-      {:postgrex, "~> 0.22"},
+      {:postgrex, "~> 0.23 and >= 0.23.1"},
       {:oban, "~> 2.20"},
       {:jason, "~> 1.4"},
       # Direct, although Ecto and Oban both bring it transitively. `lib/ehos_contract/` emits
@@ -66,8 +66,8 @@ defmodule EhosContractHost.MixProject do
       # would otherwise be present only because :ehos_contract_web happens to need them —
       # satisfied by a neighbour's dependency is satisfied only until the
       # neighbour changes what it needs.
-      {:phoenix, "~> 1.8"},
-      {:phoenix_live_view, "~> 1.1.34 or >= 1.2.14 and < 2.0.0"},
+      {:phoenix, "~> 1.8 and >= 1.8.18"},
+      {:phoenix_live_view, "~> 1.1.36 or >= 1.2.17 and < 2.0.0"},
       {:phoenix_html, "~> 4.0"},
       {:phoenix_pubsub, "~> 2.1"},
       {:bandit, "~> 1.5"},

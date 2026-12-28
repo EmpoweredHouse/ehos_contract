@@ -37,6 +37,12 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.15.0] - 2026-12-25
+
+### Security
+
+- **Breaking:** The graph renderer requires `phoenix` `~> 1.8 and >= 1.8.18` and `phoenix_live_view` `~> 1.1.36 or >= 1.2.17 and < 2.0.0`, as the dashboard does: Phoenix 1.8.18 limits the memory that decoding a socket message takes (CVE-2026-121807), and LiveView 1.1.36 and 1.2.17 fix four advisories, among them cross-site scripting through `dynamic_tag/1` (CVE-2026-144442). A host runs `mix deps.update phoenix phoenix_live_view`. (EmpoweredHouse/ehos_contract#834)
+
 ## [0.14.0] - 2026-12-14
 
 ### Added

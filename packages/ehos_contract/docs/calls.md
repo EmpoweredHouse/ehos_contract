@@ -107,6 +107,13 @@ person.
 The plug reads two headers, for a command and for a recorded event. `idempotency-key` gives the
 idempotency key. `x-correlation-id` gives the correlation, a UUID.
 
+The plug reads a body of 1 MB or less, and it limits the memory that decoding the body can use. A
+larger body gets 413 `body_too_large`, and the plug closes the connection. A client that sends more
+than the limit can see the connection close before it reads the 413. To accept larger bodies, give
+the plug the options `length:` and `max_parse_heap_size:`. `EhosContract.Plug` tells what each
+option does. If a `Plug.Parsers` in your endpoint reads the body first, the limits of that parser
+apply.
+
 The plug does not authenticate. It reads the actor from `conn.assigns.ehos_contract_actor`, which
 the plug in front of it builds from a verified credential. Without that actor, the answer is 401. A
 `:system` actor never comes over HTTP: the plug refuses it with 401 too. A path that the plug does
@@ -123,6 +130,7 @@ These are the main answers. `EhosContract.Plug` lists each answer, with its body
 | conflict, or an idempotency key that the same actor used for another command | 409 |
 | no such capability | 404 |
 | a body that is not a JSON object, or a correlation id that is not a UUID | 400 |
+| a body larger than 1 MB, or one that needs too much memory to decode | 413 |
 | a command or a recorded event without `content-type: application/json` | 415 |
 | personal data of an erased subject | 410 |
 | the host could not supply a field | 503 |

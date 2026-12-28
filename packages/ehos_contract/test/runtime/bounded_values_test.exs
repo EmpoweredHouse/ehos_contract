@@ -245,4 +245,29 @@ defmodule EhosContract.BoundedValuesTest do
     assert {long.status, Jason.decode!(long.resp_body)} ==
              {414, %{"error" => "invalid_query_string"}}
   end
+
+  # Both limits are Plug's, from the versions the package requires: nesting since the fix
+  # of CVE-2026-54892, the count of parameters since 1.20.5. Each is held on both sides, so
+  # a Plug that lowers one fails here rather than in a host.
+  test "over HTTP, a query string nested too deep or with too many parameters is a 400" do
+    auditor = Actor.credential("u-2", ["dispatch_rig.balance_of"])
+
+    answer = fn query ->
+      conn =
+        conn(:get, "/queries/dispatch_rig.balance_of?" <> query)
+        |> assign(:ehos_contract_actor, auditor)
+        |> EhosContract.Plug.call(@opts)
+
+      {conn.status, Jason.decode!(conn.resp_body)}
+    end
+
+    unreadable = {400, %{"error" => "invalid_query_string"}}
+    nested = &("account_id" <> String.duplicate("[a]", &1) <> "=1")
+    params = &("account_id=a-1&" <> Enum.map_join(1..&1, "&", fn n -> "p#{n}=1" end))
+
+    assert answer.(nested.(32)) == unreadable
+    assert answer.(params.(10_000)) == unreadable
+    refute answer.(nested.(31)) == unreadable
+    refute answer.(params.(9_999)) == unreadable
+  end
 end
