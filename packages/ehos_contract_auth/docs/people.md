@@ -222,8 +222,9 @@ call answers at once.
 
 ## What occurs with an older EHOS?
 
-EHOS 0.49.0 and earlier do not know the 2 lists. They ignore `in=application`, and answer with
-everyone in the company. The package does not accept that answer as the list of the application:
+EHOS 0.49.0 and earlier do not know the 2 lists. They ignore `in=application`, and can answer
+with everyone in the company. The package does not accept that answer as the list of the
+application:
 
 - A newer EHOS says in each answer whose people the list holds, and for which capabilities.
 - The package compares that with the call. If the answer does not say it, the call gives
