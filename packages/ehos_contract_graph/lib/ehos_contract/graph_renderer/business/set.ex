@@ -22,7 +22,9 @@ defmodule EhosContract.GraphRenderer.Business.Set do
   @spec new!([map()]) :: t()
   def new!(documents) when is_list(documents) do
     Enum.each(documents, &schema!/1)
-    by_kind = documents |> one_line() |> Enum.group_by(& &1["kind"])
+    documents = one_line(documents)
+    Enum.each(documents, &ids!/1)
+    by_kind = Enum.group_by(documents, & &1["kind"])
 
     domain =
       case Map.get(by_kind, "domain", []) do
@@ -94,6 +96,23 @@ defmodule EhosContract.GraphRenderer.Business.Set do
         ArgumentError,
         "expected a graph.v1 document as a map with a schema, got: #{shown(other)}"
       )
+
+  # A change is found by the ids of nodes and relations, so a second one of an id could hide it.
+  defp ids!(document) do
+    ids =
+      for part <- ["nodes", "relations"],
+          {_kind, [_ | _] = list} <- document[part] || %{},
+          %{"id" => id} <- list,
+          do: id
+
+    case ids -- Enum.uniq(ids) do
+      [] ->
+        :ok
+
+      [id | _] ->
+        raise ArgumentError, "two nodes or relations of a document have the id #{shown(id)}"
+    end
+  end
 
   defp keyed(documents, kind, domain) do
     Enum.reduce(documents, %{}, fn document, acc ->

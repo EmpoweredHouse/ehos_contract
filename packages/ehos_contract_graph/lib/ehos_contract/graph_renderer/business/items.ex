@@ -38,6 +38,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
     defstruct [
       :kind,
       :key,
+      :contract,
       :scope,
       :anchor,
       :where,
@@ -74,7 +75,20 @@ defmodule EhosContract.GraphRenderer.Business.Items do
   @spec scopes(Set.t()) :: [Scope.t()]
   def scopes(%Set{} = set) do
     ix = index(set)
-    [overview(ix)] ++ Enum.map(nodes(ix.domain, "context"), &context(ix, &1)) ++ processes(ix)
+    contexts = Enum.map(nodes(ix.domain, "context"), &context(ix, &1))
+    scopes = [overview(ix)] ++ contexts ++ processes(ix)
+    statements = for scope <- scopes, item <- scope.items, do: {item.kind, item.key}
+    once!(Enum.map(scopes, & &1.key) ++ statements)
+    scopes
+  end
+
+  # The comparison finds a scope by its key, and a statement by its kind and key, so a second one
+  # could hide a change.
+  defp once!(keys) do
+    with [key | _] <- keys -- Enum.uniq(keys) do
+      raise ArgumentError,
+            "two statements have one id or name: #{inspect(key, printable_limit: 80)}"
+    end
   end
 
   # ---- the index: labels by id, and what issues each command --------------------------------
@@ -295,17 +309,21 @@ defmodule EhosContract.GraphRenderer.Business.Items do
         ],
         else: []
 
+    of_each = fn read ->
+      for doc <- docs, item <- read.(doc), do: %{item | contract: doc["contract"]}
+    end
+
     items =
       missing ++
-        Enum.flat_map(docs, &purpose/1) ++
+        of_each.(&purpose/1) ++
         terms(context) ++
         values(d, context["id"]) ++
-        Enum.flat_map(docs, &units(ix, &1)) ++
-        Enum.flat_map(docs, &policies(ix, &1)) ++
-        Enum.flat_map(docs, &effects(ix, &1)) ++
-        Enum.flat_map(docs, &managers(ix, &1)) ++
-        Enum.flat_map(docs, &queries(ix, &1)) ++
-        Enum.flat_map(docs, &calculations/1)
+        of_each.(&units(ix, &1)) ++
+        of_each.(&policies(ix, &1)) ++
+        of_each.(&effects(ix, &1)) ++
+        of_each.(&managers(ix, &1)) ++
+        of_each.(&queries(ix, &1)) ++
+        of_each.(&calculations/1)
 
     frame =
       "A context of the application" <>
@@ -393,7 +411,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
       at = ["## #{title(unit)}"]
       statuses = for status <- nodes(c, "status"), status["unit"] == unit["id"], do: status
       ids = MapSet.new(statuses, & &1["id"])
-      under = [anchor: unit["id"], where: title(unit)]
+      under = [anchor: {:unit, unit["id"]}, where: title(unit)]
       commands = for command <- nodes(c, "command"), command["unit"] == unit["id"], do: command
 
       # A decision's own rules, after the unit's: each is a rule line that names the decision.
@@ -514,7 +532,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
     item(
       kind: :command,
       key: id,
-      anchor: unit["id"],
+      anchor: {:unit, unit["id"]},
       where: title(unit),
       path: at ++ ["### Decisions"],
       head: "**#{title(command)}**" <> described(command["description"]),
@@ -701,7 +719,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
       id = manager["id"]
       name = title(manager)
       at = [@by_itself, "### #{name}"]
-      under = [anchor: id, where: name]
+      under = [anchor: {:manager, id}, where: name]
       starts = for r <- rels(c, "starts"), r["to"] == id, l = label(ix, r["from"]), do: l
       ends = for r <- rels(c, "ends"), r["to"] == id, l = label(ix, r["from"]), do: l
       rules = rules_of(c, id)
@@ -866,7 +884,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           item(
             kind: :function,
             key: {service["id"], function["name"]},
-            anchor: service["id"],
+            anchor: {:service, service["id"]},
             where: title(service),
             path: at,
             head: "**#{title(function)}**",
@@ -1067,7 +1085,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
     for rule <- nodes(c, "constraint") ++ nodes(c, "invariant"), rule["of"] == id, do: rule
   end
 
-  defp named(rules), do: Map.new(rules, &{&1["name"], title(&1)})
+  defp named(rules), do: rules |> Enum.map(&{&1["name"], title(&1)}) |> Enum.sort()
 
   defp person?(ix, id), do: Map.get(ix.nodes, id, %{})["actor_kind"] != "seed"
 

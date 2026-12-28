@@ -69,8 +69,8 @@ defmodule EhosContract.GraphRenderer.Business do
 
   ## The diff
 
-  `diff/3` compares two sets of the same application by node id and writes, per scope, what
-  changed:
+  `diff/3` compares two sets of the same application by node id, then by name, and rules by their
+  words, and writes, per scope, what changed:
 
     * rules new, dropped or reworded, and the decisions each refuses now or no longer;
     * decisions new, dropped or changed, with who makes them now;
@@ -78,6 +78,10 @@ defmodule EhosContract.GraphRenderer.Business do
     * then words, roles, reactions, questions, calculations, stages and promises, external
       systems and contexts;
     * the examples, last.
+
+  A statement that is dropped is written in the scope where it stood. When that scope is gone too,
+  it is written only if its contract is in another context now. A rule of a unit is a statement of
+  its own. Any other rule, and each example, is written with what it belongs to, where that is now.
 
   It returns `[]` when nothing changed for the business. These are not business:
 
@@ -92,11 +96,14 @@ defmodule EhosContract.GraphRenderer.Business do
 
   Neither is a document's shape, which depends on the engine that wrote it and on the schema it
   was pruned to. A node kind, a relation type or a scenario group a document lacks is unknown
-  there, not empty. So is a key `graph.v1` gained after its first bundle that no node of its kind
-  carries, and a domain service whose functions a schema that does not know them pruned away.
-  What is unknown in the later set is not reported. What was unknown in the earlier set and is
-  known in the later one is written under "Newly described", since it need not be new. A contract
-  or process module the domain document names but the set lacks is unknown in the same way.
+  there, not empty. So is a domain service whose functions a schema that does not know them
+  pruned away, and a contract or process module the domain document names but the set lacks. A
+  key `graph.v1` gained after its first bundle is unknown when no node of its kind in the whole
+  set carries it, as one engine writes all documents of a set. What is unknown in the later set
+  is not reported. What was unknown in the earlier set and is known in the later one is written
+  under "Newly described", since it need not be new. A document is found in the other set by the
+  name of its contract or process module in code. When that changes too, a kind, a type or a
+  group that one of the two lacks is written as a change.
 
   A domain service's functions may be nested in it or be nodes of their own,
   `domain_service_function` and `domain_service_rule`. Both shapes read the same.
@@ -123,6 +130,10 @@ defmodule EhosContract.GraphRenderer.Business do
     * no domain document, or two;
     * a document whose `domain` is not the domain document's;
     * two documents of one contract or process module;
+    * a document that has two nodes or relations of one id;
+    * a set with two statements of one kind that have one id;
+    * a context that defines one word twice, or a domain service with two calculations of one
+      name;
     * a document of a schema other than `ehos_contract.graph.v1`;
     * a budget without a positive `rules` and `bytes`.
   """

@@ -127,7 +127,9 @@ documents have them. It puts each one on one line, and it does not escape Markdo
   looks like an instruction.
 - **If you do not trust the application**, check its documents against the schema first.
   `EhosContract.GraphRenderer.schema_path/0` gives the file. Limit the size of a document too: the
-  time to describe a contract grows faster than the contract.
+  time and the text can grow faster than the contract, because each line has the whole label of all
+  that it names. An application can also hide a change when it leaves a document out for one
+  version: see "Documents of different shapes".
 
 ## Write rules that read well alone
 
@@ -174,8 +176,8 @@ changes = EhosContract.GraphRenderer.Business.diff(previous, documents, budget)
 ```
 
 The result has parts of the same kind, under the heading of each scope followed by "what changed".
-It is `[]` when nothing changed for the business. The diff compares the documents by the ids of
-their nodes and writes:
+It is `[]` when nothing changed for the business. The diff finds a statement of the earlier set by
+the id of its node, and then by its name. It finds a rule by its words. It writes:
 
 - the rules that are new, dropped or reworded, and the decisions that a rule refuses now or no
   longer;
@@ -184,6 +186,11 @@ their nodes and writes:
 - the other statements: words, values, roles, reactions, questions, calculations, stages,
   promises, external systems and contexts;
 - the examples, last.
+
+A statement that is dropped is written in the context where it stood. When the context itself is
+gone, the diff says that. Of what stood there, it then writes only what was dropped from a contract
+that is in another context now. A rule of a unit is a statement of its own. Any other rule, and each
+example, is written with the statement that it belongs to, where that is now.
 
 A statement that names another one changes with it. When an actor gets a new label, every
 decision the actor makes changes too. A rule names the decisions that it refuses, so a decision
@@ -210,8 +217,8 @@ diff does not report a shape as a change of the business:
 
 - A node kind, a relation type or a scenario group that a document lacks is unknown in it, not
   empty.
-- A key added to `graph.v1` after its first bundle, such as `description`, is unknown in a document
-  where no node of its kind has it.
+- A key added to `graph.v1` after its first bundle, such as `description`, is unknown in a set where
+  no node of its kind has it. One engine writes all the documents of a set.
 - A domain service can hold its functions, or they can be nodes of their own. Both shapes read the
   same. When a schema that does not know those nodes removed them, the functions are unknown.
 - A contract or a process module that the domain document names, but that the set lacks, is
@@ -219,7 +226,14 @@ diff does not report a shape as a change of the business:
 
 What is unknown in the later set is not reported. What was unknown in the earlier set, and is known
 in the later one, is written under "Newly described". That section says it need not be new. It
-comes once, after the earlier set gains what it lacked.
+comes once, after the earlier set gains what it lacked. The diff finds a document in the other set by
+the name that its contract or its process module has in the code. When that name changes at the same
+time, the diff writes a node kind, a relation type or a scenario group that one of the two documents
+lacks as a change.
+
+So keep the last set that has all its documents as `previous`. If you take a set that lacks one,
+a rule that changes while its document is away comes back as "Newly described", without the words
+that it had.
 
 ## What it refuses
 
@@ -228,6 +242,9 @@ Both functions raise `ArgumentError`, naming what is wrong, for:
 - no domain document, or two;
 - a document of another domain;
 - two documents of one contract or one process module;
+- a document in which two nodes or relations have the same id;
+- a set in which two statements of one kind, such as two decisions, have the same id;
+- a context that defines one word twice, or a domain service with two calculations of the same name;
 - a document of a schema other than `ehos_contract.graph.v1`;
 - a budget without a positive number of `rules` and of `bytes`.
 

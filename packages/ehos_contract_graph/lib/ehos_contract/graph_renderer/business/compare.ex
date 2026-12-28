@@ -2,12 +2,12 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
   # What changed for the business between two sets' scopes, as scopes of change lines that
   # `Pack` writes like a description (#807).
   #
-  # Items are matched by kind and key, and a key is a node's id. A scope is matched by its key,
-  # then by a heading unique on both sides, so a context or process renamed in code compares
-  # with itself. An item that went and one that came, of the same kind, in matched scopes,
-  # under the same unit or manager and stating the same facts, are one item renamed in code,
-  # and give nothing. Rules of one unit in the same words are one rule, whatever each refuses. Notes (a document missing, calculations not described) are
-  # never compared.
+  # Items are matched by kind and key, and a key is a node's id. A reader sees no id: what has one
+  # name in one place is one statement to it. So the items left are matched by their name in their
+  # place (`renamed/3`), and an id renamed in code gives nothing. Rules are matched by their words,
+  # and an id only says where words that are gone went (`became/2`). A scope is matched by its key,
+  # then by a heading unique on both sides. Notes (a document missing, calculations not described)
+  # are never compared.
   @moduledoc false
 
   alias EhosContract.GraphRenderer.Business.Items.{Item, Scope}
@@ -155,7 +155,7 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
         }
 
         # Without its words: no other part of the description defines them any more.
-        changed(%{scope | words: []}, [item])
+        changed(%{scope | words: []}, sort([item | Map.get(changes, scope.key, [])]))
       end
 
     kept ++ removed
@@ -205,142 +205,157 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     a_items = compared(after_set)
     b_index = Map.new(b_items, &{{&1.kind, &1.key}, &1})
     a_index = Map.new(a_items, &{{&1.kind, &1.key}, &1})
-    removed = Enum.reject(b_items, &Map.has_key?(a_index, {&1.kind, &1.key}))
-    added = Enum.reject(a_items, &Map.has_key?(b_index, {&1.kind, &1.key}))
+    contracts = for %{contract: name} = a <- a_items, name != nil, into: %{}, do: {name, a.scope}
 
-    # Units and managers first, so that what is under one renamed in code cancels too.
-    {anchors, removed, added} = cancel(removed, added, scope_map, %{}, &(&1 in [:unit, :manager]))
-    {anchors, removed, added} = cancel(removed, added, scope_map, anchors, fn _kind -> true end)
-
-    {restated, removed, added, settled} =
-      restated(b_items, a_items, removed, added, scope_map, anchors)
-
-    added_keys = MapSet.new(added, &{&1.kind, &1.key})
+    match = %{scopes: scope_map, headings: headings, contracts: contracts, renamed: %{}}
+    gone = only(b_items, a_index)
+    match = renamed(gone, only(a_items, b_index), match)
+    was = for {old, new} <- match.renamed, into: b_index, do: {new, b_index[old]}
+    match = Map.put(match, :was, was)
+    {rules, dropped_rules} = rules(b_items, a_items, match)
 
     lines =
       Enum.flat_map(a_items, fn a ->
-        id = {a.kind, a.key}
-        same = restated[id]
-        as_one = if same, do: pair(same.before, same.now, scope_map, anchors, headings), else: []
-
-        own =
-          cond do
-            MapSet.member?(settled, id) -> []
-            MapSet.member?(added_keys, id) -> [new_line(a)]
-            b = b_index[id] -> pair(b, a, scope_map, anchors, headings)
-            true -> []
-          end
-
-        as_one ++ own
+        cond do
+          a.kind == :rule -> Map.get(rules, a.key, [])
+          b = was[{a.kind, a.key}] -> pair(b, a, match)
+          true -> [new_line(a)]
+        end
       end)
 
+    removed = Enum.reject(gone, &is_map_key(match.renamed, {&1.kind, &1.key}))
+
+    # Told where it stood, as another one of its name can be where its contract is now. What went
+    # with its scope and its contract has no line: the scope has one.
     dropped =
-      for b <- removed,
-          scope = scope_map[b.scope],
-          scope != nil,
-          do: %{dropped_line(b) | scope: scope}
+      for b <- dropped_rules ++ removed,
+          match.scopes[b.scope] || match.contracts[b.contract],
+          do: %{dropped_line(b) | scope: Map.get(match.scopes, b.scope, b.scope)}
 
     Enum.group_by(lines ++ dropped, & &1.scope)
   end
 
-  defp cancel(removed, added, scope_map, anchors, kind?) do
-    {anchors, kept, added} =
-      Enum.reduce(removed, {anchors, [], added}, fn r, {anchors, kept, added} ->
-        index = kind?.(r.kind) && Enum.find_index(added, &cancels?(r, &1, scope_map, anchors))
+  # The items with no such id in the other set. Rules are matched in `rules/3`.
+  defp only(items, index),
+    do: Enum.reject(items, &(&1.kind == :rule or Map.has_key?(index, {&1.kind, &1.key})))
 
-        if is_integer(index),
-          do:
-            {Map.put(anchors, r.key, Enum.at(added, index).key), kept,
-             List.delete_at(added, index)},
-          else: {anchors, [r | kept], added}
-      end)
+  # Finds what got another id in code: it has the same name in the same place. That is the unit or
+  # process manager it is under. Of what is under none, it is the scope where it stood, as a reader
+  # finds it there again, and then the scope where its contract is now. In each place, one that
+  # states the same is taken first. Returns `match` with the new ids by the old ones.
+  defp renamed(gone, new, match) do
+    {above, under} = Enum.split_with(gone, &(&1.anchor == nil))
 
-    {anchors, Enum.reverse(kept), added}
-  end
+    places = [
+      {above, fn b, match -> match.scopes[b.scope] end},
+      {above, fn b, match -> match.contracts[b.contract] end},
+      {under, &above/2}
+    ]
 
-  defp cancels?(r, a, scope_map, anchors) do
-    r.kind == a.kind and scope_map[r.scope] == a.scope and
-      Map.get(anchors, r.anchor, r.anchor) == a.anchor and
-      r.facts == a.facts
-  end
-
-  # The rules of one unit in the same words are one rule for a reader, who sees no id. So where the
-  # words stand on both sides, they are compared as one, with all that they refuse: a decision's own
-  # rule that is the unit's now, a rule renamed in code that refuses one decision more, one of two
-  # decisions that no longer has the rule, two rules that swap their decisions. A rule still in
-  # force is then never written as dropped. Answers the pairs by the kind and key of the first that
-  # is there now, what is left of `removed` and `added`, and the kinds and keys of the rules these
-  # pairs speak for: the schema lets a rule and its unit share an id, and a key alone would then
-  # settle the unit too.
-  defp restated(b_items, a_items, removed, added, scope_map, anchors) do
-    was =
-      Map.new(rules(b_items), fn rule ->
-        anchor = Map.get(anchors, rule.anchor, rule.anchor)
-        {rule.key, {scope_map[rule.scope], anchor, rule.facts["label"]}}
-      end)
-
-    now = Map.new(rules(a_items), &{&1.key, {&1.scope, &1.anchor, &1.facts["label"]}})
-    left = MapSet.new(rules(removed ++ added), & &1.key)
-
-    # A rule that keeps its id and has other words now, or another unit, went from these words:
-    # its own line says so, and the words it left are not in force through it.
-    before =
-      b_items
-      |> rules()
-      |> Enum.filter(&(Map.get(now, &1.key, was[&1.key]) == was[&1.key]))
-      |> Enum.group_by(&was[&1.key])
-
-    here? = &(Map.get(was, &1.key, &2) == &2)
-
-    # A rule that came to these words from others, or from another unit, has a line of its own too.
-    # So it counts here only where a rule of the group went or is new: one that went may live on in
-    # it.
-    counted = fn same, went, came ->
-      if Enum.any?(went ++ came, &MapSet.member?(left, &1.key)),
-        do: came,
-        else: Enum.filter(came, &here?.(&1, same))
+    for {gone, place} <- places, name <- [& &1.facts, &summary/1], reduce: match do
+      match -> %{match | renamed: Map.merge(match.renamed, pairs(gone, new, place, name, match))}
     end
-
-    groups =
-      for {same, came} <- Enum.group_by(rules(a_items), &now[&1.key]),
-          went = before[same],
-          [_ | _] = came <- [counted.(same, went, came)],
-          do: {same, went, came}
-
-    pairs =
-      Map.new(groups, fn {_same, went, came} ->
-        {{:rule, hd(came).key}, %{before: one_rule(went), now: one_rule(came)}}
-      end)
-
-    settled =
-      for {same, went, came} <- groups,
-          rule <- went ++ came,
-          here?.(rule, same),
-          into: MapSet.new(),
-          do: {:rule, rule.key}
-
-    rest = fn items -> Enum.reject(items, &MapSet.member?(settled, {&1.kind, &1.key})) end
-    {pairs, rest.(removed), rest.(added), settled}
   end
 
-  defp rules(items), do: Enum.filter(items, &(&1.kind == :rule))
+  defp pairs(gone, new, place, name, match) do
+    found = MapSet.new(match.renamed, &elem(&1, 1))
+
+    came =
+      new
+      |> Enum.reject(&MapSet.member?(found, {&1.kind, &1.key}))
+      |> Enum.group_by(&{&1.kind, &1.anchor || &1.scope, name.(&1)}, &{&1.kind, &1.key})
+
+    went =
+      gone
+      |> Enum.reject(&is_map_key(match.renamed, {&1.kind, &1.key}))
+      |> Enum.group_by(&{&1.kind, place.(&1, match), name.(&1)}, &{&1.kind, &1.key})
+
+    for {same, old} <- went, pair <- Enum.zip(old, Map.get(came, same, [])), into: %{}, do: pair
+  end
+
+  # The unit or process manager that `b` was under, by its id now.
+  defp above(b, match), do: Map.get(match.renamed, b.anchor, b.anchor)
+
+  # The unit or process manager that `b` was under, when it is under another one now. A reader sees no
+  # move between two that had one name.
+  defp left(b, a, match) do
+    moved? = b.anchor != nil and above(b, match) != a.anchor
+    had = if other = match.was[a.anchor], do: summary(other)
+    if moved? and had != b.where, do: b.where
+  end
+
+  # ---- rules -------------------------------------------------------------------------------------
+
+  # What became of the words of rules, from `{id, words}` before and now: the words that are gone, by
+  # the words they became, and under `nil` those that were dropped. A reader sees no id, so rules in
+  # the same words are one rule, and words that are still there are not gone. Only for words that are
+  # gone does an id say more: they went where a rule that had them is now. So each is told in one
+  # place, and another rule that had them is new.
+  defp became(before, now) do
+    {there, in_force} = {Map.new(now), MapSet.new(now, &elem(&1, 1))}
+    gone = Enum.reject(before, fn {_id, words} -> MapSet.member?(in_force, words) end)
+    # Of two rules of one question with one name, the first went where that name is now.
+    named = Enum.uniq_by(gone, &elem(&1, 0))
+    went = for {id, words} <- named, to = there[id], into: %{}, do: {words, to}
+    gone |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.group_by(&went[&1])
+  end
+
+  # The rules of units: the lines of those that are there now, by the first rule in the same words of
+  # one unit, and those that were dropped.
+  defp rules(b_items, a_items, match) do
+    before = for %{kind: :rule} = b <- b_items, do: {{above(b, match), b.facts["label"]}, b}
+    now = for %{kind: :rule} = a <- a_items, do: {{a.anchor, a.facts["label"]}, a}
+    ids = &for {words, rule} <- &1, do: {rule.key, words}
+    became = became(ids.(before), ids.(now))
+    was = one_by_words(before)
+
+    lines =
+      Map.new(one_by_words(now), fn {words, rule} ->
+        known = for old <- [words | Map.get(became, words, [])], known = was[old], do: known
+        {rule.key, rule_changes(known, rule, match)}
+      end)
+
+    {lines, Enum.map(Map.get(became, nil, []), &was[&1])}
+  end
+
+  defp one_by_words(rules) do
+    rules
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {words, rules} -> {words, one_rule(rules)} end)
+  end
 
   defp one_rule([first | _] = rules) do
     refuses = rules |> Enum.flat_map(& &1.facts["refuses"]) |> Enum.uniq() |> Enum.sort()
-    put_in(first.facts["refuses"], refuses)
+    sub = rules |> Enum.flat_map(& &1.sub) |> Enum.uniq()
+    %{first | facts: %{first.facts | "refuses" => refuses}, sub: sub}
+  end
+
+  # A rule is new, or `known` are the rules that it was, in its words or in others. What it refuses is
+  # compared once, with all that those refused. Words that a rule had in another unit are written with
+  # that unit, as the one it is in now can have a rule in those words.
+  defp rule_changes([], rule, _match), do: [new_line(rule)]
+
+  defp rule_changes(known, %{facts: %{"label" => words}} = rule, match) do
+    {same, others} = Enum.split_with(known, &(&1.facts["label"] == words))
+    refuses = phrases("refuses", one_rule(known).facts["refuses"], rule.facts["refuses"])
+    here = Enum.flat_map(others, &moves(&1, rule, nil, match))
+    moves = Enum.flat_map(same, &moves(&1, rule, left(&1, rule, match), match))
+
+    reworded =
+      for %{facts: %{"label" => old}} = b <- others do
+        if unit = left(b, rule, match), do: "#{old} (#{unit})", else: old
+      end
+
+    changed_line(rule, refuses ++ Enum.uniq(here ++ moves)) ++
+      Enum.map(
+        reworded,
+        &line(rule, :rules, "Rule reworded#{where(rule)}: #{words} — was: #{&1}", [], 1)
+      )
   end
 
   # ---- a matched pair --------------------------------------------------------------------------
 
-  defp pair(b, a, scope_map, anchors, headings) do
-    moves =
-      lines([
-        scope_map[b.scope] != a.scope && "Moved here from #{headings[b.scope]}",
-        (b.anchor != nil and Map.get(anchors, b.anchor, b.anchor) != a.anchor and
-           b.where != a.where) &&
-          "Moved from #{b.where}"
-      ])
-
+  defp pair(b, a, match) do
     {own, extra} =
       (Map.keys(b.facts) ++ Map.keys(a.facts))
       |> Enum.uniq()
@@ -351,22 +366,28 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
         cond do
           old == new -> {own, extra}
-          fact == "rules" -> {own, extra ++ rule_lines(a, old || %{}, new || %{})}
+          fact == "rules" -> {own, extra ++ rule_lines(a, old || [], new || [])}
           fact == "examples" -> {own, extra ++ example_lines(a, old || [], new || [])}
           fact == "order" -> {own, extra ++ order_lines(a, old || [], new || [])}
-          fact == "label" and a.kind == :rule -> {own, extra ++ [reworded(a, old, new)]}
           true -> {own ++ phrases(fact, old, new), extra}
         end
       end)
 
-    case own ++ moves do
-      [] ->
-        extra
+    changed_line(a, own ++ moves(b, a, left(b, a, match), match)) ++ extra
+  end
 
-      sub ->
-        head = "#{cap(noun(a))} changed#{where(a)}: **#{summary(a)}**"
-        [line(a, :own, head, sub, counted(a))] ++ extra
-    end
+  defp moves(b, a, left, match) do
+    lines([
+      match.scopes[b.scope] != a.scope && "Moved here from #{match.headings[b.scope]}",
+      left && "Moved from #{left}"
+    ])
+  end
+
+  defp changed_line(_a, []), do: []
+
+  defp changed_line(a, sub) do
+    head = "#{cap(noun(a))} changed#{where(a)}: **#{summary(a)}**"
+    [line(a, :own, head, sub, counted(a))]
   end
 
   defp phrases("label", old, _new), do: ["Was called #{old}"]
@@ -401,24 +422,24 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
 
   defp name(fact), do: Map.get(@names, fact, String.replace(fact, "_", " "))
 
+  # The rules of a question, a reaction, a value and the like, as `{name, words}`.
   defp rule_lines(a, old, new) do
     at = " (#{summary(a)})"
-    gone = for {name, label} <- Enum.sort(old), not Map.has_key?(new, name), do: label
-    came = for {name, label} <- Enum.sort(new), not Map.has_key?(old, name), do: label
+    became = became(old, new)
+    now = new |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+    came = (now -- Enum.map(old, &elem(&1, 1))) -- Map.keys(became)
 
-    reworded =
-      for {name, label} <- Enum.sort(new),
-          Map.has_key?(old, name) and old[name] != label,
-          do: line(a, :rules, "Rule reworded#{at}: #{label} — was: #{old[name]}", [], 1)
+    texts =
+      for(rule <- came, do: "New rule#{at}: #{rule}") ++
+        for(
+          rule <- now,
+          was <- Map.get(became, rule, []),
+          do: "Rule reworded#{at}: #{rule} — was: #{was}"
+        ) ++
+        for rule <- Map.get(became, nil, []), do: "Rule dropped#{at}: #{rule}"
 
-    # A rule renamed in code keeps its words, and is neither new nor dropped.
-    for(label <- came -- gone, do: line(a, :rules, "New rule#{at}: #{label}", [], 1)) ++
-      reworded ++
-      for(label <- gone -- came, do: line(a, :rules, "Rule dropped#{at}: #{label}", [], 1))
+    Enum.map(texts, &line(a, :rules, &1, [], 1))
   end
-
-  defp reworded(a, old, new),
-    do: line(a, :rules, "Rule reworded#{where(a)}: #{new} — was: #{old}", [], 1)
 
   defp example_lines(a, old, new) do
     at = " (#{summary(a)})"
@@ -521,21 +542,21 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
       []
     else
       head = "#{cap(noun(item))}#{where(item)}: **#{summary(item)}**"
-      rules = counted(item) + Enum.sum(for {"rules", value} <- facts, do: map_size(value))
+      rules = counted(item) + Enum.sum(for {"rules", value} <- facts, do: length(value))
       [line(item, :newly, head, Enum.flat_map(facts, &newly_fact/1), rules)]
     end
   end
 
   # One line for each rule, as the description writes them.
   defp newly_fact({"rules", rules}),
-    do: for({_name, label} <- Enum.sort(rules), do: "Rule: #{label}")
+    do: for({_name, label} <- rules, do: "Rule: #{label}")
 
   defp newly_fact({fact, value}), do: ["#{name(fact)}: #{newly_value(value)}"]
 
   defp sub_of(%Item{style: :para}), do: []
   defp sub_of(item), do: item.sub
 
-  defp empty?(value), do: value in [nil, false, [], %{}]
+  defp empty?(value), do: value in [nil, false, []]
 
   defp newly_value(list) when is_list(list), do: Enum.join(list, "; ")
   defp newly_value(true), do: "yes"

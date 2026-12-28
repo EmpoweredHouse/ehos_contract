@@ -4,8 +4,9 @@ defmodule EhosContract.GraphRenderer.Business.Shape do
   # An engine writes every group it knows, even an empty one, so a group missing from a
   # document is one the engine that wrote it, or the schema it was pruned to, did not know: it
   # is unknown there, not empty. A key `graph.v1` gained after the first bundle is unknown in
-  # a document where no node of its kind has it. Every other key is known: its absence means
-  # none, or false, since the engine writes no nil and no false.
+  # a set where no node of its kind has it, as one engine writes all documents of a set. Every
+  # other key is known: its absence means none, or false, since the engine writes no nil and no
+  # false.
   @moduledoc false
 
   alias EhosContract.GraphRenderer.Business.Set
@@ -78,20 +79,44 @@ defmodule EhosContract.GraphRenderer.Business.Shape do
   defp nest(doc), do: doc
 
   @doc """
-  Both sets cut to what both know, so that comparing them finds business alone: for each
-  document in both, the groups both have and the late keys both have; a document one set's
-  domain names but does not hold is taken from the other set; a service unknown on one side is
-  unknown on both.
+  Both sets cut to what both know, so that comparing them finds business alone: the late keys
+  both have; for each document in both, the groups both have; a document one set's domain names
+  but does not hold is taken from the other set; a service unknown on one side is unknown on
+  both.
   """
   @spec common(Set.t(), Set.t()) :: {Set.t(), Set.t()}
   def common(%Set{} = before, %Set{} = after_set) do
-    {domain_before, domain_after} = pair(before.domain, after_set.domain, "domain")
+    {before, after_set} = cut_late_keys(before, after_set)
+    {domain_before, domain_after} = pair(before.domain, after_set.domain)
     {contracts_before, contracts_after} = pairs(before, after_set, :contracts, "contract")
     {processes_before, processes_after} = pairs(before, after_set, :processes, "process")
 
     {%Set{domain: domain_before, contracts: contracts_before, processes: processes_before},
      %Set{domain: domain_after, contracts: contracts_after, processes: processes_after}}
   end
+
+  # By the whole set: what is described can go to a contract in which nothing was.
+  defp cut_late_keys(before, after_set) do
+    for {kind, keys} <- @late_keys,
+        late <- keys,
+        not Enum.all?([before, after_set], &knows?(&1, kind, late)),
+        reduce: {before, after_set} do
+      {left, right} -> {strip(left, kind, late), strip(right, kind, late)}
+    end
+  end
+
+  defp knows?(set, kind, late), do: Enum.any?(documents(set, kind), &known?(&1, late))
+
+  defp documents(set, "domain"), do: [set.domain]
+  defp documents(set, "contract"), do: Map.values(set.contracts)
+  defp documents(set, "process"), do: Map.values(set.processes)
+
+  defp strip(set, "domain", late), do: %{set | domain: strip(set.domain, late)}
+  defp strip(set, "contract", late), do: %{set | contracts: strip_each(set.contracts, late)}
+  defp strip(set, "process", late), do: %{set | processes: strip_each(set.processes, late)}
+
+  defp strip_each(documents, late),
+    do: Map.new(documents, fn {name, doc} -> {name, strip(doc, late)} end)
 
   defp pairs(before, after_set, field, kind) do
     left = Map.fetch!(before, field)
@@ -109,20 +134,14 @@ defmodule EhosContract.GraphRenderer.Business.Shape do
             else: {Map.put(l, name, doc), r}
 
         {doc_l, doc_r} ->
-          {doc_l, doc_r} = pair(doc_l, doc_r, kind)
+          {doc_l, doc_r} = pair(doc_l, doc_r)
           {Map.put(l, name, doc_l), Map.put(r, name, doc_r)}
       end
     end)
   end
 
-  defp pair(left, right, kind) do
+  defp pair(left, right) do
     {left, right} = {groups(left, right), groups(right, left)}
-
-    {left, right} =
-      Enum.reduce(Map.get(@late_keys, kind, []), {left, right}, fn late, {l, r} ->
-        if known?(l, late) and known?(r, late), do: {l, r}, else: {strip(l, late), strip(r, late)}
-      end)
-
     unknown = MapSet.union(unknown_services(left), unknown_services(right))
     {mark_unknown(left, unknown), mark_unknown(right, unknown)}
   end

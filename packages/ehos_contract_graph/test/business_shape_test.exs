@@ -10,7 +10,7 @@ defmodule EhosContract.GraphRenderer.BusinessShapeTest do
   @baseline Path.expand("fixtures/business/schema_at_first_bundle.json", __DIR__)
 
   # Each key graph.v1 gained after its first bundle, by its definition, and where the description
-  # prints it: as a late key, unknown in a document where no node of its kind has it.
+  # prints it: as a late key, unknown in a set where no node of its kind has it.
   @printed %{
     {"contract_document", "description"} => {"contract", :document},
     {"node_command", "description"} => {"contract", "command"},

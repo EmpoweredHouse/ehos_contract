@@ -12,6 +12,8 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
   @job "unit:workshop.jobs:job"
   @start "command:workshop.jobs:start_repair"
   @once "invariant:workshop.jobs:unit:job:booked_once"
+  @repairs "context:Workshop.Domain:repairs"
+  @parts "context:Workshop.Domain:parts"
 
   defp diff(before, after_documents), do: Business.diff(before, after_documents, @budget)
 
@@ -27,16 +29,25 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
         do: line
   end
 
+  # What is told as dropped, and in which scope. A context that is gone has a line of its own.
+  defp gone(parts) do
+    for part <- parts,
+        "- " <> text = line <- changes([part]),
+        [noun, _name] <- [String.split(text, ~r/ dropped( \(.+\))?: /)],
+        noun != "Context",
+        do: {part.heading, noun, line}
+  end
+
   defp docs, do: Workshop.documents()
 
   defp put_node(documents, id, key, value),
     do: Workshop.update_node(documents, id, &Map.put(&1, key, value))
 
-  defp add(documents, section, group, entry) do
+  defp add(documents, section, group, entry, contract \\ @jobs) do
     Workshop.update(
       documents,
       "contract",
-      @jobs,
+      contract,
       &update_in(&1, [section, group], fn list -> list ++ [entry] end)
     )
   end
@@ -48,6 +59,15 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       @jobs,
       &update_in(&1, [section, group], fn list -> Enum.reject(list, fun) end)
     )
+  end
+
+  # `contract` goes to the context `to`, and the context `from` is gone.
+  defp merge(documents, contract, from, to) do
+    documents
+    |> put_node("contract:" <> contract, "context", to)
+    |> Workshop.update("domain", nil, fn domain ->
+      update_in(domain, ["nodes", "context"], &Enum.reject(&1, fn c -> c["id"] == from end))
+    end)
   end
 
   defp relation(type, from, to),
@@ -110,6 +130,18 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
       assert diff(docs(), Workshop.rename(docs(), "workshop.repair", "workshop.bike_repair")) ==
                []
+
+      # A question and its rule at once.
+      question = Workshop.rename(docs(), "open_jobs", "jobs_now")
+      assert diff(docs(), Workshop.rename(question, "not_returned", "still_here")) == []
+    end
+
+    test "a contract renamed in code, but for its calculations, which its name is a part of" do
+      assert changes(diff(docs(), Workshop.rename(docs(), @jobs, "workshop.bikes"))) == [
+               "- New calculation (Repair time): **Estimate a repair**",
+               "  - Rule: Every repair takes at least 15 minutes",
+               "- Calculation dropped (Repair time): Estimate a repair"
+             ]
     end
 
     test "a domain service in either shape, and pruned in the later set" do
@@ -157,6 +189,21 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       assert text =~ "Purpose: Takes a bike in, repairs it, and hands it back."
       refute text =~ "New "
       refute text =~ "## Decisions"
+
+      # Also of a contract that gets another name in the code at the same time.
+      renamed = Workshop.rename(docs(), @jobs, "workshop.bikes")
+      described = changes(diff(Enum.map(docs(), &strip_descriptions/1), renamed))
+      assert described -- changes(parts) == changes(diff(docs(), renamed))
+    end
+
+    test "but a description is new, or dropped, when another contract has one of its kind" do
+      purpose = "Keeps the spare parts the workshop fits."
+
+      silent =
+        Workshop.update(docs(), "contract", "workshop.stock", &Map.delete(&1, "description"))
+
+      assert changes(diff(silent, docs())) == ["- New purpose: #{purpose}"]
+      assert changes(diff(docs(), silent)) == ["- Purpose dropped: #{purpose}"]
     end
 
     test "a domain service's functions a schema had pruned, and a document the set lacked" do
@@ -597,7 +644,7 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       refute Enum.any?(changed, &(&1 =~ "Rule dropped"))
     end
 
-    test "nor left out when a rule gives its words to one that is new" do
+    test "nor as reworded when it gives its words to one that is new" do
       new = "invariant:workshop.jobs:unit:job:once_more"
 
       swapped =
@@ -605,9 +652,12 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
         |> put_node(@once, "label", "A job has one bike")
         |> add("nodes", "invariant", node(new, "A job is booked once", %{"of" => @job}))
 
-      changed = changes(diff(docs(), swapped))
-      assert "- Rule reworded (Job): A job has one bike — was: A job is booked once" in changed
-      assert "- New rule (Job): A job is booked once" in changed
+      assert changes(diff(docs(), swapped)) == [
+               "- New rule (Job): A job has one bike",
+               "  - Refuses: Book a bike in, Start the repair.",
+               "- Rule changed (Job): **A job is booked once**",
+               "  - Refuses, no longer: Book a bike in; Start the repair"
+             ]
     end
   end
 
@@ -665,11 +715,37 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
                "  - Moved from Work bay"
              ]
 
-      other = put_node(here, @two, "label", "The key hangs on the board")
+      board = &put_node(&1, @two, "label", "The key hangs on the board")
+      reworded = "- Rule reworded (Job): The key is in the box — was: The key hangs on the board"
+      assert changes(diff(board.(here), here)) == [reworded]
 
-      assert changes(diff(other, here)) == [
-               "- Rule reworded (Job): The key is in the box — was: The key hangs on the board"
-             ]
+      # The first one still refuses what the second one no longer does.
+      both = board.(keys([@start], [@start, @return]))
+      assert changes(diff(both, keys([@start], [@return]))) == [reworded]
+    end
+
+    test "but the one left is in force when the other moves away or gets other words" do
+      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
+      here = keys([@start], [@return]) |> add("nodes", "unit", bay)
+
+      left = [
+        "- Rule changed (Job): **The key is in the box**",
+        "  - Refuses, no longer: Hand the bike back"
+      ]
+
+      assert changes(diff(here, put_node(here, @two, "of", bay["id"]))) ==
+               left ++
+                 [
+                   "- New rule (Work bay): The key is in the box",
+                   "  - Refuses: Hand the bike back."
+                 ]
+
+      assert changes(diff(here, put_node(here, @two, "label", "The key hangs on the board"))) ==
+               left ++
+                 [
+                   "- New rule (Job): The key hangs on the board",
+                   "  - Refuses: Hand the bike back."
+                 ]
     end
 
     test "nor changed when they are renamed in code" do
@@ -681,67 +757,6 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       # The contract's new name still gives lines about its calculations.
       moved = diff(keys([@start], [@return]), Workshop.rename(swapped, @jobs, "workshop.bikes"))
       refute text(moved) =~ "The key is in the box"
-    end
-
-    # No engine writes such an id, and the schema allows it.
-    test "nor does a rule with the id of a unit stop the change" do
-      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
-      units = add(docs(), "nodes", "unit", bay)
-
-      rules = fn list ->
-        for {id, unit, label} <- list, reduce: units do
-          documents -> add(documents, "nodes", "invariant", node(id, label, %{"of" => unit}))
-        end
-      end
-
-      board = "The key hangs on the board"
-
-      before =
-        rules.([
-          {@one, @job, "The key is in the box"},
-          {@job, @job, board},
-          {"k", bay["id"], "The bay is free"}
-        ])
-
-      now =
-        rules.([
-          {@two, @job, "The key is in the box"},
-          {bay["id"], @job, board},
-          {"k", bay["id"], "The key is in the box"}
-        ])
-
-      assert changes(diff(before, now)) == [
-               "- Rule reworded (Work bay): The key is in the box — was: The bay is free"
-             ]
-    end
-
-    test "nor does it hide what changed about that unit, or write its own line twice" do
-      bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
-      units = add(docs(), "nodes", "unit", bay)
-      rule = node(bay["id"], "The key is in the box", %{"of" => @job})
-      before = add(units, "nodes", "invariant", rule)
-
-      assert changes(
-               diff(
-                 before,
-                 put_node(units, bay["id"], "label", "Repair bay")
-                 |> add("nodes", "invariant", rule)
-               )
-             ) == [
-               "- Unit changed: **Repair bay**",
-               "  - Was called Work bay"
-             ]
-
-      refusing = add(before, "relations", "refused_on", relation("refused_on", @start, bay["id"]))
-
-      assert changes(diff(before, refusing)) == [
-               "- Rule changed (Job): **The key is in the box**",
-               "  - Refuses, now also: Start the repair"
-             ]
-
-      gone = add(docs(), "nodes", "invariant", rule)
-      assert changes(diff(before, gone)) == changes(diff(units, docs()))
-      assert changes(diff(units, docs())) != []
     end
   end
 
@@ -834,6 +849,122 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
     assert part.rules == 3
   end
 
+  test "one that goes and one that comes are both told, when they say or belong to something else" do
+    status = &Workshop.rename(docs(), "job:done", &1)
+    closed = put_node(status.("job:closed"), "status:workshop.jobs:job:closed", "label", "Closed")
+    lines = changes(diff(docs(), closed))
+    assert "- New state (Job): **Closed**, final" in lines
+    assert "- State dropped (Job): Done" in lines
+
+    bay = node("unit:workshop.jobs:bay", "Work bay", %{"identity" => ["bay_id"], "type" => nil})
+    there = put_node(status.("bay:done"), "status:workshop.jobs:bay:done", "unit", bay["id"])
+    lines = changes(diff(docs(), add(there, "nodes", "unit", bay)))
+    assert "- New state (Work bay): **Done**, final" in lines
+    assert "- State dropped (Job): Done" in lines
+
+    [repairs, parts | _] =
+      for doc <- docs(), context <- doc["nodes"]["context"] || [], do: context
+
+    [job] = for %{"text" => "Job"} = term <- repairs["terms"], do: term
+    left = put_node(docs(), repairs["id"], "terms", List.delete(repairs["terms"], job))
+    lines = changes(diff(docs(), put_node(left, parts["id"], "terms", [job | parts["terms"]])))
+    assert Enum.any?(lines, &(&1 =~ "New word: **Job**"))
+    assert "- Word dropped: Job" in lines
+  end
+
+  test "what gets another id in the code while it changes has changed: it is not new and dropped" do
+    step = Workshop.rename(docs(), "start_repair", "begin_repair")
+    step = put_node(step, "command:workshop.jobs:begin_repair", "description", "Starts the work")
+
+    assert changes(diff(docs(), step)) == [
+             "- Decision changed (Job): **Start the repair**",
+             "  - Description now: Starts the work (was: none)"
+           ]
+
+    question = Workshop.rename(docs(), "open_jobs", "jobs_now")
+    no_rule = drop(question, "nodes", "constraint", &(&1["of"] == "query:workshop.jobs:jobs_now"))
+
+    assert changes(diff(docs(), no_rule)) == [
+             "- Rule dropped (Open jobs): Only bikes not yet returned"
+           ]
+
+    # A reaction with the name of a question that is gone is not that question.
+    gone = drop(docs(), "nodes", "query", &(&1["label"] == "Open jobs"))
+    reaction = node("policy:workshop.jobs:open_jobs", "Open jobs", %{})
+
+    assert changes(diff(docs(), add(gone, "nodes", "policy", reaction))) == [
+             "- New reaction: **Open jobs**",
+             "- Question dropped: Open jobs"
+           ]
+
+    # The steps and timers of a process manager are found under it.
+    one = "invariant:workshop.bikes:process_manager:collection_chase:one_job"
+    contract = Workshop.rename(docs(), @jobs, "workshop.bikes")
+    lines = changes(diff(docs(), put_node(contract, one, "label", "A run chases one bike")))
+    was = "- Rule reworded (Collection chase): A run chases one bike — was: A run chases one job"
+    assert [^was | calculations] = lines
+    assert length(calculations) == 3
+  end
+
+  test "of two decisions with one name, each is found again by what it states" do
+    remind = fn id, description ->
+      facts = %{"unit" => @job, "description" => description}
+      node("command:workshop.jobs:#{id}", "Remind the customer", facts)
+    end
+
+    two = &(docs() |> add("nodes", "command", &1) |> add("nodes", "command", &2))
+    before = two.(remind.("a", "By mail"), remind.("b", "By phone"))
+    assert diff(before, two.(remind.("c", "By phone"), remind.("d", "By mail"))) == []
+
+    for {same, was} <- [{"By mail", "By phone"}, {"By phone", "By mail"}] do
+      now = two.(remind.("c", same), remind.("d", "By letter"))
+
+      assert changes(diff(before, now)) == [
+               "- Decision changed (Job): **Remind the customer**",
+               "  - Description now: By letter (was: #{was})"
+             ]
+    end
+  end
+
+  test "of two rules of a question with one name, one has other words and the other is dropped" do
+    open = "query:workshop.jobs:open_jobs"
+
+    asked = fn labels ->
+      for {label, place} <- Enum.with_index(labels),
+          reduce: drop(docs(), "nodes", "constraint", &(&1["of"] == open)) do
+        documents ->
+          id = "constraint:workshop.jobs:query:open_jobs:#{place}"
+          rule = node(id, label, %{"of" => open, "name" => "rule"})
+          add(documents, "nodes", "constraint", rule)
+      end
+    end
+
+    before = asked.(["Only bikes not yet returned", "Only bikes of this week"])
+
+    assert changes(diff(before, asked.(["Only bikes in the workshop"]))) == [
+             "- Rule reworded (Open jobs): Only bikes in the workshop — was: Only bikes not yet returned",
+             "- Rule dropped (Open jobs): Only bikes of this week"
+           ]
+  end
+
+  test "rules that are dropped stand in the order of the description" do
+    key = node("invariant:workshop.jobs:unit:job:key", "The key is in the box", %{"of" => @job})
+    before = add(docs(), "nodes", "invariant", key)
+    gone = [@once, key["id"], @assigned]
+
+    now =
+      before
+      |> drop("nodes", "invariant", &(&1["id"] in gone))
+      |> drop("nodes", "constraint", &(&1["id"] in gone))
+      |> drop("relations", "refused_on", &(&1["to"] in gone))
+
+    assert changes(diff(before, now)) == [
+             "- Rule dropped (Job): A job is booked once",
+             "- Rule dropped (Job): The key is in the box",
+             "- Rule dropped (Job): A mechanic is assigned"
+           ]
+  end
+
   describe "moves" do
     test "a rule moved to another unit is dropped there and new here" do
       [rule] =
@@ -873,12 +1004,169 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
                "  - Moved from Job"
              ]
 
+      # When both units have one name, a reader sees no move.
+      twins = put_node(with_bay, bay["id"], "label", "Job")
+      assert diff(twins, put_node(twins, @start, "unit", bay["id"])) == []
+
+      # Nor when its unit alone has another name. It moved when another unit took that name.
+      bench = put_node(with_bay, @job, "label", "Bench")
+      job = put_node(bench, bay["id"], "label", "Job")
+
+      moves =
+        &Enum.count(changes(diff(with_bay, &1)), fn line -> line == "  - Moved from Job" end)
+
+      assert {moves.(job), moves.(put_node(job, @start, "unit", bay["id"]))} == {0, 2}
+
+      # Also when its own unit is gone.
+      take = node("command:workshop.jobs:take_bay", "Take a bay", %{"unit" => bay["id"]})
+      rack = %{bay | "id" => "unit:workshop.jobs:rack", "label" => "Rack"}
+      before = with_bay |> add("nodes", "unit", rack) |> add("nodes", "command", take)
+
+      now =
+        docs()
+        |> add("nodes", "unit", %{rack | "label" => "Work bay"})
+        |> add("nodes", "command", %{take | "unit" => rack["id"]})
+
+      assert changes(diff(before, now)) == [
+               "- Unit changed: **Work bay**",
+               "  - Was called Rack",
+               "- Decision changed (Work bay): **Take a bay**",
+               "  - Moved from Work bay",
+               "- Unit dropped: Work bay"
+             ]
+
+      # But not when both had that name.
+      twins = put_node(before, rack["id"], "label", "Work bay")
+      assert changes(diff(twins, now)) == ["- Unit dropped: Work bay"]
+
       relabelled = put_node(docs(), @job, "label", "Bike job")
 
       assert changes(diff(docs(), relabelled)) == [
                "- Unit changed: **Bike job**",
                "  - Was called Job"
              ]
+    end
+
+    test "a contract that goes to another context, and all that it states goes with it" do
+      move = &put_node(&1, "contract:workshop.jobs", "context", @parts)
+      told = &Enum.join(changes(diff(docs(), move.(&1))), "\n")
+
+      for line <- [
+            "Rule changed (Job): **A job is booked once**",
+            "Decision changed (Job): **Start the repair**",
+            "Question changed: **Open jobs**"
+          ] do
+        assert told.(docs()) =~ "- #{line}\n  - Moved here from Repairs\n"
+      end
+
+      # A rule gets other words at the same time, or those of another rule.
+      once = &told.(put_node(docs(), @once, "label", &1))
+
+      assert once.("A job has one bike") =~
+               "- Rule changed (Job): **A job has one bike**\n  - Moved here from Repairs\n" <>
+                 "- Rule reworded (Job): A job has one bike — was: A job is booked once\n"
+
+      assert once.("A mechanic is assigned") =~
+               "- Rule changed (Job): **A mechanic is assigned**\n  - Moved here from Repairs\n" <>
+                 "- Rule reworded (Job): A mechanic is assigned — was: A job is booked once\n"
+
+      # Renamed in code at the same time: a rule, a decision, a question and a unit.
+      for {old, new} <- [
+            {"booked_once", "once"},
+            {"start_repair", "begin_repair"},
+            {"open_jobs", "jobs_now"},
+            {@job, "unit:workshop.jobs:bike_job"}
+          ] do
+        assert told.(Workshop.rename(docs(), old, new)) == told.(docs())
+      end
+
+      # Dropped at the same time: told where it stood, also when that context is gone.
+      silent = Workshop.update(move.(docs()), "contract", @jobs, &Map.delete(&1, "description"))
+      kinds = ~w(invariant query policy effect process_manager domain_service)
+
+      dropped =
+        for kind <- kinds, reduce: silent do
+          documents -> drop(documents, "nodes", kind, fn _node -> true end)
+        end
+
+      nouns =
+        ["Rule", "Purpose", "Reaction", "Process manager", "Step of a process manager", "Timer"] ++
+          ["Question", "Calculation"]
+
+      told = gone(diff(docs(), dropped))
+      assert gone(diff(docs(), merge(dropped, "workshop.quotes", @repairs, @parts))) == told
+      assert Enum.uniq(for {scope, _noun, _line} <- told, do: scope) == ["Repairs"]
+      assert Enum.uniq(for {_scope, noun, _line} <- told, do: noun) == nouns
+    end
+
+    test "a question goes to another contract of the context, and no other one there is described" do
+      free = fn contract ->
+        text = %{"description" => "Stands with no bike"}
+        question = node("query:#{contract}:free", "Free stands", text)
+        add(docs(), "nodes", "query", question, contract)
+      end
+
+      assert diff(free.(@jobs), free.("workshop.quotes")) == []
+      assert diff(free.("workshop.quotes"), free.(@jobs)) == []
+    end
+
+    test "of two contexts that become one, what is gone stood in the one that it left" do
+      # Parts has a unit, a rule and a question in the words of those of Repairs.
+      stock = "workshop.stock"
+      unit = node("unit:workshop.stock:job", "Job", %{"identity" => [], "type" => nil})
+      once = node("invariant:workshop.stock:unit:job:once", "A job is booked once", %{})
+
+      before =
+        docs()
+        |> add("nodes", "unit", unit, stock)
+        |> add("nodes", "invariant", Map.put(once, "of", unit["id"]), stock)
+        |> add("nodes", "query", node("query:workshop.stock:open_jobs", "Open jobs", %{}), stock)
+
+      silent = Workshop.update(docs(), "contract", stock, &Map.delete(&1, "description"))
+      one = put_node(silent, "contract:" <> stock, "context", @repairs)
+
+      for now <- [one, merge(silent, stock, @parts, @repairs)] do
+        parts = diff(before, now)
+        refute Enum.any?(changes(parts), &(&1 =~ "New "))
+
+        assert gone(parts) == [
+                 {"Parts", "Rule", "- Rule dropped (Job): A job is booked once"},
+                 {"Parts", "Unit", "- Unit dropped: Job"},
+                 {"Parts", "Purpose",
+                  "- Purpose dropped: Keeps the spare parts the workshop fits."},
+                 {"Parts", "Question", "- Question dropped: Open jobs"}
+               ]
+      end
+    end
+
+    test "what another contract of the context keeps, when its own contract goes, has not changed" do
+      stand = fn contract ->
+        unit = node("unit:#{contract}:stand", "Stand", %{"identity" => [], "type" => nil})
+        decision = node("command:#{contract}:take_stand", "Take a stand", %{"unit" => unit["id"]})
+        rule = node("invariant:#{contract}:unit:stand:one", "One bike", %{"of" => unit["id"]})
+
+        docs()
+        |> add("nodes", "unit", unit, contract)
+        |> add("nodes", "command", decision, contract)
+        |> add("nodes", "invariant", rule, contract)
+        |> add("nodes", "query", node("query:#{contract}:free", "Free stands", %{}), contract)
+      end
+
+      now = put_node(stand.("workshop.quotes"), "contract:workshop.jobs", "context", @parts)
+      lines = changes(diff(stand.(@jobs), now))
+      assert "- Question changed: **Open jobs**" in lines
+      refute Enum.any?(lines, &(&1 =~ ~r/stand|One bike/i))
+
+      # Its own contract has one of that name too, where it is now: a new one there.
+      both = add(now, "nodes", "query", node("query:workshop.jobs:free_now", "Free stands", %{}))
+      lines = changes(diff(stand.(@jobs), both))
+      assert Enum.filter(lines, &(&1 =~ "stands")) == ["- New question: **Free stands**"]
+    end
+
+    test "what a context drops while it gets another name in the code stood in it" do
+      renamed = Workshop.rename(docs(), "Workshop.Domain:repairs", "Workshop.Domain:workshop")
+      now = drop(renamed, "nodes", "query", fn _node -> true end)
+      assert gone(diff(docs(), now)) == [{"Repairs", "Question", "- Question dropped: Open jobs"}]
     end
 
     test "a context gone from the application" do

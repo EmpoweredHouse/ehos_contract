@@ -75,7 +75,7 @@
   <rect class="knock" x="304" y="264" width="172" height="64" rx="6"/>
   <rect id="business-flow-diff" class="n-back" x="304" y="264" width="172" height="64" rx="6"/>
   <text class="name" x="390" y="290" text-anchor="middle">diff/3</text>
-  <text class="sub" x="390" y="308" text-anchor="middle">compares by node id</text>
+  <text class="sub" x="390" y="308" text-anchor="middle">compares by id and words</text>
 
   <rect class="knock" x="560" y="80" width="180" height="64" rx="6"/>
   <rect id="business-flow-description" class="n-focal" x="560" y="80" width="180" height="64" rx="6"/>

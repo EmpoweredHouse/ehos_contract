@@ -619,6 +619,45 @@ defmodule EhosContract.GraphRenderer.BusinessTest do
       end
     end
 
+    test "a document with two nodes or relations of one id, also when only a line break differs" do
+      [domain, jobs | rest] = Workshop.documents()
+
+      for part <- ["nodes", "relations"],
+          again <- [& &1, &Map.update!(&1, "id", fn id -> id <> "\n" end)] do
+        kind = if part == "nodes", do: "invariant", else: "refused_on"
+        twice = update_in(jobs, [part, kind], &(&1 ++ [again.(hd(&1))]))
+
+        assert_raise ArgumentError, ~r/two nodes or relations .+ the id "#{kind}:/, fn ->
+          document([domain, twice | rest])
+        end
+      end
+    end
+
+    test "two contracts with a statement of one id, or a service with two calculations of one name" do
+      [domain, jobs, quotes | rest] = Workshop.documents()
+      [once | _] = jobs["nodes"]["invariant"]
+      [%{"of" => unit} | _] = quotes["nodes"]["invariant"]
+      again = update_in(quotes, ["nodes", "invariant"], &[%{once | "of" => unit} | &1])
+
+      assert_raise ArgumentError, ~r/two statements have one id or name: {:rule, /, fn ->
+        document([domain, jobs, again | rest])
+      end
+
+      functions = &Map.update!(&1, "functions", fn [first | _] = all -> [first | all] end)
+      twice = update_in(jobs, ["nodes", "domain_service"], &Enum.map(&1, functions))
+
+      assert_raise ArgumentError, ~r/two statements have one id or name: {:function, /, fn ->
+        document([domain, twice, quotes | rest])
+      end
+
+      # A context whose id is the domain's: a line of the one would stand under both.
+      overview = put_in(domain, ["nodes", "context", Access.at(0), "id"], "Workshop.Domain")
+
+      assert_raise ArgumentError, ~r/one id or name: "Workshop.Domain"/, fn ->
+        document([overview, jobs, quotes | rest])
+      end
+    end
+
     test "with a message that says what kind of value it got, not what the documents say" do
       [domain, jobs | rest] = documents = Workshop.documents()
 
