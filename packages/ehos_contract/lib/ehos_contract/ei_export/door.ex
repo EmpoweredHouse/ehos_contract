@@ -14,10 +14,11 @@ defmodule EhosContract.EiExport.Door do
   # while an erasure it has not taken lies in the log, since its rows would still hold
   # what the erasure removes.
   #
-  # A read model marked `ei: :document` is also read as documents: each row with its
-  # title, its label and each field it sends with the field's label, an enum's value as
-  # its member's label, and a reference to a row of a document view the reader may read
-  # as that row's title, unless the reference leaves as a pseudonym. The page locks each
+  # A read model marked `ei: :document` or `ei: :transcript` is also read as documents:
+  # each row with its title, its label and each field it sends with the field's label, an
+  # enum's value as its member's label, and a reference to a row of a document view the
+  # reader may read as that row's title, unless the reference leaves as a pseudonym. The
+  # page is the same for both marks: which it is, only the export document says. It locks each
   # such view's subscription row too, in the order of their names, after its own.
   #
   # A read by changes (#808) reads the record of changes that
@@ -160,7 +161,8 @@ defmodule EhosContract.EiExport.Door do
   defp siblings(model, configured),
     do: for(c <- configured, m = Model.fetch(c), m.domain == model.domain, do: m)
 
-  # Every view is read as rows; one marked `ei: :document` as documents too.
+  # Every view is read as rows; one marked `ei: :document` or `ei: :transcript` as documents
+  # too.
   defp kind(input, view) do
     case Map.get(input, "kind", "rows") do
       "rows" -> {:ok, :rows}

@@ -75,6 +75,9 @@ defmodule EhosContract.EiMarksTest do
       assert read_model.title == :note
       assert read_model.date == :note
 
+      speech = compile_contract("EiTranscript", body("", "", ", ei: :transcript"))
+      assert [%{ei: :transcript}] = speech.read_models
+
       unmarked = compile_contract("EiUnwritten", body())
       [plain] = unmarked.read_models
       refute Map.has_key?(plain, :ei)
@@ -93,12 +96,18 @@ defmodule EhosContract.EiMarksTest do
           id: "clinic.ei_digest"
         )
 
+      speech =
+        compile_contract("EiDigestTranscript", body("", "", ", ei: :transcript, title: :note"),
+          id: "clinic.ei_digest"
+        )
+
       blocked =
         compile_contract("EiDigestBlocked", body("", "", ", ei: :blocked", ", ei: :blocked"),
           id: "clinic.ei_digest"
         )
 
       assert digests(marked) == digests(plain)
+      assert digests(speech) == digests(plain)
       assert digests(blocked) == digests(plain)
     end
 

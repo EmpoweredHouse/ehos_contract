@@ -101,6 +101,7 @@ defmodule EhosContract.EiExport.Fields do
           document: boolean(),
           title: atom() | nil,
           date: atom() | nil,
+          medium: :transcript | nil,
           key: [atom()],
           fields: [field()],
           untyped_ids: [map()],
@@ -146,11 +147,12 @@ defmodule EhosContract.EiExport.Fields do
   string, when it counts in a unit that is not a snake_case name, or when it has a
   `subject:` its members do not take (`problems/2`); a title that is not one plain value of
   no one's personal data (`title_problem/1`); a date that is not one plain date
-  (`date_problem/1`); and either on a view that is not a document. A host may compile without that check, so what it would refuse does not leave
-  here either: such a view is not exportable, `because: :refused`, such a title is not
-  shown, and such a date is not used. A view that does not leave names neither. The
-  compiler's other checks of a document, a label on each field and one document view for
-  each referent, are not held here.
+  (`date_problem/1`); and either on a view that is not a document. A host may compile
+  without that check, so what it would refuse does not leave here either: such a view is
+  not exportable, `because: :refused`, such a title is not shown, and such a date is not
+  used. A view that does not leave names neither, nor a medium. The compiler's other
+  checks of a document, a label on each field and one document view for each referent,
+  are not held here.
   """
   @spec served(view()) :: view()
   def served(%{exportable: true} = view) do
@@ -163,10 +165,12 @@ defmodule EhosContract.EiExport.Fields do
     end
   end
 
-  def served(view), do: %{view | title: nil, date: nil}
+  def served(view), do: undescribed(view)
 
-  defp refused(view),
-    do: %{view | exportable: false, because: :refused, title: nil, date: nil}
+  defp refused(view), do: undescribed(%{view | exportable: false, because: :refused})
+
+  # Without what only a view that leaves says of its documents.
+  defp undescribed(view), do: %{view | title: nil, date: nil, medium: nil}
 
   @doc """
   `view` as `served/1` gives it, and not exportable either when another read model of
@@ -311,9 +315,10 @@ defmodule EhosContract.EiExport.Fields do
       delivery: read_model.delivery,
       exportable: because == nil,
       because: because,
-      document: mark == :document,
+      document: mark in [:document, :transcript],
       title: Map.get(read_model, :title),
       date: Map.get(read_model, :date),
+      medium: if(mark == :transcript, do: :transcript),
       key: Map.get(read_model, :key, []),
       fields: fields,
       untyped_ids: listed(fields, called, :untyped),

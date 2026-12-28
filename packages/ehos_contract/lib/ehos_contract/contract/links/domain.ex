@@ -67,9 +67,9 @@ defmodule EhosContract.Contract.Links.Domain do
   #   one's personal data, since EHOS shows it wherever another document refers to this
   #   one; its `date:` is a field that leaves as it is, one `:date` or `:timestamp`,
   #   personal or not, since only its own document shows it; a `title:` and a `date:`
-  #   belong to a read model that is `ei: :document`; each field it sends
-  #   has a `label:`, which EHOS shows beside the value; and no two such read models of a
-  #   domain are keyed by one referent, which would leave a reference two titles.
+  #   belong to a read model that is `ei: :document` or `ei: :transcript`; each field it
+  #   sends has a `label:`, which EHOS shows beside the value; and no two such read models
+  #   of a domain are keyed by one referent, which would leave a reference two titles.
   @moduledoc false
 
   alias EhosContract.Codec
@@ -755,14 +755,15 @@ defmodule EhosContract.Contract.Links.Domain do
     cond do
       view.document and view.name == nil ->
         [
-          {" is ei: :document and has no table:, so EHOS's reader cannot read it; give it a " <>
-             "table:, or leave ei: :document out", declared}
+          {" is ei: #{inspect(declared.ei)} and has no table:, so EHOS's reader cannot read " <>
+             "it; give it a table:, or leave ei: #{inspect(declared.ei)} out", declared}
         ]
 
       not view.document ->
         for {option, name} <- [title: view.title, date: view.date], name != nil do
-          {" has #{option}: #{inspect(name)} and is not ei: :document; a #{option} is a " <>
-             "document's, so mark the read model ei: :document or leave #{option}: out", declared}
+          {" has #{option}: #{inspect(name)} and is neither ei: :document nor " <>
+             "ei: :transcript; a #{option} is a document's, so mark the read model with one " <>
+             "of them or leave #{option}: out", declared}
         end
 
       # A document view with a table leaves.
@@ -833,15 +834,19 @@ defmodule EhosContract.Contract.Links.Domain do
     for {{_domain, referent}, [{_, first_c, first} | others]} <-
           Enum.group_by(keyed, &elem(&1, 0)),
         {_, c, view} <- others do
-      declared = Enum.find(c.declarations.read_models, &(&1.name == view.read_model))
+      declared = declared(c, view)
 
-      {"P9: read model #{inspect(view.read_model)} of #{inspect(c.module)} is ei: :document " <>
-         "and keyed by #{inspect(referent)}, as read model #{inspect(first.read_model)} of " <>
-         "#{inspect(first_c.module)} is; a reference to #{inspect(referent)} would have two " <>
-         "titles, so key one of them otherwise or leave its ei: :document out",
+      {"P9: read model #{inspect(view.read_model)} of #{inspect(c.module)}, " <>
+         "ei: #{inspect(declared.ei)}, is keyed by #{inspect(referent)}, as read model " <>
+         "#{inspect(first.read_model)} of #{inspect(first_c.module)}, " <>
+         "ei: #{inspect(declared(first_c, first).ei)}, is; a reference to #{inspect(referent)} " <>
+         "would have two titles, so key one of them otherwise or leave its ei: out",
        Links.at(declared)}
     end
   end
+
+  defp declared(c, view),
+    do: Enum.find(c.declarations.read_models, &(&1.name == view.read_model))
 
   # --- P7 -------------------------------------------------------------------------
 

@@ -23,6 +23,7 @@ defmodule EhosContract.EiExport.Document do
             "document" => false,
             "title" => nil,
             "date" => nil,
+            "medium" => nil,
             "key" => ["membership_id"],
             "format" => "3f2a9c41d0e7",
             "fields" => [
@@ -50,8 +51,10 @@ defmodule EhosContract.EiExport.Document do
   one. A view is `exportable` when it has a table and is not `ei: :blocked`; one that is
   not says `because`: `"blocked"`, `"no_table"`, or `"refused"` when the compiler's check
   between modules refuses it, which a host can compile without. It has no fields, no
-  format, no title and no date. `title` and `date` name fields of a view read as documents: the one whose value
-  is a document's title, and the one that says when what a document tells of happened.
+  format, no title, no date and no medium. `title` and `date` name fields of a view read
+  as documents: the one whose value is a document's title, and the one that says when what
+  a document tells of happened. `medium` is `"transcript"` when its documents are what
+  people said, written down (`ei: :transcript`), and `nil` when they are written texts.
 
   **Fields.** Only what leaves, in declaration order. `label` is the field's own, or
   without one the label of its value: the first in its chain of values that has one,
@@ -69,8 +72,9 @@ defmodule EhosContract.EiExport.Document do
   **Format.** A hash of what a row of the view is: its fields' names, types, referents,
   pseudonym domains, enum members, units, nullability and whether each is personal, its
   key and its document form, title and date. A
-  label does not move it. Each page the export serves carries it, and a cursor of another
-  format is refused, so EHOS compares the two and never computes it.
+  label does not move it, nor does the medium: neither changes a row. Each page the export
+  serves carries it, and a cursor of another format is refused, so EHOS compares the two
+  and never computes it.
 
   **For the review.** `untyped_ids` lists every identifier with no referent in an
   exportable view, and how it leaves; `unit_ids` every identifier of a unit, which leaves
@@ -123,7 +127,8 @@ defmodule EhosContract.EiExport.Document do
   end
 
   # The format of `view`, as the resolver gives it: what a page of its rows carries, and
-  # what a cursor is bound to. `nil` for a view that does not leave. Called by the export's
+  # what a cursor is bound to. `nil` for a view that does not leave. The medium is not in it:
+  # it changes no row, so a change of it alone starts no new read. Called by the export's
   # door.
   @doc false
   @spec format(Fields.view()) :: String.t() | nil
@@ -176,6 +181,7 @@ defmodule EhosContract.EiExport.Document do
       "document" => view.document,
       "title" => name(view.title),
       "date" => name(view.date),
+      "medium" => name(view.medium),
       "key" => Enum.map(view.key, &Atom.to_string/1),
       "format" => format(view),
       "fields" => Enum.map(exported, &field/1)

@@ -93,22 +93,29 @@ they refuse is not used. The other checks of a document apply only when the comp
 
 ## How is a read model read as documents?
 
-A read model with `ei: :document` is also read as documents. A document is a row with its title,
-the label of the read model, and each field that leaves with its label. EHOS shows a document to a
-person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
+A read model with `ei: :document` or `ei: :transcript` is also read as documents. A document is a
+row with its title, the label of the read model, and each field that leaves with its label. EHOS
+shows a document to a person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
 
 - it has a `table:`;
 - `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
 - `date:` names a field that leaves as it is: one `:date` or `:timestamp`. It can be personal, when
   the field has `ei: :allowed`: a reference shows the title of a document, not its date;
 - each field that leaves has a `label:` of its own;
-- no other read model of the domain with `ei: :document` has a key that refers to the same thing.
+- no other read model of the domain that is read as documents has a key that refers to the same
+  thing.
 
 A reference to the key of another document is shown as that document's title, unless it leaves as
 a pseudonym. An enum is shown as the label of its member.
 
 `title:` and `date:` are optional. `date:` says when what a document tells of happened. Example: a
 document of a rental has the day of the rental as its date.
+
+Write `ei: :transcript` when a document is what people said, written down. Examples: the transcript
+of a call, a meeting or an interview. Write `ei: :document` for every other document: a note that
+somebody wrote about a call, an e-mail, a form. People revise, agree in passing and drop ideas when
+they speak, so EI reads speech with other guidance than a written text. The two marks let out the
+same rows, documents and pseudonyms, and the compiler asks the same of both.
 
 ## When does the reader get no page?
 
@@ -236,13 +243,17 @@ has none. A list has the label of the value that it holds. When no value has a l
 mix ehos_contract.ei_export --domain export_page
 ```
 
-The export document also says two facts that no page of the application says:
+The export document also says three facts that no page of the application says:
 
 - **The unit of a number.** A field of a value with `unit: :cents` has
   `"x-ehos-contract-unit": "cents"` in its schema. The application sends the number as the read model
   holds it. Nobody converts it.
 - **The date of a document.** The entry of the read model has `"date"`, the name of its `date:`
   field, or `null`. The date of each document is the value of that field in the document.
+- **What a document is.** The entry of the read model has `"medium"`: `"transcript"` for a read model
+  with `ei: :transcript` that leaves, and `null` for every other. A change between `ei: :document`
+  and `ei: :transcript` changes no page and no `format`, so it starts no new read. The change
+  alone does not make EI read again what it took before.
 
 For the rentals of the example below, the export document has these lines, among others:
 
@@ -251,6 +262,7 @@ For the rentals of the example below, the export document has these lines, among
   "read_model": "rentals",
   "document": true,
   "date": "rented_on",
+  "medium": null,
   "fields": [
     {
       "name": "deposit",

@@ -43,8 +43,8 @@ defmodule EhosContract.EiExport do
 
   Every change committed before a read's first page is in that read or an earlier one.
 
-  **A read model marked `ei: :document`** is also read as documents, with
-  `"kind" => "documents"`: the same page, each row as
+  **A read model marked `ei: :document` or `ei: :transcript`** is also read as documents,
+  with `"kind" => "documents"`: the same page, each row as
 
       %{"key" => [...], "title" => "North branch", "label" => "Branches",
         "attributes" => [%{"field" => "name", "label" => "Name", "type" => "string",
@@ -57,8 +57,9 @@ defmodule EhosContract.EiExport do
   holds it; otherwise it stays the id. The compiler refuses a document view that could
   not be read as one (`P9`).
 
-  No page says what a number counts, nor which field dates a document. The export
-  document does, for each field and each view (`EhosContract.EiExport.Document`).
+  No page says what a number counts, which field dates a document, nor whether a document
+  is speech (`ei: :transcript`). The export document does, for each field and each view
+  (`EhosContract.EiExport.Document`).
 
   It answers `{:error, reason}`, and the Plug the status beside it:
 
@@ -67,7 +68,7 @@ defmodule EhosContract.EiExport do
   | `:no_actor` | 401 | no credential |
   | `:missing_capability`, or the `EhosContract.Authorizer`'s | 403 | not EHOS's reader, or a view not granted |
   | `:not_found` | 404 | no read model of the application that leaves has that table |
-  | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | a kind other than `rows` or `documents`, or documents of a read model that is not `ei: :document`; a limit or a cursor it cannot read |
+  | `:invalid_kind`, `:invalid_limit`, `:invalid_cursor` | 400 | a kind other than `rows` or `documents`, or documents of a read model that is neither `ei: :document` nor `ei: :transcript`; a limit or a cursor it cannot read |
   | `:invalid_since` | 400 | a `since` it cannot read as an RFC 3339 instant, beside a `cursor`, or with documents |
   | `:format_changed` | 409 | the cursor is of another format or version of the read model: start over |
   | `:unknown_since` | 409 | the record of changes cannot say what changed since that date: it begins later, the date is later than any it gave out, the table keeps none, or the read runs inside a caller's transaction. Read the view whole |
