@@ -1190,8 +1190,9 @@ defmodule EhosContract.ContractLinksDomainTest do
                  field :clinic_id, :id
                end
              """) == [
-               "P9: read model :payments has title: :visit_id and is not ei: :document; a " <>
-                 "title is a document's, so mark the read model ei: :document or leave title: out"
+               "P9: read model :payments has title: :visit_id and is neither ei: :document nor " <>
+                 "ei: :transcript; a title is a document's, so mark the read model with one of " <>
+                 "them or leave title: out"
              ]
 
       assert p9("LinksDocumentDateAlone", """
@@ -1202,9 +1203,72 @@ defmodule EhosContract.ContractLinksDomainTest do
                  field :paid_on, :date
                end
              """) == [
-               "P9: read model :payments has date: :paid_on and is not ei: :document; a " <>
-                 "date is a document's, so mark the read model ei: :document or leave date: out"
+               "P9: read model :payments has date: :paid_on and is neither ei: :document nor " <>
+                 "ei: :transcript; a date is a document's, so mark the read model with one of " <>
+                 "them or leave date: out"
              ]
+    end
+
+    test "a read model of transcripts is held to all of it, by the mark its author wrote" do
+      assert p9("LinksTranscriptNoTable", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 ei: :transcript do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+               end
+             """) == [
+               "P9: read model :payments is ei: :transcript and has no table:, so EHOS's " <>
+                 "reader cannot read it; give it a table:, or leave ei: :transcript out"
+             ]
+
+      assert [title, date, label] =
+               p9("LinksTranscriptFields", """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   table: "clinic_payments", key: :visit_id, ei: :transcript,
+                   title: :clinic_id, date: :visit_id do
+                   field :visit_id, {:id, :visit}, label: "Visit"
+                   field :clinic_id, :id
+                 end
+               """)
+
+      assert title =~ "has title: :clinic_id, which names a field that leaves as a pseudonym"
+
+      assert date =~
+               "has date: :visit_id, which names a field that is not a :date or a :timestamp"
+
+      assert label =~ "field :clinic_id leaves in a document and has no label:"
+
+      module = EhosContract.Fixtures.LinksTranscriptTwice
+
+      assert p9("LinksTranscriptTwice", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id, ei: :transcript do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+               end
+             """) == [
+               "P9: read model :visits of #{inspect(module)}, ei: :transcript, is keyed by " <>
+                 ":visit, as read model :payments of #{inspect(module)}, ei: :document, is; a " <>
+                 "reference to :visit would have two titles, so key one of them otherwise or " <>
+                 "leave its ei: out"
+             ]
+    end
+
+    test "control: a read model of transcripts with its table, its title, its date and its labels" do
+      assert p9("LinksTranscriptRight", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :transcript, title: :visit_id,
+                 date: :paid_on do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+                 field :paid_on, :date, label: "Paid on"
+               end
+             """) == []
     end
 
     test "a title that is not one plain value of no one's data" do
@@ -1311,10 +1375,10 @@ defmodule EhosContract.ContractLinksDomainTest do
                  field :visit_id, {:id, :visit}, label: "Visit"
                end
              """) == [
-               "P9: read model :visits of #{inspect(module)} is ei: :document and keyed by " <>
-                 ":visit, as read model :payments of #{inspect(module)} is; a reference to " <>
-                 ":visit would have two titles, so key one of them otherwise or leave its " <>
-                 "ei: :document out"
+               "P9: read model :visits of #{inspect(module)}, ei: :document, is keyed by " <>
+                 ":visit, as read model :payments of #{inspect(module)}, ei: :document, is; a " <>
+                 "reference to :visit would have two titles, so key one of them otherwise or " <>
+                 "leave its ei: out"
              ]
     end
 

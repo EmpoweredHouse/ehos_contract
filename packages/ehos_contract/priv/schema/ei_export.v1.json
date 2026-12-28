@@ -120,6 +120,7 @@
         "document",
         "title",
         "date",
+        "medium",
         "key",
         "format",
         "fields"
@@ -169,7 +170,7 @@
           ]
         },
         "document": {
-          "description": "Whether the view is read as documents (ei: :document) as well as rows.",
+          "description": "Whether the view is read as documents (ei: :document or ei: :transcript) as well as rows.",
           "type": "boolean"
         },
         "title": {
@@ -191,6 +192,13 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "medium": {
+          "description": "What a document of the view is, when it is not a written text: transcript for what people said, written down (ei: :transcript). null for a view whose documents are written texts, for one that is not read as documents, and for one that does not leave.",
+          "enum": [
+            "transcript",
+            null
           ]
         },
         "key": {

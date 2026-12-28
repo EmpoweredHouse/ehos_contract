@@ -92,6 +92,13 @@ defmodule EhosContract.EiExportFieldsTest do
 
       assert %{document: false, title: nil, date: nil} = view([{:name, :string, []}])
     end
+
+    test "says whether its documents are speech, which one marked :transcript says" do
+      fields = [{:name, :string, []}]
+      assert %{document: true, medium: :transcript} = view(fields, ei: :transcript)
+      assert %{document: true, medium: nil} = view(fields, ei: :document)
+      assert %{document: false, medium: nil} = view(fields)
+    end
   end
 
   describe "precedence" do
@@ -419,7 +426,7 @@ defmodule EhosContract.EiExportFieldsTest do
       end
     end
 
-    test "names a title and a date only where it is served as documents" do
+    test "names a title, a date and a medium only where it is served as documents" do
       fields = [
         {:membership_id, :id, []},
         {:name, :string, ei: :allowed},
@@ -432,15 +439,21 @@ defmodule EhosContract.EiExportFieldsTest do
       assert %{title: :name, date: :joined_on} =
                Fields.served(view(fields, [ei: :document] ++ named))
 
+      speech = view(fields, [ei: :transcript] ++ named)
+      assert %{title: :name, date: :joined_on, medium: :transcript} = Fields.served(speech)
       undecided = List.replace_at(fields, 3, {:remark, :string, []})
 
       for v <- [
             view(fields, named),
             view(fields, [ei: :blocked] ++ named),
-            view(fields, [ei: :document, table: nil] ++ named),
-            view(undecided, [ei: :document] ++ named)
+            view(fields, [ei: :transcript, table: nil] ++ named),
+            view(undecided, [ei: :transcript] ++ named)
           ],
-          do: assert(%{title: nil, date: nil} = Fields.served(v))
+          do: assert(%{title: nil, date: nil, medium: nil} = Fields.served(v))
+
+      other = %{@contract | id: "club.other", read_models: [%{name: :other, table: speech.name}]}
+      own = %{@contract | read_models: [%{name: :member_directory, table: speech.name}]}
+      assert %{because: :refused, medium: nil} = Fields.served(speech, [own, other])
     end
 
     test "is not exportable when another read model keeps its rows in the same table" do

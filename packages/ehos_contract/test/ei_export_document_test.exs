@@ -319,6 +319,31 @@ defmodule EhosContract.EiExportDocumentTest do
     valid!(build([read_model(fields, ei: :document, date: :joined_on)]))
   end
 
+  test "a view says that its documents are speech, which moves nothing else, its format included" do
+    build = &hd(build([read_model(fields(), &1)])["views"])
+
+    written = build.(ei: :document, title: :note)
+    speech = build.(ei: :transcript, title: :note)
+
+    assert %{"document" => true, "medium" => nil} = written
+    assert speech == %{written | "medium" => "transcript"}
+
+    assert %{"document" => false, "medium" => nil} = build.([])
+    assert %{"document" => false, "medium" => nil} = build.(ei: :blocked)
+
+    assert %{"document" => true, "exportable" => false, "medium" => nil} =
+             build.(ei: :transcript, table: nil)
+
+    document = valid!(build([read_model(fields(), ei: :transcript)]))
+
+    for wrong <- [
+          update_in(document, ["views", Access.at(0)], &Map.delete(&1, "medium")),
+          put_in(document, ["views", Access.at(0), "medium"], "document"),
+          put_in(document, ["views", Access.at(0), "medium"], true)
+        ],
+        do: assert({:error, _} = JSV.validate(wrong, schema()))
+  end
+
   test "a field says whether it is personal and leaves because it says so" do
     fields = [
       member(:membership_id, :id, label: "Membership"),

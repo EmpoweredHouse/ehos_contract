@@ -1,7 +1,7 @@
 defmodule EhosContract.EiExportDocumentsTest do
   @moduledoc """
-  A read model marked `ei: :document` read as documents through the export's door
-  (#808): its title, its label, each field it sends with its label and type, an enum's
+  A read model marked `ei: :document` or `ei: :transcript` read as documents through the
+  export's door (#808): its title, its label, each field it sends with its label and type, an enum's
   value as its member's label, and a reference as the title of the document it refers
   to, unless the reference leaves as a pseudonym or the reader may not read that view.
   """
@@ -58,6 +58,25 @@ defmodule EhosContract.EiExportDocumentsTest do
 
   defp served(model, input, actor \\ reader()),
     do: EhosContract.call({:query, "ehos_export"}, input, actor: actor, contracts: [model])
+
+  test "a read model of transcripts is read as one marked :document is, page for page" do
+    lend("loan-1", "anna", "b-1", "North branch")
+    lend("loan-2", "ben")
+
+    speech = uncompiled(:loan_cards, &%{&1 | ei: :transcript})
+    input = %{"view" => "export_rig_loan_cards", "kind" => "documents"}
+
+    assert {:ok, %{documents: [_one, _two], format: format}} = page = served(speech, input)
+    assert page == documents("export_rig_loan_cards")
+
+    # So a cursor of the one goes on in the other.
+    first = Map.put(input, "limit", "1")
+
+    assert {:ok, %{next: next, format: ^format}} =
+             documents("export_rig_loan_cards", reader(), %{"limit" => "1"})
+
+    assert {:ok, %{documents: [_two], next: nil}} = served(speech, Map.put(first, "cursor", next))
+  end
 
   test "a document: its title, its label, and each field it sends with its label and type" do
     lend("loan-1", "anna", "br-1", "North branch")

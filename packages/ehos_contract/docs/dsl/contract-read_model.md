@@ -27,9 +27,9 @@ Rows projected from events, for queries to read.
 | `delivery` | `:in_transaction \| :at_least_once` |  |  | When it is updated; `:in_transaction` when left out, which a reaction to an event of another context has to state (X10). |
 | `table` | `String.t` |  |  | The table its rows are kept in, which the application's migration creates; its `Row` is then an Ecto schema of that table. |
 | `key` | `atom \| list(atom)` |  | `[]` | The row fields that make a row unique, its table's primary key: required with `table:`, and only with it. |
-| `ei` | `:blocked \| :document` |  |  | How EHOS's reader takes the read model: `:blocked`, not at all; `:document`, each row as a document. Without it, a read model with a `table:` is read as rows. Moves no version. |
-| `title` | `atom` |  |  | The row field whose value is each document's title, with `ei: :document`. Moves no version. |
-| `date` | `atom` |  |  | The row field that says when what a document tells of happened, a `:date` or a `:timestamp`, with `ei: :document`. Moves no version. |
+| `ei` | `:blocked \| :document \| :transcript` |  |  | How EHOS's reader takes the read model: `:blocked`, not at all; `:document`, each row as a document; `:transcript`, the same, for a document that is what people said, written down. Without it, a read model with a `table:` is read as rows. Moves no version. |
+| `title` | `atom` |  |  | The row field whose value is each document's title, with `ei: :document` or `ei: :transcript`. Moves no version. |
+| `date` | `atom` |  |  | The row field that says when what a document tells of happened, a `:date` or a `:timestamp`, with `ei: :document` or `ei: :transcript`. Moves no version. |
 | `source` | `String.t` |  |  | Where the read model comes from in the material. |
 
 Inside it: [`field`](#contract-read_model-field).

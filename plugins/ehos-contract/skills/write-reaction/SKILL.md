@@ -201,6 +201,9 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
 - `ei: :document`, with a `title:` that leaves as one plain value and a `label:` on each field that
   leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
   the same referent are refused.
+- `ei: :transcript` in its place when a document is what people said, written down: the transcript
+  of a call, a meeting or an interview. EI then reads it as speech. Not for a note about a call, an
+  e-mail or a form, which are `ei: :document`. All rules are the same, and no row changes.
 - Give a document a `date:` when a field says when what it tells of happened: the day of the
   payment, not the day the row was written. It is one `:date` or `:timestamp` that leaves, and may
   be personal with `ei: :allowed`, which a title may not (`P9`). With no such field, leave it out.

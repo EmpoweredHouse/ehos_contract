@@ -903,23 +903,24 @@ defmodule EhosContract.Contract.Dsl do
             "`table:`, and only with it."
       ],
       ei: [
-        type: {:in, [:blocked, :document]},
+        type: {:in, [:blocked, :document, :transcript]},
         doc:
           "How EHOS's reader takes the read model: `:blocked`, not at all; `:document`, " <>
-            "each row as a document. Without it, a read model with a `table:` is read as " <>
-            "rows. Moves no version."
+            "each row as a document; `:transcript`, the same, for a document that is what " <>
+            "people said, written down. Without it, a read model with a `table:` is read " <>
+            "as rows. Moves no version."
       ],
       title: [
         type: :atom,
         doc:
-          "The row field whose value is each document's title, with `ei: :document`. Moves " <>
-            "no version."
+          "The row field whose value is each document's title, with `ei: :document` or " <>
+            "`ei: :transcript`. Moves no version."
       ],
       date: [
         type: :atom,
         doc:
           "The row field that says when what a document tells of happened, a `:date` or a " <>
-            "`:timestamp`, with `ei: :document`. Moves no version."
+            "`:timestamp`, with `ei: :document` or `ei: :transcript`. Moves no version."
       ],
       source: [type: :string, doc: "Where the read model comes from in the material."]
     ]
