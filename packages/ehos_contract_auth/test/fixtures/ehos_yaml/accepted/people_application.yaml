@@ -1,0 +1,15 @@
+# A made-up ledger that reads the people with a role in it, and asks what they may do.
+schema: ehos.yaml/v9
+needs:
+  people:
+    list: application
+    capabilities: check
+serves:
+  - name: web
+    port: 4000
+    public: true
+sign_in: {}
+health:
+  port: 4001
+  ready: /health/ready
+  live: /health/live

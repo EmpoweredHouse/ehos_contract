@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Added
+body: '`EhosContract.Auth.People` takes `deadline:`, in milliseconds, on each call. It covers the whole call, with the wait for the credential, so a call from a database transaction does not hold a connection for 40 seconds when EHOS is slow.'
+time: 2026-12-28T01:04:21.74249+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#617
+    MovesVerdict: "No"

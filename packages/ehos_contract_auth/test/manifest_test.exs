@@ -38,6 +38,10 @@ defmodule EhosContract.Auth.ManifestTest do
 
   `test/fixtures/manifests/ledger_events.v10.json` is that ledger written by hand again, with the
   events its contracts publish and subscribe to (issue #702).
+
+  `test/fixtures/manifests/ledger_people.v11.json` is that ledger written by hand from
+  `ehos_yaml/accepted/people_application.yaml`, an `ehos.yaml/v9` that lists its own people and
+  asks what they may do.
   """
 
   use ExUnit.Case, async: true
@@ -573,6 +577,31 @@ defmodule EhosContract.Auth.ManifestTest do
     end
   end
 
+  describe "the two parts of needs.people, from ehos.yaml/v9" do
+    test "makes an ehos.manifest/v11, carried as written, as the one written by hand" do
+      expected =
+        @fixtures
+        |> Path.join("manifests/ledger_people.v11.json")
+        |> File.read!()
+        |> Jason.decode!()
+
+      file = ehos_yaml!("ehos_yaml/accepted/people_application.yaml")
+      assert Manifest.build(file, [Ledger], [Entries]) == Map.put(expected, "engine", @engine)
+    end
+
+    test "an ehos.yaml/v9 makes a v11 without people, with a rule and with events too" do
+      file = %{"schema" => "ehos.yaml/v9", "health" => @health}
+      assert Manifest.build(file, [Ledger], [Entries])["schema"] == "ehos.manifest/v11"
+      assert Manifest.build(file, [GrantDomain], [GrantWork])["schema"] == "ehos.manifest/v11"
+
+      assert Manifest.build(file, [EventLedger], [EventBooks]) ==
+               file
+               |> Map.put("schema", "ehos.yaml/v8")
+               |> Manifest.build([EventLedger], [EventBooks])
+               |> Map.merge(%{"schema" => "ehos.manifest/v11", "ehos_yaml" => "ehos.yaml/v9"})
+    end
+  end
+
   describe "offers.publishes and needs.subscribes, from the contracts" do
     test "make an ehos.manifest/v10, as the one written by hand" do
       expected =
@@ -591,8 +620,8 @@ defmodule EhosContract.Auth.ManifestTest do
     end
 
     # EHOS's v10 takes every ehos.yaml its v9 takes. `Ledger` offers what `EventBooks` offers.
-    test "make a v10 whatever the version of ehos.yaml" do
-      for version <- EhosYaml.versions() do
+    test "make a v10 whatever the version of ehos.yaml before v9" do
+      for version <- EhosYaml.versions() -- ["ehos.yaml/v9"] do
         file = %{"schema" => version, "health" => @health}
 
         assert Manifest.build(file, [EventLedger], [EventBooks]) ==
@@ -1068,7 +1097,7 @@ defmodule EhosContract.Auth.ManifestTest do
     test "is v5 whatever the version of ehos.yaml before v5" do
       for version <-
             EhosYaml.versions() --
-              ["ehos.yaml/v5", "ehos.yaml/v6", "ehos.yaml/v7", "ehos.yaml/v8"] do
+              ["ehos.yaml/v5", "ehos.yaml/v6", "ehos.yaml/v7", "ehos.yaml/v8", "ehos.yaml/v9"] do
         file = %{"schema" => version, "health" => @health}
 
         assert Manifest.build(file, [GrantDomain], [GrantWork])["schema"] == "ehos.manifest/v5",

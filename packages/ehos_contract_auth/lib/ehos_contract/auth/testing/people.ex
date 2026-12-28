@@ -28,11 +28,23 @@ defmodule EhosContract.Auth.Testing.People do
 
   @impl true
   @doc "The test's person `id` names."
-  @spec get(String.t()) :: {:ok, Person.t()} | {:error, People.reason()}
-  def get(id) do
+  @spec get(String.t(), [People.call_option()]) ::
+          {:ok, Person.t()} | {:error, People.reason()}
+  def get(id, opts \\ []) do
     case Testing.stubbed!(:people, []) do
       {:error, reason} -> {:error, reason}
-      people -> Static.get(id, people)
+      people -> Static.get(id, opts, people)
+    end
+  end
+
+  @impl true
+  @doc "Who of the test's people holds the capabilities, which `capabilities:` gives each."
+  @spec check([People.check_option()]) ::
+          {:ok, %{String.t() => boolean()}} | {:error, People.reason()}
+  def check(opts) do
+    case Testing.stubbed!(:people, []) do
+      {:error, reason} -> {:error, reason}
+      people -> Static.check(opts, people)
     end
   end
 end

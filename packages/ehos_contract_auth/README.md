@@ -30,7 +30,7 @@ defines each word of the contract language that these pages use. The words of th
 | `mix ehos_contract.manifest` | writes the application manifest that EHOS deploys from |
 | `EhosContract.Auth.SignIn`, `EhosContract.Auth.Session` | signs people in to the pages of the application through EHOS, and keeps their sessions |
 | `EhosContract.Auth.Workload` | holds the credential of the application itself, for the people and for mail |
-| `EhosContract.Auth.People` | reads the people of the company |
+| `EhosContract.Auth.People` | reads people, and asks what they may do in the application |
 | `EhosContract.Auth.Mail` | sends mail through EHOS |
 | `EhosContract.Auth.Grants` | lets a person grant a role that their rule lets them give |
 | `EhosContract.Auth.Egress` | sends a call to a host outside the installation through the proxy that EHOS gives |
@@ -48,7 +48,7 @@ defines each word of the contract language that these pages use. The words of th
   each person, and how to protect them from forgery.
 - [Call another application as the person](docs/call-another-application.md): the credential of the
   person for another application of the installation.
-- [Read the people of the company](docs/people.md): a list of employees for a form.
+- [Read people, and ask what they may do](docs/people.md): a list of employees for a form, or of only the people who can do a task.
 - [Send mail](docs/mail.md): mail from the application, through EHOS.
 - [Let a person grant a role](docs/grants.md): invite a person with a role from a page.
 - [Call a host outside the installation](docs/egress.md): the proxy that EHOS gives.

@@ -107,4 +107,4 @@ from these variables, or `nil` when the call goes directly.
 ## Next steps
 
 - [Get started](getting-started.md): the configuration that each application needs.
-- [Read the people of the company](people.md): call EHOS itself, which needs no proxy.
+- [Read people, and ask what they may do](people.md): call EHOS itself, which needs no proxy.

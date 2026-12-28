@@ -8,8 +8,10 @@ defmodule EhosContract.Auth.EhosYaml.Schema do
   # `ehos.yaml/v5` (the hosts outside the installation it reaches) on 22 October, before EHOS
   # released it, `ehos.yaml/v6` (mail sent through EHOS) on 24 October, as EHOS 0.20.0
   # releases it, `ehos.yaml/v7` (the CPU and memory a workload asks for) on 27 October, as EHOS
-  # 0.21.0 released it, and `ehos.yaml/v8` (an application or a utility service, and the services
-  # an application calls) on 16 November 2026, before EHOS released it. A test pins each SHA-256;
+  # 0.21.0 released it, `ehos.yaml/v8` (an application or a utility service, and the services
+  # an application calls) on 16 November 2026, before EHOS released it, and `ehos.yaml/v9` (whose
+  # people a workload lists, and whether it asks what they may do) on 28 December, as EHOS 0.49.0
+  # released it. A test pins each SHA-256;
   # EHOS freezes a version once released, and until then the copy is refreshed on purpose, never
   # edited.
   #
@@ -26,7 +28,8 @@ defmodule EhosContract.Auth.EhosYaml.Schema do
     "ehos.yaml/v5" => "v5.json",
     "ehos.yaml/v6" => "v6.json",
     "ehos.yaml/v7" => "v7.json",
-    "ehos.yaml/v8" => "v8.json"
+    "ehos.yaml/v8" => "v8.json",
+    "ehos.yaml/v9" => "v9.json"
   }
   @dir Path.expand("../../../../priv/schemas/ehos.yaml", __DIR__)
 
@@ -68,6 +71,18 @@ defmodule EhosContract.Auth.EhosYaml.Schema do
       "must not be true for a utility service: only the applications of its environment " <>
         "reach it, each with a service agreement"
   }
+
+  # v9 makes `needs.people` a mapping. Earlier versions have a schema at the first of these
+  # locations too, with words of its own, so these are v9's alone.
+  @words_v9 Map.merge(@words, %{
+              "#/properties/needs/properties/people" =>
+                "is required: whose people the workload lists, company or application",
+              "#/properties/needs/properties/people/properties/list" =>
+                "must be company, for everyone in the company, or application, for only the " <>
+                  "people with a role in this application",
+              "#/properties/needs/properties/people/properties/capabilities" =>
+                "must be check, the one way to ask what people may do"
+            })
 
   @type error :: %{path: [String.t() | non_neg_integer()], line: nil, message: String.t()}
 
@@ -123,7 +138,7 @@ defmodule EhosContract.Auth.EhosYaml.Schema do
     path = from_pointer(unit.instanceLocation, data)
     here = resolve(schema, unit.schemaLocation)
 
-    own = Map.get(@words, unit.schemaLocation)
+    own = schema["title"] |> words() |> Map.get(unit.schemaLocation)
 
     Enum.flat_map(unit.errors, fn
       # What a schema's `then` refuses is said by what failed inside it; the `if` that held is
@@ -144,6 +159,9 @@ defmodule EhosContract.Auth.EhosYaml.Schema do
         end
     end)
   end
+
+  defp words("ehos.yaml/v9"), do: @words_v9
+  defp words(_earlier), do: @words
 
   # Each missing key is reported where it should be.
   defp missing(%{"required" => required}, %{} = present, path, message) do

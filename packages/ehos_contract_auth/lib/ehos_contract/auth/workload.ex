@@ -85,7 +85,8 @@ defmodule EhosContract.Auth.Workload do
   @doc false
   # A request to EHOS's API with the credential, and once more with a new one when EHOS answers
   # 401: a second 401 is answered as it came. `body` is JSON to send, or nil. Each attempt has
-  # `timeout`, or, with `shared: true`, both share it; `headers:` are sent with each as well. The
+  # `timeout`, or, with `shared: true`, both share it; `headers:` are sent with each as well.
+  # `until:`, from `until/1`, ends the whole call, the waits for a credential included. The
   # caller reads the status in its own words; what the transport did is
   # `{:error, {:unreachable, reason}}`.
   @spec request(
@@ -94,24 +95,28 @@ defmodule EhosContract.Auth.Workload do
           String.t(),
           iodata() | nil,
           pos_integer(),
-          [{:shared, boolean()} | {:headers, [{String.t(), String.t()}]}]
+          [
+            {:shared, boolean()}
+            | {:headers, [{String.t(), String.t()}]}
+            | {:until, integer() | nil}
+          ]
         ) :: {:ok, answer()} | {:error, reason() | {:unreachable, term()}}
   def request(server, method, path, body, timeout, opts \\ []) do
-    started = System.monotonic_time(:millisecond)
-
+    started = now_ms()
+    until = opts[:until]
     extra = Keyword.get(opts, :headers, [])
 
-    with {:ok, credential} <- credential(server, nil) do
-      case send_request(credential, method, path, body, timeout, extra) do
+    with {:ok, credential} <- credential(server, nil, until) do
+      case send_request(credential, method, path, body, left(timeout, until), extra) do
         {:ok, {401, _headers, _body}} = answer ->
           left =
             if opts[:shared],
-              do: timeout - (System.monotonic_time(:millisecond) - started),
+              do: timeout - (now_ms() - started),
               else: timeout
 
           with true <- left > 0 || answer,
-               {:ok, renewed} <- credential(server, credential.id) do
-            send_request(renewed, method, path, body, left, extra)
+               {:ok, renewed} <- credential(server, credential.id, until) do
+            send_request(renewed, method, path, body, left(left, until), extra)
           end
 
         answer ->
@@ -120,10 +125,62 @@ defmodule EhosContract.Auth.Workload do
     end
   end
 
+  @doc false
+  # The moment a call given `deadline` milliseconds ends, for `until:`; nil for no deadline.
+  @spec until(pos_integer() | nil) :: integer() | nil
+  def until(nil), do: nil
+  def until(deadline), do: now_ms() + deadline
+
+  @doc false
+  # Whether this EHOS serves `route`, a method and a path, as its `GET /api/v1` lists them. A yes is
+  # kept with the credential and asked again with the next one: an EHOS put back to an older version
+  # may no longer serve it. A no is not kept, so an upgrade is seen at the next call.
+  @spec serves?(GenServer.server(), {String.t(), String.t()}, pos_integer(), [
+          {:until, integer() | nil}
+        ]) ::
+          {:ok, boolean()} | {:error, reason() | {:unreachable, term()} | {:status, integer()}}
+  def serves?(server, route, timeout, opts \\ []) do
+    with {:ok, credential} <- credential(server, nil, opts[:until]) do
+      if MapSet.member?(credential.serves, route),
+        do: {:ok, true},
+        else: ask_routes(server, credential.id, route, timeout, opts)
+    end
+  end
+
+  defp ask_routes(server, id, {method, path} = route, timeout, opts) do
+    case request(server, :get, "/api/v1", nil, timeout, opts) do
+      {:ok, {200, _headers, body}} ->
+        serves? = Enum.any?(routes(body), &match?(%{"method" => ^method, "path" => ^path}, &1))
+        if serves?, do: GenServer.cast(server, {:serves, id, route})
+        {:ok, serves?}
+
+      # An EHOS too old to list its routes, or to list them to a workload.
+      {:ok, {status, _headers, _body}} when status in [403, 404] ->
+        {:ok, false}
+
+      {:ok, {status, _headers, _body}} ->
+        {:error, {:status, status}}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp routes(body) do
+    case Jason.decode(body) do
+      {:ok, %{"routes" => routes}} when is_list(routes) -> routes
+      _other -> []
+    end
+  end
+
+  # What is left of `most` milliseconds before the call ends, 0 when it has ended.
+  defp left(most, nil), do: most
+  defp left(most, until), do: until |> Kernel.-(now_ms()) |> min(most) |> max(0)
+
   # What a caller is given: the credential, an id to say it is stale by, and where to send it.
   # Never the client key, which stays in the process.
-  defp credential(server, stale) do
-    GenServer.call(server, {:credential, stale}, @credential_wait)
+  defp credential(server, stale, until) do
+    GenServer.call(server, {:credential, stale}, left(@credential_wait, until))
   catch
     :exit, reason ->
       Logger.warning("EhosContract.Auth.Workload gave no credential: #{exit_reason(reason)}")
@@ -133,6 +190,9 @@ defmodule EhosContract.Auth.Workload do
   defp exit_reason({:timeout, _call}), do: "it took too long"
   defp exit_reason({:noproc, _call}), do: "it is not running"
   defp exit_reason(_reason), do: "it exited"
+
+  defp send_request(_credential, _method, _path, _body, 0, _extra),
+    do: {:error, {:unreachable, :timeout}}
 
   defp send_request(credential, method, path, body, timeout, extra) do
     headers =
@@ -193,6 +253,12 @@ defmodule EhosContract.Auth.Workload do
     end
   end
 
+  @impl true
+  def handle_cast({:serves, id, route}, %{credential: %{id: id}} = state),
+    do: {:noreply, update_in(state.credential.serves, &MapSet.put(&1, route))}
+
+  def handle_cast({:serves, _stale, _route}, state), do: {:noreply, state}
+
   # The request runs in a process of its own, so callers wait for it and not for each other, and
   # its result comes back as its exit: one that crashes is an answer too.
   defp start_taking(state, waiting) do
@@ -246,6 +312,7 @@ defmodule EhosContract.Auth.Workload do
           credential = %{
             id: make_ref(),
             token: token,
+            serves: MapSet.new(),
             issuer: state.config.issuer,
             request_opts: state.config.request_opts
           }
@@ -329,6 +396,7 @@ defmodule EhosContract.Auth.Workload do
 
   # How long a credential lives is measured on a clock no adjustment moves.
   defp now, do: System.monotonic_time(:second)
+  defp now_ms, do: System.monotonic_time(:millisecond)
 
   ## The configuration
 
