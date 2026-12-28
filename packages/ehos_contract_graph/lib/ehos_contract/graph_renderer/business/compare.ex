@@ -226,10 +226,13 @@ defmodule EhosContract.GraphRenderer.Business.Compare do
     removed = Enum.reject(gone, &is_map_key(match.renamed, {&1.kind, &1.key}))
 
     # Told where it stood, as another one of its name can be where its contract is now. What went
-    # with its scope and its contract has no line: the scope has one.
+    # with its scope and its contract has no line: the scope has one. A contract can be there and
+    # state nothing.
+    there = Enum.flat_map(after_set, & &1.contracts)
+
     dropped =
       for b <- dropped_rules ++ removed,
-          match.scopes[b.scope] || match.contracts[b.contract],
+          match.scopes[b.scope] || b.contract in there,
           do: %{dropped_line(b) | scope: Map.get(match.scopes, b.scope, b.scope)}
 
     Enum.group_by(lines ++ dropped, & &1.scope)

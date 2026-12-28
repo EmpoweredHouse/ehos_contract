@@ -20,7 +20,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
 
   defmodule Scope do
     @moduledoc false
-    defstruct [:kind, :key, :heading, :title, :frame, items: [], words: []]
+    defstruct [:kind, :key, :heading, :title, :frame, contracts: [], items: [], words: []]
 
     @type t :: %__MODULE__{
             kind: :domain | :context | :process,
@@ -28,6 +28,7 @@ defmodule EhosContract.GraphRenderer.Business.Items do
             heading: String.t(),
             title: String.t() | nil,
             frame: String.t(),
+            contracts: [String.t()],
             items: [EhosContract.GraphRenderer.Business.Items.Item.t()],
             words: [%{key: term(), text: String.t(), head: String.t(), sub: [String.t()]}]
           }
@@ -332,7 +333,8 @@ defmodule EhosContract.GraphRenderer.Business.Items do
           else: "."
         )
 
-    scope(:context, context["id"], title(context), frame, items, words([context]))
+    scope = scope(:context, context["id"], title(context), frame, items, words([context]))
+    %{scope | contracts: Enum.map(contracts, &elem(&1, 0))}
   end
 
   # The contracts of a context, `{name, document or nil}`: those the domain names, in its order,

@@ -1099,6 +1099,27 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
       assert Enum.uniq(for {_scope, noun, _line} <- told, do: noun) == nouns
     end
 
+    test "a contract that goes to another context, and states nothing there" do
+      nothing = &Map.new(&1, fn {kind, _nodes} -> {kind, []} end)
+
+      now =
+        docs()
+        |> put_node("contract:workshop.jobs", "context", @parts)
+        |> Workshop.update("contract", @jobs, fn jobs ->
+          jobs |> Map.delete("description") |> Map.update!("nodes", nothing)
+        end)
+
+      told = gone(diff(docs(), now))
+      assert {"Repairs", "Rule", "- Rule dropped (Job): A job is booked once"} in told
+      assert gone(diff(docs(), merge(now, "workshop.quotes", @repairs, @parts))) == told
+
+      # What another contract there states in the same words is new: it did not come with this one.
+      unit = node("unit:workshop.stock:job", "Job", %{"identity" => [], "type" => nil})
+      parts = diff(docs(), add(now, "nodes", "unit", unit, "workshop.stock"))
+      assert "- New unit: **Job**" in changes(parts)
+      assert gone(parts) == told
+    end
+
     test "a question goes to another contract of the context, and no other one there is described" do
       free = fn contract ->
         text = %{"description" => "Stands with no bike"}
@@ -1216,6 +1237,21 @@ defmodule EhosContract.GraphRenderer.BusinessDiffTest do
 
     assert actual == File.read!(@golden)
     assert diff(docs(), after_documents) == parts
+  end
+
+  test "two statements of one id are refused, also when the other set knows none of their kind" do
+    [domain, jobs, quotes | rest] = docs()
+    [once | _] = jobs["nodes"]["invariant"]
+    [%{"of" => unit} | _] = quotes["nodes"]["invariant"]
+    again = update_in(quotes, ["nodes", "invariant"], &[%{once | "of" => unit} | &1])
+    twice = [domain, jobs, again | rest]
+    none = for doc <- docs(), do: Map.update!(doc, "nodes", &Map.delete(&1, "invariant"))
+
+    for {before, now} <- [{twice, none}, {none, twice}] do
+      assert_raise ArgumentError, ~r/two statements have one id or name: {:rule, /, fn ->
+        diff(before, now)
+      end
+    end
   end
 
   test "two sets of different domains are refused" do

@@ -173,6 +173,8 @@ defmodule EhosContract.GraphRenderer.Business do
               "#{Set.shown(full.domain["domain"])}"
     end
 
+    # Read whole as well: the cut can take out the second of two statements of one id.
+    _refused = Items.scopes(before)
     {before, after_set} = Shape.common(before, full)
 
     before
