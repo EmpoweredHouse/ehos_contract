@@ -613,6 +613,9 @@ defmodule EhosContract.Personal do
 
       EhosContract.Personal.rewrap!(MyApp.Repo, "2026-09")
 
+  From a release, call it in a running node, with `rpc`: it needs the repo and the
+  master keys.
+
   Each batch of `batch` keys is one transaction, and skips keys another run holds;
   when any key is left on another master key at the end, it raises, so "done" means
   none is.

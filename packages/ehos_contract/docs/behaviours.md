@@ -581,11 +581,18 @@ cannot decrypt a personal field.
 configuration:
 
     # config/runtime.exs
-    config :ehos_contract, EhosContract.Vault,
-      keys: [
-        {"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")},
-        {"2026-03", System.fetch_env!("EHOS_CONTRACT_KEK_OLD")}
-      ]
+    if config_env() == :prod and System.get_env("PHX_SERVER") do
+      config :ehos_contract, EhosContract.Vault,
+        keys: [
+          {"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")},
+          {"2026-03", System.fetch_env!("EHOS_CONTRACT_KEK_OLD")}
+        ]
+    end
+
+The condition leaves the keys out of a migration, which reads the same file and
+needs no key.
+[Which process needs the master key?](master-keys.md#which-process-needs-the-master-key)
+tells which condition to use.
 
 - The first key of the list wraps each new data key.
 - Each key of the list unwraps the data keys that it wrapped.
@@ -663,9 +670,11 @@ A master key that you destroyed cannot come back. A backup that is older than th
 rewrap can still hold data keys that it wrapped. While a data key names it, the
 engine does not start. To start, name the key in the configuration:
 
-    config :ehos_contract, EhosContract.Vault,
-      keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}],
-      destroyed: ["2026-03"]
+    if config_env() == :prod and System.get_env("PHX_SERVER") do
+      config :ehos_contract, EhosContract.Vault,
+        keys: [{"2026-09", System.fetch_env!("EHOS_CONTRACT_KEK")}],
+        destroyed: ["2026-03"]
+    end
 
 - The engine does not unwrap the data keys of a destroyed key when it reads. At
   boot, it tries one of them: if the vault unwraps it, the key is not destroyed,
