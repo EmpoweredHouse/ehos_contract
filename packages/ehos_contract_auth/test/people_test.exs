@@ -5,9 +5,8 @@ defmodule EhosContract.Auth.PeopleTest do
   `private_key_jwt` assertion signed by the client key, `unauthorized_client` for a
   deployment that does not ask, and the people API, 403 while no people manager agrees,
   whose next page's `Link` repeats the request's query with the cursor. With `old: true` it
-  answers as EHOS 0.49.0, which knows neither the lists nor the check: it ignores `in` and
-  `capability`, leaves them out of `Link`, and says of each person whether they have a second
-  factor.
+  answers as EHOS 0.49.0 and earlier, which know neither the lists nor the check: it ignores
+  `in` and `capability`, leaves them out of `Link`, and does not say whose people it lists.
 
   Not async: the tests change `config :ehos_contract_auth`.
   """
@@ -67,6 +66,8 @@ defmodule EhosContract.Auth.PeopleTest do
           token_delay: 0,
           api_delay: 0,
           old: false,
+          says: %{},
+          drops: [],
           bodies: []
         }
       end)
@@ -169,15 +170,12 @@ defmodule EhosContract.Auth.PeopleTest do
       state.answer in [422, 500] ->
         answer(conn, state.answer, %{"errors" => %{}})
 
-      is_tuple(state.answer) and conn.request_path != "/api/v1" ->
+      is_tuple(state.answer) ->
         {status, body} = state.answer
         answer(conn, status, body)
 
       state.answer == :always_401 or token != "Bearer " <> List.last(state.tokens) ->
         answer(conn, 401, %{"errors" => %{"detail" => "expired"}})
-
-      conn.request_path == "/api/v1" ->
-        Req.Test.json(conn, %{"routes" => routes(state)})
 
       not state.agreed ->
         answer(conn, 403, %{"errors" => %{"detail" => "this needs ehos.people.read"}})
@@ -199,35 +197,34 @@ defmodule EhosContract.Auth.PeopleTest do
     end
   end
 
-  defp routes(state) do
-    [%{"method" => "GET", "path" => "/api/v1/people"}] ++
-      if state.old,
-        do: [],
-        else: [%{"method" => "POST", "path" => "/api/v1/people/capability-checks"}]
-  end
-
   defp list(ehos, state, conn) do
     conn = Plug.Conn.fetch_query_params(conn)
     Agent.update(ehos, &%{&1 | queries: &1.queries ++ [conn.query_params]})
 
     if conn.query_params["after"] do
-      Req.Test.json(conn, %{"people" => [as_said(state, @alan)]})
+      Req.Test.json(conn, page(state, conn.query_params, @alan))
     else
       # As EHOS writes it: the same query, with the cursor.
       next =
         conn.query_params
-        |> Map.drop(if(state.old, do: ["in", "capability"], else: []))
+        |> Map.drop(if(state.old, do: ["in", "capability"], else: state.drops))
         |> Map.put("after", "Y3Vyc29y")
         |> URI.encode_query()
 
       conn
       |> Plug.Conn.put_resp_header("link", ~s(<#{@issuer}/api/v1/people?#{next}>; rel="next"))
-      |> Req.Test.json(%{"people" => [as_said(state, @ada)]})
+      |> Req.Test.json(page(state, conn.query_params, @ada))
     end
   end
 
-  defp as_said(%{old: true}, person), do: Map.put(person, "second_factor", true)
-  defp as_said(_state, person), do: person
+  # EHOS says whose people it lists, and for which capabilities: the company's when not asked.
+  defp page(%{old: true}, _query, person), do: %{"people" => [person]}
+
+  defp page(state, query, person) do
+    names = query |> Map.get("capability", "") |> String.split(",", trim: true) |> Enum.uniq()
+    said = %{"list" => query["in"] || "company", "capabilities" => names}
+    said |> Map.merge(state.says) |> Map.put("people", [person])
+  end
 
   # Ada holds `@approve` and Alan nothing; EHOS answers in an order of its own.
   defp check(ehos, conn) do
@@ -380,29 +377,22 @@ defmodule EhosContract.Auth.PeopleTest do
       assert ehos(ehos, :queries) == [%{"in" => "company", "state" => "joined"}]
     end
 
-    test "asks EHOS for its routes once for each credential, and only for a named list",
-         %{ehos: ehos} do
+    test "takes a next page only of the list the page names, when it names one", %{ehos: ehos} do
       server = start!(ehos)
-      assert {:ok, _page} = People.list(server: server)
-      assert {:ok, _person} = People.get(@ada["id"], server: server)
-      refute {"GET", "/api/v1"} in ehos(ehos, :requests)
+      asked = [in: :application, capabilities: [@approve]]
+      assert {:ok, %{next: next}} = People.list([server: server] ++ asked)
 
-      for _ <- 1..3, do: assert({:ok, _page} = People.list(server: server, in: :application))
-      assert Enum.count(ehos(ehos, :requests), &(&1 == {"GET", "/api/v1"})) == 1
-
-      # The next credential: EHOS may have been put back to an older version since.
-      Agent.update(ehos, &%{&1 | tokens: &1.tokens ++ ["credential-new"], old: true})
-
-      capture_log(fn ->
-        assert People.list(server: server, in: :application) == {:error, :unsupported}
-      end)
+      assert {:ok, %{people: [%Person{}]}} =
+               People.list([server: server, after: next] ++ Enum.reverse(asked))
     end
 
-    test "an EHOS that ignores the names is :unsupported, and is never asked for the list",
+    test "an EHOS that does not say whose people it lists is :unsupported, never a list",
          %{ehos: ehos} do
-      set(ehos, %{old: true})
       server = start!(ehos)
-      cursor = cursor("in=application&after=x")
+      assert {:ok, %{next: next}} = People.list(server: server, in: :application)
+
+      # Beside the newer one in an upgrade, or put back in its place.
+      set(ehos, %{old: true})
 
       log =
         capture_log(fn ->
@@ -410,41 +400,55 @@ defmodule EhosContract.Auth.PeopleTest do
                 [in: :application],
                 [in: :company],
                 [in: :application, capabilities: [@approve]],
-                [after: cursor]
+                [after: next]
               ],
               do: assert(People.list([server: server] ++ opts) == {:error, :unsupported})
         end)
 
       assert log =~ "upgrade EHOS"
-      assert ehos(ehos, :queries) == []
 
       # What it does know, it still answers.
       assert {:ok, %{people: [%Person{}]}} = People.list(server: server)
     end
 
-    test "an older EHOS beside a newer one, as in an upgrade, is refused by what it answers",
-         %{ehos: ehos} do
+    test "another list, or other capabilities, than it asked for is no answer", %{ehos: ehos} do
       server = start!(ehos)
-      assert {:ok, %{next: next}} = People.list(server: server, in: :application)
-      set(ehos, %{old: true})
+      asked = [server: server, in: :application, capabilities: [@approve]]
 
       capture_log(fn ->
-        assert People.list(server: server, in: :application) == {:error, :unsupported}
-        assert People.list(server: server, after: next) == {:error, :unsupported}
+        for says <- [%{"list" => "company"}, %{"capabilities" => []}, %{"list" => nil}] do
+          set(ehos, %{says: says})
+          assert People.list(asked) == {:error, :unavailable}
+        end
+
+        set(ehos, %{says: %{"capabilities" => nil}})
+        assert {:error, _reason} = People.list(asked)
       end)
+    end
+
+    test "a capability named twice is one", %{ehos: ehos} do
+      server = start!(ehos)
+      asked = [server: server, in: :application, capabilities: [@approve, @approve]]
+      assert {:ok, %{people: [%Person{}]}} = People.list(asked)
+    end
+
+    test "an empty q: is none", %{ehos: ehos} do
+      server = start!(ehos)
+      assert {:ok, _page} = People.list(server: server, q: "")
+      assert ehos(ehos, :queries) == [%{}]
     end
 
     test "a next page is of the list the first was, whatever EHOS's link says", %{ehos: ehos} do
       server = start!(ehos)
       assert {:ok, _page} = People.list(server: server, in: :company)
 
-      # An older EHOS leaves the names out of its link; the company's list is what was asked.
-      set(ehos, %{old: true})
+      # A link without the names, as an older EHOS writes it: the page's own are put back.
+      set(ehos, %{drops: ["in", "capability"]})
       assert {:ok, %{next: next}} = People.list(server: server, in: :company)
       assert Base.url_decode64!(next, padding: false) == "after=Y3Vyc29y&in=company"
     end
 
-    test "a list whose routes EHOS cannot say is that failure, never the list", %{ehos: ehos} do
+    test "a named list that EHOS cannot answer is that failure", %{ehos: ehos} do
       server = start!(ehos)
 
       for {answer, reason} <- [{:api_rate_limited, :rate_limited}, {500, :unavailable}] do
@@ -475,7 +479,16 @@ defmodule EhosContract.Auth.PeopleTest do
             [in: :application, capabilities: Enum.map(1..21, &"a.b#{&1}")],
             [after: cursor("in=everyone&after=x")],
             [after: cursor("capability=a.b&after=x")],
-            [after: cursor("after=x"), in: :application]
+            [in: :application, capabilities: [<<255>>]],
+            [after: cursor("after=x"), in: :application],
+            [after: cursor("in=company&after=x"), in: :application],
+            [
+              after: cursor("in=application&after=x"),
+              in: :application,
+              capabilities: [@approve]
+            ],
+            [after: cursor("in=application&capability=a.b&after=x"), in: :application],
+            [after: cursor("in=application&after=x"), in: :application, limit: 5]
           ] do
         assert_raise ArgumentError, fn -> People.list([server: server] ++ opts) end
       end

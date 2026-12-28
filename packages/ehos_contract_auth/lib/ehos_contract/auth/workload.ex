@@ -131,48 +131,6 @@ defmodule EhosContract.Auth.Workload do
   def until(nil), do: nil
   def until(deadline), do: now_ms() + deadline
 
-  @doc false
-  # Whether this EHOS serves `route`, a method and a path, as its `GET /api/v1` lists them. A yes is
-  # kept with the credential and asked again with the next one: an EHOS put back to an older version
-  # may no longer serve it. A no is not kept, so an upgrade is seen at the next call.
-  @spec serves?(GenServer.server(), {String.t(), String.t()}, pos_integer(), [
-          {:until, integer() | nil}
-        ]) ::
-          {:ok, boolean()} | {:error, reason() | {:unreachable, term()} | {:status, integer()}}
-  def serves?(server, route, timeout, opts \\ []) do
-    with {:ok, credential} <- credential(server, nil, opts[:until]) do
-      if MapSet.member?(credential.serves, route),
-        do: {:ok, true},
-        else: ask_routes(server, credential.id, route, timeout, opts)
-    end
-  end
-
-  defp ask_routes(server, id, {method, path} = route, timeout, opts) do
-    case request(server, :get, "/api/v1", nil, timeout, opts) do
-      {:ok, {200, _headers, body}} ->
-        serves? = Enum.any?(routes(body), &match?(%{"method" => ^method, "path" => ^path}, &1))
-        if serves?, do: GenServer.cast(server, {:serves, id, route})
-        {:ok, serves?}
-
-      # An EHOS too old to list its routes, or to list them to a workload.
-      {:ok, {status, _headers, _body}} when status in [403, 404] ->
-        {:ok, false}
-
-      {:ok, {status, _headers, _body}} ->
-        {:error, {:status, status}}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  defp routes(body) do
-    case Jason.decode(body) do
-      {:ok, %{"routes" => routes}} when is_list(routes) -> routes
-      _other -> []
-    end
-  end
-
   # What is left of `most` milliseconds before the call ends, 0 when it has ended.
   defp left(most, nil), do: most
   defp left(most, until), do: until |> Kernel.-(now_ms()) |> min(most) |> max(0)
@@ -253,12 +211,6 @@ defmodule EhosContract.Auth.Workload do
     end
   end
 
-  @impl true
-  def handle_cast({:serves, id, route}, %{credential: %{id: id}} = state),
-    do: {:noreply, update_in(state.credential.serves, &MapSet.put(&1, route))}
-
-  def handle_cast({:serves, _stale, _route}, state), do: {:noreply, state}
-
   # The request runs in a process of its own, so callers wait for it and not for each other, and
   # its result comes back as its exit: one that crashes is an answer too.
   defp start_taking(state, waiting) do
@@ -312,7 +264,6 @@ defmodule EhosContract.Auth.Workload do
           credential = %{
             id: make_ref(),
             token: token,
-            serves: MapSet.new(),
             issuer: state.config.issuer,
             request_opts: state.config.request_opts
           }

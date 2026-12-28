@@ -332,9 +332,10 @@ needs:
     capabilities: check    # optional: ask which of its capabilities people hold
 ```
 
-When you move a file with `people: read` to v9, write `people: {list: company}` to ask for the same
-people. Then name the list in each call: `list(in: :company)`. [Read people, and ask what they may
-do](people.md) tells how.
+Move a file with `people: read` to v9 only when your installation runs EHOS 0.50.0 or later: EHOS
+0.49.0 deploys the application but refuses each reading of the people. Then write `people: {list:
+company}` to ask for the same people. Then name the list in each call: `list(in: :company)`. [Read
+people, and ask what they may do](people.md) tells how.
 
 ### `needs.database.seed` and `needs.secrets`, from `ehos.yaml/v4`
 

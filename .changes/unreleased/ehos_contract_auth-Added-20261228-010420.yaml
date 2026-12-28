@@ -1,6 +1,6 @@
 project: ehos_contract_auth
 kind: Added
-body: '`EhosContract.Auth.People.Directory` has two optional callbacks, `get/2` and `check/1`. `Directory.Static` and `Testing.People` answer them, and take `application:` and `capabilities:` for each person.'
+body: '`EhosContract.Auth.People.Directory` has two optional callbacks, `get/2` and `check/1`. `Directory.Static` and `Testing.People` answer them, and take `application:` and `capabilities:` for each person. `Directory.Static.get(id, [])` now reads the empty list as no options, and answers over the configured people: give people of your own with `get/3`.'
 time: 2026-12-28T01:04:20.719081+01:00
 custom:
     Breaking: "No"

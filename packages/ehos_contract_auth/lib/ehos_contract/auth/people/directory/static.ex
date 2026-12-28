@@ -35,7 +35,8 @@ defmodule EhosContract.Auth.People.Directory.Static do
   not know what the application's contracts declare, so a misspelt name is a `false` here.
 
   `list/2`, `get/3` and `check/2` answer the same over the people given instead of the
-  configured, and so does `get/2` given a list of them.
+  configured, and so does `get/2` given a list of them that is not empty. An empty list is no
+  options, so `get/2` then answers over the configured people: give people with `get/3`.
 
   Raises `ArgumentError` where `EhosContract.Auth.People` raises, a `limit:` out of
   its range included, so development fails where a release would; and for a person who is
@@ -134,7 +135,7 @@ defmodule EhosContract.Auth.People.Directory.Static do
   defp holds_all?(_entry, nil), do: true
 
   defp holds_all?(entry, capabilities),
-    do: entry.person.state == :joined and capabilities -- entry.capabilities == []
+    do: entry.person.state == :joined and Enum.all?(capabilities, &(&1 in entry.capabilities))
 
   defp configured do
     :ehos_contract_auth |> Application.get_env(__MODULE__, []) |> Keyword.get(:people, [])

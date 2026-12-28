@@ -91,8 +91,7 @@ defmodule EhosContract.Auth.People do
   Each request to EHOS reads at most 1 MiB and ends after ten seconds, as sign-in's do.
   A call makes at most two requests for the people and waits for at most two
   credentials, so it answers within about forty seconds when EHOS hangs, and at once
-  when it refuses. A call that names a list may first ask EHOS for its routes, which can take
-  as long again.
+  when it refuses.
 
   **In a transaction, give a deadline.** `deadline:`, in milliseconds, ends the whole call, the
   waits for a credential included, with `:unavailable`. Without one, a slow EHOS holds the
@@ -125,7 +124,6 @@ defmodule EhosContract.Auth.People do
   @max_capabilities 20
   # The parameters EHOS's next page keeps from the request, which a cursor carries.
   @page_params ~w(in capability q state limit after)
-  # The route that came to EHOS with the two lists: an EHOS without it ignores `in`.
   @checks "/api/v1/people/capability-checks"
   # EHOS's ids are UUIDs: anything else is no one's, and is not sent.
   @id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
@@ -146,8 +144,8 @@ defmodule EhosContract.Auth.People do
   `capabilities`, 1 to 20 names, for only the people who hold each of them, with
   `in: :application` and without `state`; `q`, a prefix of the name or the email, at most
   2048 bytes; `state`, `:invited`, `:joined` or both (the default); `limit`, from 1 to 500
-  (100 by default). Or `after:` alone, the `next` of the page before, which carries the
-  rest. EHOS never lists the disabled to an application. `deadline:`, in milliseconds, goes
+  (100 by default). Or `after:`, the `next` of the page before, which carries the rest; beside
+  it only `in` and `capabilities`, which must be the ones it carries. EHOS never lists the disabled to an application. `deadline:`, in milliseconds, goes
   with any of them.
   """
   @type list_option ::
@@ -177,7 +175,11 @@ defmodule EhosContract.Auth.People do
   @doc """
   One page of the people, in the order of their email, and the cursor of the next page,
   `nil` on the last. The cursor carries the page's `in`, `capabilities`, `q`, `state` and
-  `limit`: ask for the next page with `after:` alone, or with `after:` and `deadline:`.
+  `limit`: ask for the next page with `after:`, without `q:`, `state:` and `limit:`.
+
+  **The cursor is not signed.** When it comes back from a browser, give `in:` and
+  `capabilities:` again beside it: the call raises if the cursor carries another list or other
+  capabilities. Without them, the cursor alone says whose people the page lists.
 
   Raises `ArgumentError` for an option it does not take, as documented in
   `t:list_option/0`.
@@ -189,8 +191,7 @@ defmodule EhosContract.Auth.People do
     {server, until, opts} = call_options!(opts)
     query = query!(opts)
 
-    with :ok <- lists_known(server, query, until),
-         {:ok, body, headers} <- read(server, "?" <> URI.encode_query(query), until),
+    with {:ok, body, headers} <- read(server, "?" <> URI.encode_query(query), until),
          :ok <- the_list_named(query, body),
          {:ok, people} <- people(body) do
       {:ok, %{people: people, next: next(headers, query)}}
@@ -368,36 +369,35 @@ defmodule EhosContract.Auth.People do
 
   ## The calls
 
-  # An EHOS that does not know `in` ignores it and answers the whole company, so a query that
-  # names a list is sent only to one that serves the route that came with the lists.
-  defp lists_known(server, query, until) do
-    if List.keymember?(query, "in", 0),
-      do: server |> Workload.serves?({"POST", @checks}, @deadline, until: until) |> known(),
-      else: :ok
+  # An EHOS that does not know `in` and `capability` ignores them and answers the whole company, so
+  # a query that names a list takes only an answer that says it is that list, for those
+  # capabilities. The answer says it, not the version or the routes: while EHOS is upgraded or put
+  # back, two versions answer in turn.
+  defp the_list_named(query, body) do
+    case {List.keyfind(query, "in", 0), body} do
+      {nil, _body} ->
+        :ok
+
+      {{"in", list}, %{"list" => list, "capabilities" => named}} when is_list(named) ->
+        if Enum.sort(named) == Enum.sort(asked_capabilities(query)),
+          do: :ok,
+          else: unexpected("a list for other capabilities")
+
+      {_asked, %{"list" => _other}} ->
+        unexpected("another list")
+
+      {_asked, _body} ->
+        Logger.warning("This EHOS does not say whose people a list holds: upgrade EHOS")
+        {:error, :unsupported}
+    end
   end
 
-  defp known({:ok, true}), do: :ok
-
-  defp known({:ok, false}) do
-    Logger.warning("This EHOS does not know whose people a list holds: upgrade EHOS")
-    {:error, :unsupported}
+  defp asked_capabilities(query) do
+    case List.keyfind(query, "capability", 0) do
+      {"capability", names} -> names |> String.split(",") |> Enum.uniq()
+      nil -> []
+    end
   end
-
-  defp known({:error, {:status, status}}), do: refusal(status, "")
-  defp known({:error, {:unreachable, reason}}), do: unreachable(reason)
-  defp known({:error, reason}), do: {:error, reason}
-
-  # While EHOS is upgraded, an older one can answer beside the newer that listed its routes. EHOS
-  # never says `second_factor` of a person in the application's list, and that older one always
-  # does, so a list that has it is the company's.
-  defp the_list_named(query, %{"people" => people}) when is_list(people) do
-    if List.keyfind(query, "in", 0) == {"in", "application"} and
-         Enum.any?(people, &(is_map(&1) and is_map_key(&1, "second_factor"))),
-       do: known({:ok, false}),
-       else: :ok
-  end
-
-  defp the_list_named(_query, _body), do: :ok
 
   defp read(server, rest, until), do: call(server, :get, "/api/v1/people" <> rest, nil, until)
 
@@ -436,12 +436,12 @@ defmodule EhosContract.Auth.People do
         {:error, :unknown_person}
 
       {:ok, %{"error" => "unknown_capability", "message" => message}} ->
-        Logger.warning("EHOS's people API refused a capability: #{message}")
+        Logger.warning("EHOS's people API refused a capability: #{inspect(message)}")
         {:error, :unknown_capability}
 
       # Such as a list that is not named by an application that must name one.
       {:ok, %{"error" => "invalid", "message" => message}} ->
-        unexpected("status 422: #{message}")
+        unexpected("status 422: #{inspect(message)}")
 
       _other ->
         unexpected("status 422")
@@ -513,31 +513,51 @@ defmodule EhosContract.Auth.People do
     do: names?(names, @max_capabilities) and not Enum.any?(names, &String.contains?(&1, ","))
 
   defp names?([_ | _] = names, max),
-    do: length(names) <= max and Enum.all?(names, &(is_binary(&1) and &1 != ""))
+    do:
+      length(names) <= max and
+        Enum.all?(names, &(is_binary(&1) and &1 != "" and String.valid?(&1)))
 
   defp names?(_other, _max), do: false
 
   # A cursor is a value a page may have handed a browser: what it carries is held to the same
   # rules as the options, and it must carry EHOS's `after`.
-  defp query!(after: cursor) when is_binary(cursor) do
-    with {:ok, query} <- Base.url_decode64(cursor, padding: false),
+  # `in:` and `capabilities:` beside it are the list the page asks for, whatever the cursor says.
+  defp query!(opts) do
+    if Keyword.has_key?(opts, :after), do: next_query!(opts), else: first_query!(opts)
+  end
+
+  defp next_query!(opts) do
+    {cursor, named} = Keyword.pop!(opts, :after)
+
+    with true <- is_binary(cursor),
+         {:ok, query} <- Base.url_decode64(cursor, padding: false),
          params = URI.decode_query(query),
          true <- Map.keys(params) -- @page_params == [],
          {after_key, params} when is_binary(after_key) and after_key != "" <-
            Map.pop(params, "after"),
-         {:ok, opts} <- cursor_opts(params) do
-      [{"after", after_key} | query!(opts)]
+         {:ok, carried} <- cursor_opts(params),
+         true <- named == [] or same_list?(named, carried) do
+      [{"after", after_key} | first_query!(carried)]
     else
-      _bad -> raise ArgumentError, "after: takes the next of a page list/1 answered"
+      _bad ->
+        raise ArgumentError,
+              "after: takes the next of a page list/1 answered, and beside it only the in: and " <>
+                "capabilities: of that page"
     end
   end
 
-  defp query!(opts) do
+  defp same_list?(named, carried),
+    do: Enum.sort(named) == carried |> Keyword.take([:in, :capabilities]) |> Enum.sort()
+
+  defp first_query!(opts) do
     # EHOS filters by capabilities only the application's list, whose holders have all joined.
     if opts[:capabilities] != nil and (opts[:in] != :application or opts[:state] != nil),
       do: bad!()
 
-    Enum.map(opts, fn
+    # An empty search box: EHOS refuses an empty prefix, and it would match everyone.
+    opts
+    |> Enum.reject(&(&1 == {:q, ""}))
+    |> Enum.map(fn
       {:in, list} when list in @lists ->
         {"in", Atom.to_string(list)}
 
@@ -598,7 +618,7 @@ defmodule EhosContract.Auth.People do
         ArgumentError,
         "list/1 takes in: (:company, :application), capabilities: (1 to #{@max_capabilities} " <>
           "names, with in: :application and without state:), q: (at most #{@max_q_bytes} " <>
-          "bytes), state: (:invited, :joined), limit: (1..500), or after: alone; and deadline:"
+          "bytes), state: (:invited, :joined), limit: (1..500), or after:; and deadline:"
       )
 
   defp people(%{"people" => people}) when is_list(people) do

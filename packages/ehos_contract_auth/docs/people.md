@@ -9,8 +9,9 @@ a task, and offer only those people. The application asks as itself, not as a si
 - You did the steps of [Get started](getting-started.md).
 - Someone who manages people in EHOS agrees to what the application asks, for each environment.
   Until then, EHOS refuses each call.
-- For `ehos.yaml/v9`, the EHOS of your installation reads `ehos.manifest/v11`. An older EHOS
-  refuses the manifest when it deploys.
+- For `ehos.yaml/v9`, your installation runs EHOS 0.50.0 or later. EHOS 0.49.0 deploys the
+  application but refuses each reading of the people. An earlier EHOS refuses the manifest when it
+  deploys. Until your installation has EHOS 0.50.0, stay at `people: read`.
 
 ## 1. Ask for the people in `ehos.yaml`
 
@@ -82,9 +83,9 @@ The child refuses to start, and the boot of the host stops, in each of these cas
 - The key file is not the one private Ed25519 JWK that EHOS gives.
 
 `config :ehos_contract_auth, :people` and the child `EhosContract.Auth.People` are the older names
-of this configuration and this child. If you keep `people:`, check that key in the condition. They still start the process, with the name
-`EhosContract.Auth.Workload`, and log a warning. If you configure `:workload` and `:people`, the
-child refuses to start.
+of this configuration and this child. If you keep `people:`, check that key in the condition. They
+still start the process, with the name `EhosContract.Auth.Workload`, and log a warning. If you
+configure `:workload` and `:people`, the child refuses to start.
 
 **Result:** the child runs. It fetches nothing at start, so the host starts also while EHOS is down.
 
@@ -98,7 +99,7 @@ directory = EhosContract.Auth.People.directory()
 {:ok, %{people: people, next: next}} = directory.list(in: :application, q: "ad", limit: 50)
 # next is nil on the last page
 if next do
-  {:ok, %{people: more, next: _}} = directory.list(after: next)
+  {:ok, %{people: more, next: _}} = directory.list(in: :application, after: next)
 end
 
 {:ok, person} = directory.get(id)
@@ -118,7 +119,7 @@ not answer](without-ehos.md).
 | `q:` | the start of the name or the email, 2048 bytes or fewer |
 | `state:` | `:invited`, `:joined`, or a list of both; both when not given |
 | `limit:` | from 1 to 500 people on a page |
-| `after:` | the `next` of the page before, without the options above: it holds those of the first page; `nil` raises |
+| `after:` | the `next` of the page before, without `q:`, `state:` and `limit:`: it holds those of the first page; `nil` raises |
 | `deadline:` | the milliseconds that the whole call may take: [Give a call a deadline](#5-give-a-call-a-deadline) |
 
 With `ehos.yaml/v9`, give `in:` in each first call. Without it, EHOS refuses the list, and the call
@@ -127,8 +128,11 @@ answers `:unavailable`. With `people: read`, a call without `in:` gives everyone
 EHOS gives the people in the order of their emails, and never gives a disabled person in a list.
 `get/1` also gives a disabled person, with `state: :disabled`.
 
-An option that EHOS would refuse raises `ArgumentError` before the package asks EHOS. A changed
-`after:` value raises too.
+An option that EHOS would refuse raises `ArgumentError` before the package asks EHOS.
+
+**If `next` goes through the browser, give `in:` and `capabilities:` again beside `after:`.** The
+package does not sign `next`, and a person can change it. If `next` is for another list than the
+call names, the call raises. A call with `after:` alone gives the list that `next` names.
 
 To read every person at one time, use `EhosContract.Auth.People.all/1`. It reads pages of 500, and
 answers `{:error, :too_many}` if there are more people than its `max:`, 10,000 by default. It
@@ -211,27 +215,22 @@ grant, and signs the request with the client key. EHOS issues the credential for
 - If EHOS refuses the credential with 401, the call gets a new credential and tries one more time.
 
 Each request to EHOS uses https, follows no redirect, reads 1 MiB or less, and stops after 10
-seconds. When EHOS does not answer, a call without `in:` answers in about 40 seconds or less. A call
-with `in:` can take 2 times as long, because it can ask EHOS for its routes first. When EHOS refuses,
-a call answers at once.
+seconds. When EHOS does not answer, a call answers in about 40 seconds or less. When EHOS refuses, a
+call answers at once.
 
 ## What occurs with an older EHOS?
 
-An EHOS that does not know the 2 lists ignores `in=application`, and answers with everyone in the
-company. The package does not accept that answer as the list of the application:
+EHOS 0.49.0 and earlier do not know the 2 lists. They ignore `in=application`, and answer with
+everyone in the company. The package does not accept that answer as the list of the application:
 
-1. Before the first call with `in:`, the package asks EHOS which routes it serves, at
-   `GET /api/v1`. The route of `check/1` came to EHOS together with the 2 lists.
-2. If EHOS does not serve that route, the call answers `:unsupported`, and the package does not ask
-   for the list.
-3. If EHOS serves it, the package remembers that until it gets the next credential, 10 minutes or
-   less.
-4. During an upgrade, an old EHOS and a new one can answer in turn. So the package also reads the
-   answer. An older EHOS says of each person if they have a second factor, and EHOS never says that
-   in the list of an application. The package refuses a list that says it.
+- A newer EHOS says in each answer whose people the list holds, and for which capabilities.
+- The package compares that with the call. If the answer does not say it, the call gives
+  `:unsupported` and no person.
 
-The package reads the routes, not the version number, because an EHOS built from a commit has no
-version number that tells what it serves.
+The package reads the answer, not the version number of EHOS. During an upgrade, an old EHOS and a
+new one can answer in turn, so only the answer itself says which EHOS wrote it.
+
+`check/1` gives `:unsupported` when EHOS does not serve the check.
 
 The package keeps no copy of the people. When EHOS cannot answer, the call fails and the page tells
 the person. The rest of the application continues to work.
