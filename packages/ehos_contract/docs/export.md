@@ -329,7 +329,7 @@ In a deployment, the document goes to EHOS in the bundle, with the manifest of t
 3. EHOS keeps the document with the deployment. A deployment without the document lets no read
    model out.
 
-Update `ehosctl` before you update `ehos_contract_auth`. The page of `ehos_contract_auth` on the
+Update `ehosctl` before you mark the first read model. The page of `ehos_contract_auth` on the
 manifest and the bundle tells the order.
 
 ## An example

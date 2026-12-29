@@ -19,7 +19,8 @@ defmodule Mix.Tasks.EhosContract.Bundle do
     capabilities when the domain opens none;
   - `ei_export.json`, what of the domain's read models EHOS's reader may read: the document
     `mix ehos_contract.ei_export` writes, but on one line, as the graph documents are. Only
-    when at least one read model leaves; an application that lets none out sends no such file;
+    when at least one read model leaves, which its contract marks with `ei:`; an application
+    whose contracts mark none sends no such file;
   - `bundle.json`, the index: the bundle's version, and each file by its path, its size and its
     SHA-256 (`EhosContract.Auth.Bundle`). The version is `ehos.bundle/v4` when the bundle holds
     `ei_export.json`, and `ehos.bundle/v3` when it does not.
@@ -31,10 +32,11 @@ defmodule Mix.Tasks.EhosContract.Bundle do
   EHOS takes a bundle of `ehos.bundle/v3` only once it reads that version, and one of
   `ehos.bundle/v4` only once it reads that one. An `ehosctl` that reads `v4` sends a `v4` bundle
   as `v3`, without the export document, to an EHOS that does not read `v4` yet. An earlier
-  `ehosctl` refuses a `v4` bundle and sends nothing, so update `ehosctl` before this package.
+  `ehosctl` refuses a `v4` bundle and sends nothing, so update `ehosctl` before a contract
+  marks its first read model.
 
-  The task says how many of the domain's read models EHOS's reader may read, and so whether the
-  bundle holds `ei_export.json`.
+  The task says how many of the read models that the domain's contracts mark EHOS's reader may
+  read, and so whether the bundle holds `ei_export.json`.
 
   It refuses a directory that holds anything, so a document of a contract removed since an earlier
   run is never sent with the rest. The index is checked against EHOS's schema and the rules EHOS
@@ -214,18 +216,23 @@ defmodule Mix.Tasks.EhosContract.Bundle do
       open = Enum.count(views, & &1["exportable"])
 
       Mix.shell().info(
-        "written: #{Path.join(dir, @export)}; EHOS's reader may read #{open} of " <>
-          "#{length(views)} read models"
+        "written: #{Path.join(dir, @export)}; EHOS's reader may read #{open} of the " <>
+          "#{length(views)} read models that the contracts mark with ei:"
       )
 
       @export
     else
-      Mix.shell().info(
-        "no #{@export}: EHOS's reader may read none of the #{length(views)} read models"
-      )
-
+      Mix.shell().info("no #{@export}: #{none(views)}")
       nil
     end
+  end
+
+  defp none([]),
+    do: "the contracts mark no read model with ei:, so nothing leaves for EHOS's reader"
+
+  defp none(views) do
+    "EHOS's reader may read none of the #{length(views)} read models that the contracts " <>
+      "mark with ei:"
   end
 
   # A new file, never one already there or a link put in its place during the run. Where case

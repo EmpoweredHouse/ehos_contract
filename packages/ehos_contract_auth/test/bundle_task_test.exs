@@ -355,25 +355,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
     def confirm?(_capability), do: true
   end
 
-  # The shop's stock, a read model with a table that leaves to EHOS's reader; and the same
-  # stock blocked, so that nothing of the shop leaves.
+  # The shop's stock, a read model that its contract marks for EHOS's reader; the same stock
+  # without the mark, so that nothing of the shop leaves; and one marked and refused, as a
+  # project that compiles without the compiler `:ehos_contract` can have it.
   defmodule ShopStock do
-    @moduledoc false
-    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
-
-    aggregate :shelf, "Shelf" do
-      identity(:shelf_id)
-      command(:count_shelf, "Count a shelf", by: :clerk, emits: :shelf_counted)
-      event(:shelf_counted, "Shelf counted")
-    end
-
-    read_model :stock, "Stock", projects: :shelf_counted, table: "shop_stock", key: :shelf_id do
-      field(:shelf_id, {:id, :shelf}, label: "Shelf")
-      field(:count, :integer, label: "Count")
-    end
-  end
-
-  defmodule ShopStockBlocked do
     @moduledoc false
     use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
 
@@ -387,9 +372,48 @@ defmodule EhosContract.Auth.BundleTaskTest do
       projects: :shelf_counted,
       table: "shop_stock",
       key: :shelf_id,
-      ei: :blocked do
+      ei: :rows do
       field(:shelf_id, {:id, :shelf}, label: "Shelf")
       field(:count, :integer, label: "Count")
+    end
+  end
+
+  defmodule ShopStockUnmarked do
+    @moduledoc false
+    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
+
+    aggregate :shelf, "Shelf" do
+      identity(:shelf_id)
+      command(:count_shelf, "Count a shelf", by: :clerk, emits: :shelf_counted)
+      event(:shelf_counted, "Shelf counted")
+    end
+
+    read_model :stock, "Stock",
+      projects: :shelf_counted,
+      table: "shop_stock",
+      key: :shelf_id do
+      field(:shelf_id, {:id, :shelf}, label: "Shelf")
+      field(:remark, :string, label: "Remark")
+    end
+  end
+
+  defmodule ShopStockRefused do
+    @moduledoc false
+    use EhosContract.Contract, domain: ShopDomain, context: :orders, id: "shop.stock"
+
+    aggregate :shelf, "Shelf" do
+      identity(:shelf_id)
+      command(:count_shelf, "Count a shelf", by: :clerk, emits: :shelf_counted)
+      event(:shelf_counted, "Shelf counted")
+    end
+
+    read_model :stock, "Stock",
+      projects: :shelf_counted,
+      table: "shop_stock",
+      key: :shelf_id,
+      ei: :rows do
+      field(:shelf_id, {:id, :shelf}, label: "Shelf")
+      field(:remark, :string, label: "Remark")
     end
   end
 
@@ -515,7 +539,8 @@ defmodule EhosContract.Auth.BundleTaskTest do
       assert output =~ "written: a bundle of 3 graph documents in #{out}"
 
       assert output =~
-               "written: #{Path.join(out, @export)}; EHOS's reader may read 1 of 1 read models"
+               "written: #{Path.join(out, @export)}; EHOS's reader may read 1 of the 1 read models " <>
+                 "that the contracts mark with ei:"
 
       alone = Path.join(dir, "alone.json")
       capture_io(fn -> Mix.Tasks.EhosContract.EiExport.run(["--output", alone]) end)
@@ -543,12 +568,16 @@ defmodule EhosContract.Auth.BundleTaskTest do
     test "is not in the bundle when no read model leaves: the index stays ehos.bundle/v3", %{
       tmp_dir: dir
     } do
-      for {modules, views} <- [
-            {[ShopDomain, ShopOrders, ShopStockBlocked], 1},
-            {[ShopDomain, ShopOrders], 0}
+      unmarked = "the contracts mark no read model with ei:, so nothing leaves for EHOS's reader"
+
+      for {modules, why} <- [
+            {[ShopDomain, ShopOrders], unmarked},
+            {[ShopDomain, ShopOrders, ShopStockUnmarked], unmarked},
+            {[ShopDomain, ShopOrders, ShopStockRefused],
+             "EHOS's reader may read none of the 1 read models that the contracts mark with ei:"}
           ] do
         {out, output} = bundle(dir, modules)
-        assert output =~ "no #{@export}: EHOS's reader may read none of the #{views} read models"
+        assert output =~ "no #{@export}: #{why}\n"
         refute File.exists?(Path.join(out, @export))
         index = Jason.decode!(File.read!(Path.join(out, "bundle.json")))
         assert index["schema"] == "ehos.bundle/v3"

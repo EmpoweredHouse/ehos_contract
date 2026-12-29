@@ -46,10 +46,10 @@ The bundle has these parts:
   capabilities;
 - `ei_export.json`, which read models of the application's domain EHOS's reader may read, and
   which of their fields. It is the document that `mix ehos_contract.ei_export` writes for that
-  domain, on one line. The bundle has this document only when at least one read model leaves. [What of a read
-  model leaves for EHOS's
+  domain, on one line. The bundle has this document only when at least one read model leaves, which
+  its contract marks with `ei:`. [What of a read model leaves for EHOS's
   reader?](https://github.com/EmpoweredHouse/ehos_contract/blob/main/packages/ehos_contract/docs/export.md)
-  tells which read models leave;
+  tells how to mark one;
 - `bundle.json`, the index, which names each file with its size and its SHA-256.
 
 The export document sets the version of the index:
@@ -59,9 +59,7 @@ The export document sets the version of the index:
 | has no `ei_export.json` | `ehos.bundle/v3` |
 | has `ei_export.json` | `ehos.bundle/v4` |
 
-Thus an application without a read model that leaves keeps `ehos.bundle/v3`. Examples are an
-application without a read model that has a `table:`, and one whose read models all have
-`ei: :blocked`.
+Thus an application whose contracts mark no read model keeps `ehos.bundle/v3`.
 
 The application's domain is the domain that the manifest names. The bundle has no document of
 another domain in `config :ehos_contract, applications:`. Thus a capability that another domain
@@ -81,10 +79,11 @@ EHOS takes an `ehos.bundle/v3` bundle only when it reads that version. Before yo
 this version of the package, make sure that the EHOS of your installation reads it.
 
 `ehosctl` sends the bundle to EHOS. An `ehosctl` earlier than X.Y.Z refuses an index of
-`ehos.bundle/v4`, and sends nothing. So release `ehosctl` first:
+`ehos.bundle/v4`, and sends nothing. So update `ehosctl` before a contract marks its first read
+model:
 
 1. Update `ehosctl` to X.Y.Z or later, in each workflow that sends the bundle.
-2. Update `ehos_contract_auth` to this version.
+2. Mark the read model, and deploy.
 
 `ehosctl` X.Y.Z asks EHOS if it reads `ehos.bundle/v4`. If EHOS does not, `ehosctl` sends the bundle
 without `ei_export.json`, as `ehos.bundle/v3`. EHOS's reader then gets no rows of that deployment.
