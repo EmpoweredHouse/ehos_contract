@@ -158,7 +158,14 @@ defmodule EhosContract.EiExport.Document do
 
   @doc """
   Whether EHOS's reader may read at least one read model of the document. A bundle
-  carries the document only then.
+  carries the document only then. An application that marks no read model has no views, so
+  nothing of it leaves.
+
+      Document.leaves?(%{"views" => [%{"name" => "member_directory", "exportable" => true}]})
+      #=> true
+
+      Document.leaves?(%{"views" => []})
+      #=> false
   """
   @spec leaves?(map()) :: boolean()
   def leaves?(document), do: Enum.any?(document["views"], & &1["exportable"])

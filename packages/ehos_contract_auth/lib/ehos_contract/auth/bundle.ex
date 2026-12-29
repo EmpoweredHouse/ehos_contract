@@ -35,6 +35,9 @@ defmodule EhosContract.Auth.Bundle do
   The versions of `bundle.json` this package writes: `ehos.bundle/v3` for an application that
   lets no read model out, `ehos.bundle/v4` for one that does, since a contract of it marks one
   with `ei:`.
+
+      Bundle.versions()
+      #=> ["ehos.bundle/v3", "ehos.bundle/v4"]
   """
   @spec versions() :: [String.t()]
   def versions, do: @versions
@@ -46,7 +49,13 @@ defmodule EhosContract.Auth.Bundle do
   @spec version() :: String.t()
   def version, do: @v3
 
-  @doc "Where the schema of `version`, one of `versions/0`, is; without one, of `version/0`."
+  @doc """
+  The path of the JSON Schema of `version`, one of `versions/0`. Without an argument, the schema
+  of `version/0`. For any other version, it raises `KeyError`.
+
+      index = "bundle/bundle.json" |> File.read!() |> Jason.decode!()
+      schema = index["schema"] |> Bundle.schema_file() |> File.read!() |> Jason.decode!()
+  """
   @spec schema_file(String.t()) :: Path.t()
   def schema_file(version \\ version()), do: Map.fetch!(@files, version)
 
