@@ -433,6 +433,13 @@ defmodule EhosContract.ReadModelTablesTest do
       source = File.read!(Path.join(dir, again))
       assert source =~ "Migrations.RecordChanges_TableCheckRooms2 do"
       assert length(all.()) == 4
+
+      # A third time, where a table of another name has the module that the next number gives.
+      last = again |> String.slice(0, 14) |> String.to_integer()
+      unrecord = "EhosContract.Migrations.unrecord_changes(:TableCheckRooms, key: [:room_id])"
+      File.write!(Path.join(dir, "#{last + 1}_unrecord_rooms_again.exs"), unrecord)
+      File.write!(Path.join(dir, "#{last + 2}_record_changes_TableCheckRooms3.exs"), "")
+      assert List.last(all.()) =~ ~r/\A[0-9]{14}_record_changes_TableCheckRooms_4\.exs\z/
     end
 
     # The contracts an application configures, for the task to read.
