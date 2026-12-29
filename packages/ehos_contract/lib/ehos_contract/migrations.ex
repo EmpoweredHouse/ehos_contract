@@ -308,10 +308,12 @@ defmodule EhosContract.Migrations do
   Call it when a contract no longer marks the read model with `ei:`. The view stops
   leaving with the release that takes the mark away, and nothing asks for this
   migration. Without it, the triggers stay: each write to the table still runs them, and
-  the key of each row that leaves is kept in `ehos_contract_removed_keys`, which only a
-  read by EHOS's reader empties. Run it with that release or a later one: the release
-  before it still answers EHOS's reader, and without the record a read by changes answers
-  `409 unknown_since`.
+  the key of each row that leaves stays in `ehos_contract_removed_keys`, since no read
+  deletes the old ones any more. Such a key can be the id of a person, whom an erasure
+  does not reach there. Run it with that release or a later one: the release before it
+  still answers EHOS's reader, and without the record a read by changes answers
+  `409 unknown_since`. It waits for the transactions that use the table, and locks the
+  table until the migration ends.
   """
   @spec unrecord_changes(atom() | String.t(), keyword()) :: :ok
   def unrecord_changes(table, opts)
@@ -394,7 +396,7 @@ defmodule EhosContract.Migrations do
         raise ArgumentError,
               "the database's ehos_contract storage is at version #{recorded}, and this " <>
                 "release needs version #{needed}#{why}: add a migration calling " <>
-                "EhosContract.Migrations.up(version: #{@current_version}) and run it"
+                "EhosContract.Migrations.up(version: #{needed}) and run it"
 
       recorded when recorded > @current_version ->
         newer!(repo, recorded)

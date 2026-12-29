@@ -82,7 +82,10 @@ defmodule EhosContract.BootTest do
 
     Repo.query!("COMMENT ON TABLE ehos_contract_events IS '7'")
 
-    assert_raise ArgumentError, ~r/is at version 7, and this release needs version 8: add/, fn ->
+    needs =
+      ~r/needs version 8: add a migration calling EhosContract\.Migrations\.up\(version: 8\)/
+
+    assert_raise ArgumentError, needs, fn ->
       EhosContract.Migrations.check!(Repo, [unmarked])
     end
   end
@@ -110,34 +113,21 @@ defmodule EhosContract.BootTest do
                  "to_regclass('ehos_contract_view_records')::text"
              )
 
-    {:ok, modules} = :application.get_key(:ehos_contract, :modules)
-    configured(Enum.filter(modules, &String.starts_with?(inspect(&1), "DispatchRig.")))
+    # The rig without its one contract that marks read models.
+    excluded = Application.get_env(:ehos_contract, :exclude, [])
+    Application.put_env(:ehos_contract, :exclude, ["ExportRig" | excluded])
+
+    on_exit(fn ->
+      Application.put_env(:ehos_contract, :exclude, excluded)
+      EhosContract.Registry.load!()
+    end)
+
     assert start_supervised!(EhosContract)
 
     open = %OpenAccount{account_id: "acc-8", branch_id: "b-1"}
     assert {:ok, _} = EhosContract.dispatch(Ledger, open, actor: @clerk)
     deposit = %Deposit{account_id: "acc-8", amount: 5}
     assert {:ok, _} = EhosContract.dispatch(Ledger, deposit, actor: @clerk)
-  end
-
-  # The contracts an application configures, `modules` of the test material.
-  defp configured(modules) do
-    :application.unload(:boot_rig)
-
-    :ok =
-      :application.load(
-        {:application, :boot_rig,
-         [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
-      )
-
-    previous = Application.fetch_env!(:ehos_contract, :applications)
-    Application.put_env(:ehos_contract, :applications, [:boot_rig])
-
-    on_exit(fn ->
-      Application.put_env(:ehos_contract, :applications, previous)
-      :application.unload(:boot_rig)
-      EhosContract.Registry.load!()
-    end)
   end
 
   test "storage missing stops the boot too, saying to migrate" do

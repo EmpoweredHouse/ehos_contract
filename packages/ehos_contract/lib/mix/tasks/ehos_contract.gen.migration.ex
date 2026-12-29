@@ -39,7 +39,8 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
     then read only the rows that changed since its last read. When the contract no longer
     marks the read model, the task writes nothing: `EhosContract.Migrations.unrecord_changes/2`
-    takes the record away.
+    takes the record away. When the mark is back after that, `--all` writes
+    `<timestamp>_record_changes_<table>_2.exs`.
 
   ## Where the task writes it
 
@@ -162,14 +163,8 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     now = DateTime.utc_now() |> Calendar.strftime("%Y%m%d%H%M%S") |> String.to_integer()
     version = max(now, latest + 1)
 
-    name = "#{if kind == :create, do: "create", else: "record_changes"}_#{table.table}"
+    name = name!(kind, table.table, dir)
     path = Path.join(dir, "#{version}_#{name}.exs")
-
-    # `<version>_create_<table>.exs` exactly: `create_x_create_<table>` is another's.
-    named = ~r/\A[0-9]{14}_#{Regex.escape(name)}\.exs\z/
-
-    if Enum.any?(migrations(dir), &Regex.match?(named, &1)),
-      do: Mix.raise("#{dir} already holds a migration named #{name}; it is never overwritten")
 
     module = Module.concat([repo, Migrations, Macro.camelize(name)])
 
@@ -184,6 +179,31 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     File.write!(path, source <> "\n", [:exclusive])
     Mix.shell().info("wrote #{path}")
     version
+  end
+
+  # A table is created once. Its changes are recorded again when a mark that was taken away
+  # is back, under a name of its own: Ecto runs no two migrations of one name.
+  defp name!(:create, table, dir) do
+    name = "create_#{table}"
+
+    if named?(dir, name),
+      do: Mix.raise("#{dir} already holds a migration named #{name}; it is never overwritten")
+
+    name
+  end
+
+  defp name!(:record, table, dir) do
+    name = "record_changes_#{table}"
+
+    [name]
+    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{name}_#{&1}"))
+    |> Enum.find(&(not named?(dir, &1)))
+  end
+
+  # `<version>_create_<table>.exs` exactly: `create_x_create_<table>` is another's.
+  defp named?(dir, name) do
+    named = ~r/\A[0-9]{14}_#{Regex.escape(name)}\.exs\z/
+    Enum.any?(migrations(dir), &Regex.match?(named, &1))
   end
 
   # Where Ecto keeps a repo's migrations: its `:priv`, or `priv/<repo's last name>`.

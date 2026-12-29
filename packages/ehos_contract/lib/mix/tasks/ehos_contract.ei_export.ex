@@ -56,7 +56,6 @@ defmodule Mix.Tasks.EhosContract.EiExport do
       end
 
     text = Document.encode(document, pretty: true) <> "\n"
-    open = Enum.count(document["views"], & &1["exportable"])
 
     case opts[:output] do
       nil ->
@@ -65,10 +64,7 @@ defmodule Mix.Tasks.EhosContract.EiExport do
       path ->
         Assistant.replace!(path, text)
 
-        Mix.shell().info(
-          "written: #{path}; EHOS's reader may read #{open} of the " <>
-            "#{length(document["views"])} read models that the contracts mark with ei:"
-        )
+        Mix.shell().info("written: #{path}; #{Document.summary(document)}")
     end
   end
 

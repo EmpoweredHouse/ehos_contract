@@ -379,6 +379,17 @@ defmodule EhosContract.EiExportDocumentTest do
     assert build([read_model(fields()), unmarked]) == build([read_model(fields())])
   end
 
+  test "says in one sentence what it lets out" do
+    unmarked = read_model(fields(), ei: nil)
+    untabled = read_model(fields(), name: :member_counts, table: nil, key: [])
+
+    assert Document.summary(build([unmarked])) ==
+             "the contracts mark no read model with ei:, so nothing leaves for EHOS's reader"
+
+    assert Document.summary(build([read_model(fields()), untabled])) ==
+             "EHOS's reader may read 1 of the 2 read models that the contracts mark with ei:"
+  end
+
   test "a marked view that does not leave says why, with no fields and no format" do
     refused = read_model([member(:membership_id, :id), member(:remark, :string)])
     untabled = read_model(fields(), name: :member_counts, table: nil, key: [])

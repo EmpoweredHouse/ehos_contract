@@ -17,12 +17,13 @@ A read model leaves only when its contract marks it. The mark says how it leaves
 | `ei: :rows` | its rows |
 | `ei: :document` | its rows, and each row also as a document that is a written text |
 | `ei: :transcript` | the same, for a document that is what people said, written down |
-| none | nothing, its name included |
+| none | nothing |
 
 - A marked read model needs a `table:`. The compiler refuses one without
   ([`P9`](refusals.md#refusals-p)).
+- The export document and the query do not name a read model without a mark.
 - A field of a marked read model leaves, unless a rule below keeps it.
-- No event of the log leaves.
+- The reader takes no event of the log.
 - No mark moves the version of a contract. A mark changes only what the reader takes.
 
 An application that marks no read model lets nothing out, and its team has nothing to do.
@@ -43,12 +44,13 @@ To let a read model leave:
    adds [the record of changes](#the-record-of-changes) to it.
 4. Run the migrations, and deploy. The reader takes the view whole the first time.
 
-To stop it, take the mark away and deploy. The view stops leaving with that deployment. What EI took
-before stays in EI.
+To stop it, take the mark away, with its `title:` and `date:`, and deploy. The view stops leaving
+with that deployment. What EI took before stays in EI.
 
 The record of changes stays on the table until a migration takes it away. While it stays, each write
-runs its triggers. The database also keeps the key of each removed row with no limit, because only a
-read by the reader deletes old keys. To take the record away, with that deployment or later:
+runs its triggers. The database also keeps the key of each row that leaves the table, because no read
+deletes the old keys any more. A key can be the id of a person, also after an erasure. To take the
+record away, with that deployment or later:
 
 <!-- not compiled: a migration of the host -->
 ```elixir
@@ -116,7 +118,7 @@ In a marked read model, the compiler refuses ([`P8`](refusals.md#refusals-p)):
 - a number whose unit is not in snake_case, such as `unit: :PLN`. The export document gives a unit
   as a snake_case name. Write `unit: :pln`.
 
-The compiler asks nothing of a read model without a mark.
+The compiler asks none of this of a read model without a mark.
 
 The compiler `:ehos_contract` makes these checks. It also refuses:
 

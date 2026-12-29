@@ -382,4 +382,57 @@ defmodule EhosContract.EiExportChangesCommitsTest do
         actor: @clerk
       )
   end
+
+  # The writer deletes a row and commits while the migration that takes the record away
+  # waits for it: the key that its trigger kept goes too, since no read would delete it.
+  test "a record taken away while a row leaves keeps no key of it" do
+    table = "unrecorded_under_a_writer"
+    {record, unrecord} = EhosContract.ReadModelTable.recording(table, [:id])
+    drop = fn -> Repo.query!("DROP TABLE IF EXISTS #{table}") end
+    kept = "SELECT count(*) FROM ehos_contract_removed_keys WHERE view_table = $1"
+
+    drop.()
+    Repo.query!("CREATE TABLE #{table} (id text PRIMARY KEY)")
+
+    on_exit(fn ->
+      Repo.query!("DELETE FROM ehos_contract_removed_keys WHERE view_table = $1", [table])
+      Repo.query!("DELETE FROM ehos_contract_view_records WHERE view_table = $1", [table])
+      drop.()
+    end)
+
+    Enum.each(record, &Repo.query!/1)
+    Repo.query!("INSERT INTO #{table} (id) VALUES ('person-1')")
+    test = self()
+
+    writer =
+      Task.async(fn ->
+        Repo.transaction(fn ->
+          Repo.query!("DELETE FROM #{table}")
+          send(test, :deleted)
+          receive do: (:commit -> :ok)
+        end)
+      end)
+
+    assert_receive :deleted, 5_000
+
+    migration =
+      Task.async(fn -> Repo.transaction(fn -> Enum.each(unrecord, &Repo.query!/1) end) end)
+
+    waits =
+      "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '#{table}'::regclass"
+
+    assert eventually(fn -> Repo.query!(waits).rows == [[1]] end), "the migration waits"
+    send(writer.pid, :commit)
+    assert {:ok, :ok} = Task.await(writer)
+    assert {:ok, :ok} = Task.await(migration)
+    assert Repo.query!(kept, [table]).rows == [[0]]
+  end
+
+  defp eventually(fun, left \\ 250) do
+    cond do
+      fun.() -> true
+      left == 0 -> false
+      true -> Process.sleep(20) && eventually(fun, left - 1)
+    end
+  end
 end
