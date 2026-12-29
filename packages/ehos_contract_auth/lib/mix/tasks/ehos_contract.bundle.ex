@@ -209,30 +209,16 @@ defmodule Mix.Tasks.EhosContract.Bundle do
         error in ArgumentError -> Mix.raise(Exception.message(error))
       end
 
-    views = document["views"]
+    summary = EiExport.Document.summary(document)
 
     if EiExport.Document.leaves?(document) do
       create!(dir, @export, [EiExport.Document.encode(document), "\n"])
-      open = Enum.count(views, & &1["exportable"])
-
-      Mix.shell().info(
-        "written: #{Path.join(dir, @export)}; EHOS's reader may read #{open} of the " <>
-          "#{length(views)} read models that the contracts mark with ei:"
-      )
-
+      Mix.shell().info("written: #{Path.join(dir, @export)}; #{summary}")
       @export
     else
-      Mix.shell().info("no #{@export}: #{none(views)}")
+      Mix.shell().info("no #{@export}: #{summary}")
       nil
     end
-  end
-
-  defp none([]),
-    do: "the contracts mark no read model with ei:, so nothing leaves for EHOS's reader"
-
-  defp none(views) do
-    "EHOS's reader may read none of the #{length(views)} read models that the contracts " <>
-      "mark with ei:"
   end
 
   # A new file, never one already there or a link put in its place during the run. Where case

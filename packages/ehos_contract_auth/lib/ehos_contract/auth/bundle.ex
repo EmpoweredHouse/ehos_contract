@@ -33,16 +33,20 @@ defmodule EhosContract.Auth.Bundle do
 
   @doc """
   The versions of `bundle.json` this package writes: `ehos.bundle/v3` for an application that
-  lets no read model out, `ehos.bundle/v4` for one that does.
+  lets no read model out, `ehos.bundle/v4` for one that does, since a contract of it marks one
+  with `ei:`.
   """
   @spec versions() :: [String.t()]
   def versions, do: @versions
 
-  @doc "The newest version of `bundle.json` this package writes, `ehos.bundle/v4`."
+  @doc """
+  The version of `bundle.json` this package writes for an application that lets no read model
+  out, `ehos.bundle/v3`. `versions/0` lists both; an index says its own under `schema`.
+  """
   @spec version() :: String.t()
-  def version, do: List.last(@versions)
+  def version, do: @v3
 
-  @doc "Where the schema of `version`, one of `versions/0`, is."
+  @doc "Where the schema of `version`, one of `versions/0`, is; without one, of `version/0`."
   @spec schema_file(String.t()) :: Path.t()
   def schema_file(version \\ version()), do: Map.fetch!(@files, version)
 

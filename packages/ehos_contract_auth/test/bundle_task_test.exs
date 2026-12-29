@@ -574,7 +574,7 @@ defmodule EhosContract.Auth.BundleTaskTest do
             {[ShopDomain, ShopOrders], unmarked},
             {[ShopDomain, ShopOrders, ShopStockUnmarked], unmarked},
             {[ShopDomain, ShopOrders, ShopStockRefused],
-             "EHOS's reader may read none of the 1 read models that the contracts mark with ei:"}
+             "EHOS's reader may read 0 of the 1 read models that the contracts mark with ei:"}
           ] do
         {out, output} = bundle(dir, modules)
         assert output =~ "no #{@export}: #{why}\n"
@@ -812,7 +812,9 @@ defmodule EhosContract.Auth.BundleTaskTest do
                %{v3 | "properties" => Map.delete(v3["properties"], "schema")}
 
       assert Bundle.versions() == ~w(ehos.bundle/v3 ehos.bundle/v4)
-      assert Bundle.version() == "ehos.bundle/v4"
+      # As before for an application whose contracts mark no read model.
+      assert Bundle.version() == "ehos.bundle/v3"
+      assert Bundle.schema_file() == Bundle.schema_file("ehos.bundle/v3")
     end
   end
 
