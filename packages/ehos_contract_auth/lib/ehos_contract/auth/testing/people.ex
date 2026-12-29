@@ -38,7 +38,25 @@ defmodule EhosContract.Auth.Testing.People do
   end
 
   @impl true
-  @doc "Who of the test's people holds the capabilities, which `capabilities:` gives each."
+  @doc """
+  Whether each of the people named holds every one of the capabilities, which
+  `capabilities:` gives each of the test's people.
+
+      ada = "6f1c0a1e-0000-4000-8000-000000000001"
+
+      EhosContract.Auth.Testing.stub_people([
+        %{id: ada, email: "ada@example.com", capabilities: ["shop.approve_order"]}
+      ])
+
+      {:ok, %{^ada => true}} =
+        EhosContract.Auth.Testing.People.check(
+          people: [ada],
+          capabilities: ["shop.approve_order"]
+        )
+
+  An id that none of the test's people has makes the whole call `{:error, :unknown_person}`.
+  An error the test gave to `stub_people/1` is the answer as it is.
+  """
   @spec check([People.check_option()]) ::
           {:ok, %{String.t() => boolean()}} | {:error, People.reason()}
   def check(opts) do

@@ -69,7 +69,10 @@ defmodule EhosContract.Auth.People.Directory.Static do
   def get(id, opts), do: get(id, opts, configured())
 
   @impl true
-  @doc "Who of the configured people holds the capabilities."
+  @doc """
+  Whether each of the people named holds every one of the capabilities, over the configured
+  people. An id that none of them has makes the whole call `{:error, :unknown_person}`.
+  """
   @spec check([People.check_option()]) ::
           {:ok, %{String.t() => boolean()}} | {:error, :unknown_person}
   def check(opts), do: check(opts, configured())
@@ -110,7 +113,18 @@ defmodule EhosContract.Auth.People.Directory.Static do
     end
   end
 
-  @doc "Who of `people` holds the capabilities."
+  @doc """
+  Whether each of the people named holds every one of the capabilities, over `people`. An id
+  that none of them has makes the whole call `{:error, :unknown_person}`.
+
+      ada = "6f1c0a1e-0000-4000-8000-000000000001"
+
+      {:ok, %{^ada => true}} =
+        EhosContract.Auth.People.Directory.Static.check(
+          [people: [ada], capabilities: ["shop.approve_order"]],
+          [%{id: ada, email: "ada@example.com", capabilities: ["shop.approve_order"]}]
+        )
+  """
   @spec check([People.check_option()], [map() | Person.t()]) ::
           {:ok, %{String.t() => boolean()}} | {:error, :unknown_person}
   def check(opts, people) when is_list(opts) and is_list(people) do

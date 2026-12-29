@@ -221,16 +221,20 @@ defmodule EhosContract.Auth.People do
   Whether each of the people named holds every one of the capabilities named, in this
   application and its environment, through any of their roles.
 
-      {:ok, %{"6f1c…" => true, "91b4…" => false}} =
+      ada = "6f1c0a1e-0000-4000-8000-000000000001"
+      alan = "6f1c0a1e-0000-4000-8000-000000000002"
+
+      {:ok, %{^ada => true, ^alan => false}} =
         EhosContract.Auth.People.check(
-          people: ["6f1c…", "91b4…"],
+          people: [ada, alan],
           capabilities: ["shop.approve_order", "shop.read_order"]
         )
 
   The answer has each id as it was given. **`false` is EHOS's no**: the person has not
   joined, is disabled, or has no role that grants one of the capabilities. When EHOS cannot
   answer for even one person, the call is an `{:error, reason}` for all of them, never a
-  `false`: do not go on as if either were the answer.
+  `false`; an id that names nobody is `{:error, :unknown_person}`. Do not go on as if an
+  error were a yes or a no.
 
   **`true` does not say "this record".** A role can grant a capability for some records
   only, and EHOS does not say so here. The application still decides when the person acts,

@@ -36,7 +36,7 @@ defmodule EhosContract.Auth.People.Directory do
   @callback get(String.t(), [People.call_option()]) ::
               {:ok, Person.t()} | {:error, People.reason()}
 
-  @doc "Who holds the capabilities, as `EhosContract.Auth.People.check/1` answers it."
+  @doc "Whether each of the people named holds every one of the capabilities, as `EhosContract.Auth.People.check/1` answers it."
   @callback check([People.check_option()]) ::
               {:ok, %{String.t() => boolean()}} | {:error, People.reason()}
 
