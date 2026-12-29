@@ -8,7 +8,7 @@ defmodule EhosContract.Migrations.V03 do
   # under the process module that includes it.
   #
   # The first version that removes: a node of an older release would fail on every
-  # append, writing a column that is gone, so `EhosContract.Migrations.check!/1` refuses
+  # append, writing a column that is gone, so `EhosContract.Migrations.check!/2` refuses
   # to start on storage newer than its own. `down/0` gives the columns back empty,
   # nullable as they always were; what they held is not restored.
 

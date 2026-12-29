@@ -220,11 +220,15 @@ defmodule EhosContract.ReadModelTable do
             "ON CONFLICT (view_table) DO UPDATE SET begins_at = EXCLUDED.begins_at"
         ]
 
+    # The triggers go first: that takes the table's lock, so no writer keeps a key after
+    # the keys are deleted, nor holds one that the delete waits for while it waits here.
     unrecord =
-      [
-        "DELETE FROM ehos_contract_removed_keys WHERE view_table = #{literal(name)}",
-        "DELETE FROM ehos_contract_view_records WHERE view_table = #{literal(name)}"
-      ] ++ dropped ++ ["ALTER TABLE #{table} DROP COLUMN IF EXISTS ehos_changed_at"]
+      dropped ++
+        [
+          "ALTER TABLE #{table} DROP COLUMN IF EXISTS ehos_changed_at",
+          "DELETE FROM ehos_contract_view_records WHERE view_table = #{literal(name)}",
+          "DELETE FROM ehos_contract_removed_keys WHERE view_table = #{literal(name)}"
+        ]
 
     {record, unrecord}
   end
@@ -366,15 +370,7 @@ defmodule EhosContract.ReadModelTable do
           problem = trigger_problem(name, function, args, Map.get(triggers, name)),
           do: problem
 
-    row =
-      if repo.query!(
-           "SELECT 1 FROM ehos_contract_view_records WHERE view_table = $1",
-           [table.table]
-         ).rows == [],
-         do: ["it has no row in ehos_contract_view_records"],
-         else: []
-
-    case column ++ trigger ++ row do
+    case column ++ trigger ++ record_row(table.table, repo) do
       [] ->
         []
 
@@ -385,6 +381,28 @@ defmodule EhosContract.ReadModelTable do
             "#{record_call(table)}, which mix ehos_contract.gen.migration --all writes when no " <>
             "migration records the table yet"
         ]
+    end
+  end
+
+  # Storage below version 9 has no such table, and a query of it would raise.
+  defp record_row(name, repo) do
+    stored? =
+      repo.query!("SELECT to_regclass('ehos_contract_view_records')::text").rows != [[nil]]
+
+    row = "SELECT 1 FROM ehos_contract_view_records WHERE view_table = $1"
+
+    cond do
+      not stored? ->
+        [
+          "the engine's storage is below version 9, which EhosContract.Migrations.up(version: 9) " <>
+            "adds in a migration before that one"
+        ]
+
+      repo.query!(row, [name]).rows == [] ->
+        ["it has no row in ehos_contract_view_records"]
+
+      true ->
+        []
     end
   end
 

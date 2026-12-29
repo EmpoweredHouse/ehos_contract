@@ -223,6 +223,18 @@ defmodule EhosContract.ReadModelTablesTest do
       assert message =~ "mix ehos_contract.gen.migration --all"
     end
 
+    test "and fails on storage before version 9, saying that it comes first" do
+      Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+      Repo.query!("ALTER TABLE ehos_contract_view_records RENAME TO not_there_yet")
+
+      message = rooms_failure()
+
+      assert message =~
+               "the engine's storage is below version 9, which EhosContract.Migrations.up(version: 9) adds"
+
+      assert message =~ "Add a migration that calls EhosContract.Migrations.record_changes"
+    end
+
     test "and fails when a trigger is missing or names another key, or its row is gone" do
       rooms!()
       Repo.query!(~s|DROP TRIGGER ehos_contract_removed ON "TableCheckRooms"|)
@@ -407,6 +419,20 @@ defmodule EhosContract.ReadModelTablesTest do
 
       assert all.() == ["20261201000000_create_tables.exs", recorded]
       assert_received {:mix_shell, :info, ["every read model with a table has its migrations"]}
+
+      # The mark went, a migration took the record away, and the mark is back.
+      last = recorded |> String.slice(0, 14) |> String.to_integer()
+
+      File.write!(
+        Path.join(dir, "#{last + 1}_unrecord_rooms.exs"),
+        "def change, do: EhosContract.Migrations.unrecord_changes(:TableCheckRooms, key: [:room_id])"
+      )
+
+      assert [_created, ^recorded, _unrecorded, again] = all.()
+      assert again =~ ~r/\A[0-9]{14}_record_changes_TableCheckRooms_2\.exs\z/
+      source = File.read!(Path.join(dir, again))
+      assert source =~ "Migrations.RecordChanges_TableCheckRooms2 do"
+      assert length(all.()) == 4
     end
 
     # The contracts an application configures, for the task to read.
