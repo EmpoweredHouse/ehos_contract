@@ -9,9 +9,10 @@ a task, and offer only those people. The application asks as itself, not as a si
 - You did the steps of [Get started](getting-started.md).
 - Someone who manages people in EHOS agrees to what the application asks, for each environment.
   Until then, EHOS refuses each call.
-- For `ehos.yaml/v9`, your installation runs EHOS 0.50.0 or later. EHOS 0.49.0 deploys the
-  application but refuses each reading of the people. An earlier EHOS refuses the manifest when it
-  deploys. Until your installation has EHOS 0.50.0, stay at `people: read`.
+- For `ehos.yaml/v9`, your installation runs EHOS 0.51.0 or later. EHOS 0.50.0 does not say
+  whose people it lists, so each call that names a list gives `:unsupported`. EHOS 0.49.0 deploys
+  the application but refuses each reading of the people. An earlier EHOS refuses the manifest when
+  it deploys. Until your installation has EHOS 0.51.0, stay at `people: read`.
 
 ## 1. Ask for the people in `ehos.yaml`
 
@@ -223,10 +224,10 @@ call answers at once.
 ## What occurs with an older EHOS?
 
 EHOS 0.49.0 and earlier do not know the 2 lists. They ignore `in=application`, and can answer
-with everyone in the company. The package does not accept that answer as the list of the
-application:
+with everyone in the company. EHOS 0.50.0 knows the lists, but does not say which one it gives.
+The package accepts neither answer as the list of the application:
 
-- A newer EHOS says in each answer whose people the list holds, and for which capabilities.
+- EHOS 0.51.0 or later says in each answer whose people the list holds, and for which capabilities.
 - The package compares that with the call. If the answer does not say it, the call gives
   `:unsupported` and no person.
 

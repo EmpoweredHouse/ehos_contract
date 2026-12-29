@@ -332,8 +332,9 @@ needs:
     capabilities: check    # optional: ask which of its capabilities people hold
 ```
 
-Move a file with `people: read` to v9 only when your installation runs EHOS 0.50.0 or later: EHOS
-0.49.0 deploys the application but refuses each reading of the people. Then write `people: {list:
+Move a file with `people: read` to v9 only when your installation runs EHOS 0.51.0 or later. With
+EHOS 0.50.0, each call that names a list gives `:unsupported`. EHOS 0.49.0 deploys the application
+but refuses each reading of the people. Then write `people: {list:
 company}` to ask for the same people. Then name the list in each call: `list(in: :company)`. [Read
 people, and ask what they may do](people.md) tells how.
 
