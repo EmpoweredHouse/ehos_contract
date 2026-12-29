@@ -50,7 +50,7 @@ with that deployment. What EI took before stays in EI.
 The record of changes stays on the table until a migration takes it away. While it stays, each write
 runs its triggers. The database also keeps the key of each row that leaves the table, because no read
 deletes the old keys any more. A key can be the id of a person, also after an erasure. To take the
-record away, with that deployment or later:
+record away, with that deployment or later, and before you drop the table:
 
 <!-- not compiled: a migration of the host -->
 ```elixir

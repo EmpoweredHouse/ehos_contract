@@ -313,7 +313,8 @@ defmodule EhosContract.Migrations do
   does not reach there. Run it with that release or a later one: the release before it
   still answers EHOS's reader, and without the record a read by changes answers
   `409 unknown_since`. It waits for the transactions that use the table, and locks the
-  table until the migration ends.
+  table until the migration ends. Call it before a migration that drops the table: the
+  keys do not go with the table, and this call needs it.
   """
   @spec unrecord_changes(atom() | String.t(), keyword()) :: :ok
   def unrecord_changes(table, opts)

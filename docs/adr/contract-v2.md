@@ -1960,10 +1960,10 @@ the person's.
 
 > **28 December 2026 — a document that is speech (#808).** A recipient reads a written text as deliberate, and
 > speech is not: people revise, agree in passing and drop ideas. In a trial over one invented conversation, a
-> reader told to find out from the text did worse. The author of the contract knows it, so a read model takes
-> `ei: :transcript` where it would take `ei: :document`, held to the same rules (P9), and the export document says
-> it for the view, `medium`. It lets out the same rows and documents, so it is in no digest, nor in the format
-> that a cursor is bound to.
+> reader that had to find out from the text which of the two it was did worse than one that was told. The author of
+> the contract knows it, so a read model takes `ei: :transcript` where it would take `ei: :document`, held to the
+> same rules (P9), and the export document says it for the view, `medium`. It lets out the same rows and
+> documents, so it is in no digest, nor in the format that a cursor is bound to.
 > https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
 > **29 December 2026 — a read model leaves only where its contract marks it (#808).** The notes of 16 December let

@@ -39,8 +39,8 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
     then read only the rows that changed since its last read. When the contract no longer
     marks the read model, the task writes nothing: `EhosContract.Migrations.unrecord_changes/2`
-    takes the record away. When the mark is back after that, `--all` writes
-    `<timestamp>_record_changes_<table>_2.exs`.
+    takes the record away. When the mark is back after that, `--all` records the table
+    again, with a number at the end of the name where `record_changes_<table>` is taken.
 
   ## Where the task writes it
 
@@ -181,29 +181,30 @@ defmodule Mix.Tasks.EhosContract.Gen.Migration do
     version
   end
 
-  # A table is created once. Its changes are recorded again when a mark that was taken away
-  # is back, under a name of its own: Ecto runs no two migrations of one name.
+  # A table is created once: `<version>_create_<table>.exs` exactly, since
+  # `create_x_create_<table>` is another's.
   defp name!(:create, table, dir) do
     name = "create_#{table}"
+    named = ~r/\A[0-9]{14}_#{Regex.escape(name)}\.exs\z/
 
-    if named?(dir, name),
+    if Enum.any?(migrations(dir), &Regex.match?(named, &1)),
       do: Mix.raise("#{dir} already holds a migration named #{name}; it is never overwritten")
 
     name
   end
 
+  # Its changes are recorded again when a mark that was taken away is back, under a name
+  # whose module no other migration has: Ecto runs no two of one name, and of two of one
+  # module it would run the last one twice.
   defp name!(:record, table, dir) do
     name = "record_changes_#{table}"
+    taken = for file <- migrations(dir), do: file |> String.slice(15..-5//1) |> Macro.camelize()
 
-    [name]
-    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{name}_#{&1}"))
-    |> Enum.find(&(not named?(dir, &1)))
-  end
-
-  # `<version>_create_<table>.exs` exactly: `create_x_create_<table>` is another's.
-  defp named?(dir, name) do
-    named = ~r/\A[0-9]{14}_#{Regex.escape(name)}\.exs\z/
-    Enum.any?(migrations(dir), &Regex.match?(named, &1))
+    2
+    |> Stream.iterate(&(&1 + 1))
+    |> Stream.map(&"#{name}_#{&1}")
+    |> then(&Stream.concat([name], &1))
+    |> Enum.find(&(Macro.camelize(&1) not in taken))
   end
 
   # Where Ecto keeps a repo's migrations: its `:priv`, or `priv/<repo's last name>`.

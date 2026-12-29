@@ -225,8 +225,8 @@ second time. The read model must declare `table:` and `key:`.
   `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
   then read only the rows that changed since its last read. When the contract no longer
   marks the read model, the task writes nothing: `EhosContract.Migrations.unrecord_changes/2`
-  takes the record away. When the mark is back after that, `--all` writes
-  `<timestamp>_record_changes_<table>_2.exs`.
+  takes the record away. When the mark is back after that, `--all` records the table
+  again, with a number at the end of the name where `record_changes_<table>` is taken.
 
 ### Where the task writes it
 
