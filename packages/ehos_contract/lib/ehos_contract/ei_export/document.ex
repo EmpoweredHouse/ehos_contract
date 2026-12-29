@@ -64,8 +64,8 @@ defmodule EhosContract.EiExport.Document do
   subject, `ehos.person` for an EHOS person's `sub`, or `untyped:id` for an identifier
   nobody typed, one domain for the whole application; a leaf without one leaves as it is. A
   leaf of free text carries `x-ehos-contract-text: true`, and no other leaf does: a name in
-  it leaves as it is, so the review marks it. `exit` is `"pseudonym"`
-  when a leaf of the field carries the marker, `"plain"` otherwise. A leaf that counts
+  it leaves as it is, so the review marks it. `exit` is `"pseudonym"` when a leaf of the
+  field carries `x-ehos-pseudonym`, `"plain"` otherwise. A leaf that counts
   something says what in `x-ehos-contract-unit`, the `unit:` of its value, as `cents`; the
   value itself is sent as the read model holds it. `personal_allowed`
   says a personal field leaves because the field says so (`ei: :allowed` or
@@ -157,9 +157,9 @@ defmodule EhosContract.EiExport.Document do
     do: document |> ordered() |> Jason.encode!(pretty: Keyword.get(opts, :pretty, false))
 
   @doc """
-  Whether EHOS's reader may read at least one read model of the document. A bundle
-  carries the document only then. An application that marks no read model has no views, so
-  nothing of it leaves.
+  Whether EHOS's reader may read at least one read model of `document`, an export document
+  as `build/2` gives it. A bundle carries the document only then. An application that marks
+  no read model has no views, so nothing of it leaves.
 
       Document.leaves?(%{"views" => [%{"name" => "member_directory", "exportable" => true}]})
       #=> true
