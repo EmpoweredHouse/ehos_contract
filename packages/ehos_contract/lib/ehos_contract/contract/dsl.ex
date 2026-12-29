@@ -903,12 +903,12 @@ defmodule EhosContract.Contract.Dsl do
             "`table:`, and only with it."
       ],
       ei: [
-        type: {:in, [:blocked, :document, :transcript]},
+        type: {:in, [:rows, :document, :transcript]},
         doc:
-          "How EHOS's reader takes the read model: `:blocked`, not at all; `:document`, " <>
-            "each row as a document; `:transcript`, the same, for a document that is what " <>
-            "people said, written down. Without it, a read model with a `table:` is read " <>
-            "as rows. Moves no version."
+          "Lets the read model leave for EHOS's reader, and says how: `:rows`, as rows; " <>
+            "`:document`, as rows, and each row also as a document; `:transcript`, the " <>
+            "same, for a document that is what people said, written down. Needs `table:`. " <>
+            "Without it, nothing of the read model leaves. Moves no version."
       ],
       title: [
         type: :atom,

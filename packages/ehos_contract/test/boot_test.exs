@@ -54,11 +54,90 @@ defmodule EhosContract.BootTest do
     assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
 
     assert message =~
-             "storage is at version 1, and this release needs version 9: add a migration " <>
+             "storage is at version 1, and this release needs version 9, since read model " <>
+               ":shelf_list of ExportRig.Loans is marked for EHOS's reader: add a migration " <>
                "calling EhosContract.Migrations.up(version: 9)"
 
     assert EhosContract.TestRepo.all(EhosContract.Deployment) == [],
            "refused before anything is recorded"
+  end
+
+  # #808: version 9 adds only what the record of changes keeps, which only the export of a
+  # marked read model reads and writes.
+  test "storage at version 8 runs an application that marks no read model for EHOS's reader" do
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '8'")
+    marked = EhosContract.Model.fetch(ExportRig.Loans)
+    unmarked = %{marked | read_models: Enum.map(marked.read_models, &Map.delete(&1, :ei))}
+
+    assert EhosContract.Migrations.check!(Repo, [unmarked]) == :ok
+    assert EhosContract.Migrations.check!(Repo, []) == :ok
+
+    assert_raise ArgumentError,
+                 ~r/is at version 8, and this release needs version 9, since read model :shelf_list of ExportRig\.Loans is marked for EHOS's reader: add a migration calling EhosContract\.Migrations\.up\(version: 9\)/,
+                 fn -> EhosContract.Migrations.check!(Repo, [unmarked, marked]) end
+
+    # The boot asks for the contracts it runs, the rig's among them.
+    assert {:error, {{%ArgumentError{message: message}, _}, _}} = start_supervised(EhosContract)
+    assert message =~ "this release needs version 9, since read model :shelf_list"
+
+    Repo.query!("COMMENT ON TABLE ehos_contract_events IS '7'")
+
+    assert_raise ArgumentError, ~r/is at version 7, and this release needs version 8: add/, fn ->
+      EhosContract.Migrations.check!(Repo, [unmarked])
+    end
+  end
+
+  defmodule BackToVersion8 do
+    @moduledoc false
+    use Ecto.Migration
+    def up, do: EhosContract.Migrations.down(version: 9)
+  end
+
+  # Version 9 rolled back, its tables and functions gone, as in a database that a release
+  # before it migrated: the engine boots there and writes, with no migration of the team's.
+  test "an application that marks no read model runs on a database without version 9" do
+    for %{table: table, key: key} <- EhosContract.ReadModelTable.of([ExportRig.Loans]) do
+      {_record, unrecord} = EhosContract.ReadModelTable.recording(table, key)
+      Enum.each(unrecord, &Repo.query!/1)
+    end
+
+    options = [log: false, migration_lock: false]
+    :ok = Ecto.Migrator.up(Repo, 20_261_229_000_000, BackToVersion8, options)
+
+    assert %{rows: [["8", nil]]} =
+             Repo.query!(
+               "SELECT obj_description('ehos_contract_events'::regclass), " <>
+                 "to_regclass('ehos_contract_view_records')::text"
+             )
+
+    {:ok, modules} = :application.get_key(:ehos_contract, :modules)
+    configured(Enum.filter(modules, &String.starts_with?(inspect(&1), "DispatchRig.")))
+    assert start_supervised!(EhosContract)
+
+    open = %OpenAccount{account_id: "acc-8", branch_id: "b-1"}
+    assert {:ok, _} = EhosContract.dispatch(Ledger, open, actor: @clerk)
+    deposit = %Deposit{account_id: "acc-8", amount: 5}
+    assert {:ok, _} = EhosContract.dispatch(Ledger, deposit, actor: @clerk)
+  end
+
+  # The contracts an application configures, `modules` of the test material.
+  defp configured(modules) do
+    :application.unload(:boot_rig)
+
+    :ok =
+      :application.load(
+        {:application, :boot_rig,
+         [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
+      )
+
+    previous = Application.fetch_env!(:ehos_contract, :applications)
+    Application.put_env(:ehos_contract, :applications, [:boot_rig])
+
+    on_exit(fn ->
+      Application.put_env(:ehos_contract, :applications, previous)
+      :application.unload(:boot_rig)
+      EhosContract.Registry.load!()
+    end)
   end
 
   test "storage missing stops the boot too, saying to migrate" do
@@ -134,7 +213,7 @@ defmodule EhosContract.BootTest do
     Repo.query!("COMMENT ON TABLE ehos_contract_commands IS '10'")
 
     assert_raise ArgumentError, ~r/storage is at version 10, newer than version 9/, fn ->
-      EhosContract.Migrations.check!(RollingBackRepo)
+      EhosContract.Migrations.check!(RollingBackRepo, [])
     end
   end
 
@@ -174,7 +253,7 @@ defmodule EhosContract.BootTest do
 
   test "a database the boot cannot ask fails as itself, never as storage to migrate" do
     assert_raise DBConnection.ConnectionError, "too many connections", fn ->
-      EhosContract.Migrations.check!(UnreachableRepo)
+      EhosContract.Migrations.check!(UnreachableRepo, [])
     end
   end
 
@@ -196,7 +275,7 @@ defmodule EhosContract.BootTest do
   # Issue #774: not the repo's timeout, 15 seconds by default, which a boot would wait out.
   test "the boot bounds each query it asks the database" do
     assert_raise ArgumentError, ~r/storage is at version 10, newer than version 9/, fn ->
-      EhosContract.Migrations.check!(NewerRepo)
+      EhosContract.Migrations.check!(NewerRepo, [])
     end
 
     for _query <- 1..3, do: assert_received({:query_options, [log: false, timeout: 5_000]})

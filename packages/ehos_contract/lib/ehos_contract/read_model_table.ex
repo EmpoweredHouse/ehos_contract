@@ -233,14 +233,21 @@ defmodule EhosContract.ReadModelTable do
   defp literal(text), do: "'" <> String.replace(text, "'", "''") <> "'"
 
   @doc """
-  Whether one of the migration `sources` adds the record of changes to the table
-  `name`: `EhosContract.Migrations.record_changes(:t, …)`, the name an atom or a string.
+  Whether the migration `sources`, in the order they run, leave the table `name` with its
+  record of changes: the last of them that calls `EhosContract.Migrations.record_changes/2`
+  or `unrecord_changes/2` for the table calls the first. The name is an atom or a string,
+  and a source that calls both does what it calls first, as `up/0` stands before `down/0`.
   """
   @spec recorded_by?(String.t(), [String.t()]) :: boolean()
   def recorded_by?(name, sources) do
     name = Regex.escape(name)
-    records = ~r/record_changes\(\s*(?::#{name}|:"#{name}"|"#{name}")\s*,/
-    Enum.any?(sources, &Regex.match?(records, &1))
+    call = ~r/\b(un)?record_changes\(\s*(?::#{name}|:"#{name}"|"#{name}")\s*,/
+
+    # `(un)` is in the match only where it is there: the call alone is a record.
+    case sources |> Enum.map(&Regex.run(call, &1)) |> Enum.reject(&is_nil/1) |> List.last() do
+      [_record] -> true
+      _unrecord_or_none -> false
+    end
   end
 
   @doc """

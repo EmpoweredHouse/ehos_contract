@@ -75,8 +75,11 @@ defmodule EhosContract.EiMarksTest do
       assert read_model.title == :note
       assert read_model.date == :note
 
-      speech = compile_contract("EiTranscript", body("", "", ", ei: :transcript"))
-      assert [%{ei: :transcript}] = speech.read_models
+      for mark <- [:rows, :transcript] do
+        name = "EiRead#{Macro.camelize(to_string(mark))}"
+        model = compile_contract(name, body("", "", ", ei: #{inspect(mark)}"))
+        assert [%{ei: ^mark}] = model.read_models
+      end
 
       unmarked = compile_contract("EiUnwritten", body())
       [plain] = unmarked.read_models
@@ -84,6 +87,11 @@ defmodule EhosContract.EiMarksTest do
       refute Map.has_key?(plain, :title)
       refute Map.has_key?(plain, :date)
       refute Enum.any?(plain.fields, &Map.has_key?(&1, :ei))
+    end
+
+    test "of a read model say how it leaves, and none says that it stays: that is no mark" do
+      message = refuse_contract("EiReadBlocked", body("", "", ", ei: :blocked"))
+      assert message =~ "expected one of [:rows, :document, :transcript]"
     end
 
     test "move no version, digest or text digest of the contract" do
@@ -101,14 +109,14 @@ defmodule EhosContract.EiMarksTest do
           id: "clinic.ei_digest"
         )
 
-      blocked =
-        compile_contract("EiDigestBlocked", body("", "", ", ei: :blocked", ", ei: :blocked"),
+      rows =
+        compile_contract("EiDigestRows", body("", "", ", ei: :rows", ", ei: :blocked"),
           id: "clinic.ei_digest"
         )
 
       assert digests(marked) == digests(plain)
       assert digests(speech) == digests(plain)
-      assert digests(blocked) == digests(plain)
+      assert digests(rows) == digests(plain)
     end
 
     test "control: a scenario's data under a field named ei still moves its digest" do

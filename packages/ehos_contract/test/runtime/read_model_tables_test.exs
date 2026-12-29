@@ -77,7 +77,7 @@ defmodule EhosContract.ReadModelTablesTest do
           end
 
           read_model :rooms, "Rooms", projects: :room_opened,
-            table: "TableCheckRooms", key: :room_id do
+            table: "TableCheckRooms", key: :room_id, ei: :rows do
             field :room_id, :id
           end
         end
@@ -112,6 +112,12 @@ defmodule EhosContract.ReadModelTablesTest do
     Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
     {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
     Enum.each(up, &Repo.query!/1)
+  end
+
+  # `contract` as it is with no read model marked for EHOS's reader.
+  defp unmarked(contract) do
+    model = EhosContract.Model.fetch(contract)
+    %{model | read_models: Enum.map(model.read_models, &Map.delete(&1, :ei))}
   end
 
   defp replace(columns, name, by),
@@ -193,8 +199,8 @@ defmodule EhosContract.ReadModelTablesTest do
     assert Testing.assert_read_model_tables([@rooms]) == :ok
   end
 
-  # The rooms leave to EHOS's reader; the visits do not, since a list of codes in them
-  # holds free text that nobody decided on.
+  # The rooms leave to EHOS's reader, and the visits do not: their contract does not mark
+  # them.
   describe "a table of a read model that leaves keeps a record of changes" do
     defp rooms_failure,
       do:
@@ -271,6 +277,16 @@ defmodule EhosContract.ReadModelTablesTest do
       assert check() == :ok
     end
 
+    test "and one whose mark was taken away needs none, whether its table still keeps one" do
+      unmarked = unmarked(@rooms)
+      Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+      assert Testing.assert_read_model_tables([unmarked]) == :ok
+
+      {up, _down} = EhosContract.ReadModelTable.recording("TableCheckRooms", [:room_id])
+      Enum.each(up, &Repo.query!/1)
+      assert Testing.assert_read_model_tables([unmarked]) == :ok
+    end
+
     test "as the export rig's tables do" do
       assert Testing.assert_read_model_tables([ExportRig.Loans]) == :ok
     end
@@ -306,6 +322,26 @@ defmodule EhosContract.ReadModelTablesTest do
       assert recorded_by?.("EhosContract.Migrations.record_changes(:visits, key: [:id])")
       assert recorded_by?.(~s|EhosContract.Migrations.record_changes("visits", key: [:id])|)
       refute recorded_by?.("EhosContract.Migrations.record_changes(:visits_archive, key: [:id])")
+    end
+
+    test "a migration that takes the record away counts, and the last one decides" do
+      record = "def change, do: EhosContract.Migrations.record_changes(:visits, key: [:id])"
+      unrecord = "def change, do: EhosContract.Migrations.unrecord_changes(:visits, key: [:id])"
+      other = "def change, do: EhosContract.Migrations.unrecord_changes(:rooms, key: [:id])"
+
+      # Up first, as a migration is written: its first call is what it does.
+      taken_away = """
+      def up, do: EhosContract.Migrations.unrecord_changes(:visits, key: [:id])
+      def down, do: EhosContract.Migrations.record_changes(:visits, key: [:id])
+      """
+
+      recorded_by? = &EhosContract.ReadModelTable.recorded_by?("visits", &1)
+
+      refute recorded_by?.([unrecord])
+      refute recorded_by?.([record, unrecord])
+      refute recorded_by?.([record, taken_away])
+      assert recorded_by?.([record, unrecord, record])
+      assert recorded_by?.([record, other])
     end
 
     @tag :tmp_dir
@@ -346,6 +382,118 @@ defmodule EhosContract.ReadModelTablesTest do
         Ecto.Migrator.down(Repo, 20_261_222_120_002, module, log: false, migration_lock: false)
 
       assert rooms_failure() =~ "column ehos_changed_at is missing"
+    end
+
+    # Two read models with tables that a migration created; the contracts mark the rooms.
+    @tag :tmp_dir
+    test "--all records the table of a marked read model only, once", %{tmp_dir: dir} do
+      configured([EhosContract.Fixtures.TableCheck.Domain, @contract, @rooms])
+
+      File.write!(Path.join(dir, "20261201000000_create_tables.exs"), """
+      create table(:#{@table}, primary_key: false) do
+      create table(:TableCheckRooms, primary_key: false) do
+      """)
+
+      all = fn ->
+        Mix.Tasks.EhosContract.Gen.Migration.run(["--all", "--migrations-path", dir])
+        dir |> File.ls!() |> Enum.sort()
+      end
+
+      assert [_created, recorded] = all.()
+      assert recorded =~ ~r/\A[0-9]{14}_record_changes_TableCheckRooms\.exs\z/
+
+      assert File.read!(Path.join(dir, recorded)) =~
+               "record_changes(:TableCheckRooms, key: [:room_id])"
+
+      assert all.() == ["20261201000000_create_tables.exs", recorded]
+      assert_received {:mix_shell, :info, ["every read model with a table has its migrations"]}
+    end
+
+    # The contracts an application configures, for the task to read.
+    defp configured(modules) do
+      :application.unload(:table_rig)
+
+      :ok =
+        :application.load(
+          {:application, :table_rig,
+           [description: ~c"rig", vsn: ~c"0", modules: modules, registered: [], applications: []]}
+        )
+
+      previous = Application.fetch_env!(:ehos_contract, :applications)
+      Application.put_env(:ehos_contract, :applications, [:table_rig])
+
+      on_exit(fn ->
+        Application.put_env(:ehos_contract, :applications, previous)
+        :application.unload(:table_rig)
+        EhosContract.Registry.load!()
+      end)
+    end
+
+    @tag :tmp_dir
+    test "a migration takes the record of a table away, and gives it back", %{tmp_dir: dir} do
+      rooms!()
+      module = Module.concat([__MODULE__, UnrecordRooms])
+      path = Path.join(dir, "20261229120000_unrecord_rooms.exs")
+
+      File.write!(path, """
+      defmodule #{inspect(module)} do
+        use Ecto.Migration
+        def change, do: EhosContract.Migrations.unrecord_changes(:TableCheckRooms, key: [:room_id])
+      end
+      """)
+
+      [{^module, _}] = Code.compile_file(path)
+
+      migrate =
+        &apply(Ecto.Migrator, &1, [
+          Repo,
+          20_261_229_120_000,
+          module,
+          [log: false, migration_lock: false]
+        ])
+
+      Repo.query!(~s|INSERT INTO "TableCheckRooms" (room_id) VALUES ('r-1'), ('r-2')|)
+      Repo.query!(~s|DELETE FROM "TableCheckRooms" WHERE room_id = 'r-1'|)
+
+      kept = fn ->
+        for table <- ~w(ehos_contract_removed_keys ehos_contract_view_records) do
+          sql = "SELECT count(*) FROM #{table} WHERE view_table = 'TableCheckRooms'"
+          Repo.query!(sql).rows |> List.flatten() |> hd()
+        end
+      end
+
+      assert kept.() == [1, 1]
+      assert migrate.(:up) == :ok
+      assert kept.() == [0, 0]
+      assert Repo.query!(~s|SELECT * FROM "TableCheckRooms"|).columns == ["room_id"]
+
+      # Nothing is kept of a row that leaves after it.
+      Repo.query!(~s|DELETE FROM "TableCheckRooms"|)
+      assert kept.() == [0, 0]
+      assert rooms_failure() =~ "column ehos_changed_at is missing"
+
+      assert migrate.(:down) == :ok
+      assert Testing.assert_read_model_tables([@rooms]) == :ok
+    end
+
+    @tag :tmp_dir
+    test "a record on storage before version 9 is refused, saying what to run", %{tmp_dir: dir} do
+      Repo.query!(~s|CREATE TABLE "TableCheckRooms" (room_id text PRIMARY KEY)|)
+      Repo.query!("COMMENT ON TABLE ehos_contract_events IS '8'")
+      [rooms] = EhosContract.ReadModelTable.of([@rooms])
+      module = Module.concat([__MODULE__, RecordTooEarly])
+      path = Path.join(dir, "20261229120001_record_changes_TableCheckRooms.exs")
+      File.write!(path, EhosContract.ReadModelTable.record_migration(rooms, module))
+      [{^module, _}] = Code.compile_file(path)
+
+      assert_raise ArgumentError,
+                   ~r/needs ehos_contract storage at version 9, and it is at version 8: call EhosContract\.Migrations\.up\(version: 9\) in a migration before this one/,
+                   fn ->
+                     Ecto.Migrator.up(Repo, 20_261_229_120_001, module,
+                       log: false,
+                       migration_lock: false
+                     )
+                   end
     end
 
     test "a migration creates a table only by its whole name, and only with create" do

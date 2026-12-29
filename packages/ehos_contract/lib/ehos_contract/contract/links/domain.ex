@@ -56,14 +56,14 @@ defmodule EhosContract.Contract.Links.Domain do
   #   `reads:` is an entity the application keeps, never a unit, whose state is its
   #   events.
   # - **P8** (#808): what a read model EHOS's reader takes sends is decided, not assumed.
-  #   In a read model with a `table:` that is not `ei: :blocked`, no field sends free text
-  #   unless it says `ei: :allowed`; a key field leaves, or EI could not tell the rows
+  #   In a read model that says `ei:` and has a `table:`, no field sends free text unless
+  #   it says `ei: :allowed`; a key field leaves, or EI could not tell the rows
   #   apart; a field marked as an EHOS person's `sub` holds an `:id` or a `:string`; and
   #   a unit is a snake_case name, the only form the export document has for it.
   #   What leaves is `EhosContract.EiExport.Fields`'s to say; every way out moves no
   #   version.
-  # - **P9** (#808): a read model EHOS's reader takes as documents can be read as one. It
-  #   has a `table:`; its `title:` is a field that leaves as it is, one plain value of no
+  # - **P9** (#808): a read model that says `ei:` can be read as it says. It has a
+  #   `table:`. Of one read as documents, its `title:` is a field that leaves as it is, one plain value of no
   #   one's personal data, since EHOS shows it wherever another document refers to this
   #   one; its `date:` is a field that leaves as it is, one `:date` or `:timestamp`,
   #   personal or not, since only its own document shows it; a `title:` and a `date:`
@@ -686,7 +686,7 @@ defmodule EhosContract.Contract.Links.Domain do
         view.exportable,
         declared = Enum.find(d.read_models, &(&1.name == read_model.name)),
         field <- view.fields,
-        problem <- exported_problems(view, field) do
+        problem <- exported_problems(view, field, declared) do
       at = Enum.find(declared.fields, &(&1.name == field.name)) || declared
 
       {"P8: read model #{inspect(read_model.name)}, field #{inspect(field.name)} #{problem}",
@@ -695,21 +695,21 @@ defmodule EhosContract.Contract.Links.Domain do
   end
 
   # A `subject:` on a value made of fields is X3's, in any struct (`subjects/1`).
-  defp exported_problems(view, field) do
+  defp exported_problems(view, field, declared) do
     for problem <- Fields.problems(view, field), problem != :subject do
-      exported_problem(field, problem)
+      exported_problem(field, problem, declared)
     end
   end
 
-  defp exported_problem(field, {:free_text, paths}), do: free_text(field, paths)
-  defp exported_problem(field, :unkeyed), do: unkeyed(field)
+  defp exported_problem(field, {:free_text, paths}, _declared), do: free_text(field, paths)
+  defp exported_problem(field, :unkeyed, declared), do: unkeyed(field, declared)
 
-  defp exported_problem(_field, {:ehos_person, others}) do
+  defp exported_problem(_field, {:ehos_person, others}, _declared) do
     "is ei: :ehos_person and holds #{Enum.map_join(others, ", ", &inspect/1)}, and an " <>
       "EHOS person's sub is an :id or a :string; mark only the field that holds it"
   end
 
-  defp exported_problem(_field, {:unit, units}) do
+  defp exported_problem(_field, {:unit, units}, _declared) do
     "counts in #{Enum.map_join(units, ", ", &inspect/1)}, and EHOS's reader takes a unit " <>
       "as a snake_case name, as :cents; name it so in the domain, or mark the field " <>
       "ei: :blocked"
@@ -727,7 +727,7 @@ defmodule EhosContract.Contract.Links.Domain do
       "sends it as a pseudonym when it holds an EHOS person's sub. None moves a version"
   end
 
-  defp unkeyed(field) do
+  defp unkeyed(field, declared) do
     why =
       case field.because do
         :blocked -> "it is blocked"
@@ -736,7 +736,7 @@ defmodule EhosContract.Contract.Links.Domain do
       end
 
     "is in the read model's key and does not leave, since #{why}, so EI could not tell its " <>
-      "rows apart; let it leave, or mark the read model ei: :blocked"
+      "rows apart; let it leave, or take ei: #{inspect(declared.ei)} off the read model"
   end
 
   # --- P9 -------------------------------------------------------------------------
@@ -753,7 +753,7 @@ defmodule EhosContract.Contract.Links.Domain do
 
   defp document_problems(view, declared) do
     cond do
-      view.document and view.name == nil ->
+      view.because == :no_table ->
         [
           {" is ei: #{inspect(declared.ei)} and has no table:, so EHOS's reader cannot read " <>
              "it; give it a table:, or leave ei: #{inspect(declared.ei)} out", declared}

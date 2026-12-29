@@ -177,10 +177,10 @@ The task compiles the project and reads the domains and the contracts of
 starts nothing. EHOS deploys one application from one document, the document of one
 domain: with more than one configured, `--domain` names it.
 
-What a read model sends is decided in the contract, by `ei:` on the read model and on
-its row fields, and by `ei: :blocked` on a domain value; the compiler refuses a read
-model EHOS's reader takes that would send free text nobody decided on (`P8`). The
-document only reports it. `--output` replaces the file whole, as the assistant task's
+What leaves is decided in the contract: `ei:` on a read model lets it leave, and `ei:` on
+its row fields and `ei: :blocked` on a domain value say what of it does. The compiler
+refuses a marked read model that would send free text nobody decided on (`P8`). The
+document only reports it: a read model without a mark is not in it. `--output` replaces the file whole, as the assistant task's
 does. Use `--output`: labels are in the client's language, and Erlang keeps the
 standard output in latin1 when it is not a terminal.
 
@@ -199,8 +199,8 @@ second time. The read model must declare `table:` and `key:`.
   contract. If the read model has no table, the task stops with an error.
 - `--all` writes a migration for each read model whose table no migration of the
   repo creates yet. A migration creates the table if its source holds
-  `table(:<table>`. For a read model that leaves to EHOS's reader, whose table a
-  migration creates and none records, it writes
+  `table(:<table>`. For a read model that leaves to EHOS's reader, since its contract
+  marks it with `ei:`, whose table a migration creates and none records, it writes
   `<timestamp>_record_changes_<table>.exs`, which adds the record of changes to the
   table that exists. It reads only the contracts of `config :ehos_contract,
   applications:`.
@@ -223,7 +223,9 @@ second time. The read model must declare `table:` and `key:`.
   identifier of a subject, which `forget/2` deletes by, and the scope of a query.
 - For a read model that leaves to EHOS's reader, the record of changes:
   `EhosContract.Migrations.record_changes/2` with the read model's key. The reader can
-  then read only the rows that changed since its last read.
+  then read only the rows that changed since its last read. When the contract no longer
+  marks the read model, the task writes nothing: `EhosContract.Migrations.unrecord_changes/2`
+  takes the record away.
 
 ### Where the task writes it
 

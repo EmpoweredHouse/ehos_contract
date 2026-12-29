@@ -63,7 +63,8 @@ defmodule Lending.Contracts.Membership do
   read_model :member_directory, "Member directory",
     projects: [:member_registered, :email_changed],
     table: "lending_member_directory",
-    key: :membership_id do
+    key: :membership_id,
+    ei: :rows do
     field :membership_id, :id
     field :member_id, :id, subject: :member
     field :name, :string, personal: :member_id

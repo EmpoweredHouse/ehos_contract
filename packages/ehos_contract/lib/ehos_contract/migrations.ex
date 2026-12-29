@@ -55,7 +55,8 @@ defmodule EhosContract.Migrations do
   for its subject (`EhosContract.Actor`); rows written before it have neither. Version 9
   adds what the record of changes of a read model that leaves to EHOS's reader needs:
   the keys of the rows that left a table, and the trigger functions that
-  `record_changes/2` attaches to it (see "A read model that leaves" below).
+  `record_changes/2` attaches to it (see "A read model that leaves" below). This release
+  starts on version 8 too, while no contract marks a read model with `ei:`.
 
   **A version that removes a column stops the release before it.** A node of the
   older release would write the removed columns on every append. So each version
@@ -74,8 +75,9 @@ defmodule EhosContract.Migrations do
 
   ## A read model that leaves
 
-  So that EHOS's reader can take only the rows of a view that changed since its last
-  read, the table of each read model that leaves keeps a record of changes: the date of
+  A read model leaves to EHOS's reader when its contract marks it with `ei:`. So that the
+  reader can take only the rows of a view that changed since its last read, the table of
+  each such read model keeps a record of changes: the date of
   each row's last change, and the key of each row that left the table. The database
   writes both, with triggers, so no projection writes a date, and a change made by hand
   in SQL is dated too. Add the record in a migration of the host's own, after the
@@ -90,7 +92,8 @@ defmodule EhosContract.Migrations do
   `mix ehos_contract.gen.migration` writes this call into the migration of a new table,
   and `--all` writes one such migration for each table that exists without it.
   `EhosContract.Testing.assert_read_model_tables/1` fails for a read model that leaves
-  and has no record. See `record_changes/2`.
+  and has no record. See `record_changes/2`, and `unrecord_changes/2` for a read model
+  whose mark a team takes away.
 
   ## Oban's tables are not ours
 
@@ -153,8 +156,15 @@ defmodule EhosContract.Migrations do
 
   require Logger
 
+  alias EhosContract.EiExport.Fields
+
   @initial_version 1
   @current_version 9
+
+  # The version that keeps the record of changes, which only the export of a marked read
+  # model uses, and the one that an application without such a read model runs on (#808).
+  @export 9
+  @without_export 8
 
   # The oldest version of the engine that runs on storage at each version, where it is
   # not that version itself: a version that only adds nullable columns keeps the one
@@ -284,14 +294,48 @@ defmodule EhosContract.Migrations do
   """
   @spec record_changes(atom() | String.t(), keyword()) :: :ok
   def record_changes(table, opts) when (is_atom(table) or is_binary(table)) and is_list(opts) do
-    {record, unrecord} =
-      EhosContract.ReadModelTable.recording(to_string(table), Keyword.fetch!(opts, :key))
-
+    {record, unrecord} = recording(table, opts)
     execute(fn -> run(record) end, fn -> run(unrecord) end)
   end
 
+  @doc """
+  Takes the record of changes away from `table`, in a migration of the host's own: what
+  `record_changes/2` added, with the keys of the rows that left. Reversible inside
+  `change/0`: a rollback records the table again, from its own time on.
+
+      def change, do: EhosContract.Migrations.unrecord_changes(:loans, key: [:loan_id])
+
+  Call it when a contract no longer marks the read model with `ei:`. The view stops
+  leaving with the release that takes the mark away, and nothing asks for this
+  migration. Without it, the triggers stay: each write to the table still runs them, and
+  the key of each row that leaves is kept in `ehos_contract_removed_keys`, which only a
+  read by EHOS's reader empties. Run it with that release or a later one: the release
+  before it still answers EHOS's reader, and without the record a read by changes answers
+  `409 unknown_since`.
+  """
+  @spec unrecord_changes(atom() | String.t(), keyword()) :: :ok
+  def unrecord_changes(table, opts)
+      when (is_atom(table) or is_binary(table)) and is_list(opts) do
+    {record, unrecord} = recording(table, opts)
+    execute(fn -> run(unrecord) end, fn -> run(record) end)
+  end
+
+  defp recording(table, opts),
+    do: EhosContract.ReadModelTable.recording(to_string(table), Keyword.fetch!(opts, :key))
+
   # One statement at a time: Postgres prepares each, and refuses two in one.
-  defp run(statements), do: Enum.each(statements, &repo().query!(&1, [], log: false))
+  defp run(statements) do
+    version = migrated_version()
+
+    if version < @export do
+      raise ArgumentError,
+            "the record of changes needs ehos_contract storage at version #{@export}, and it " <>
+              "is at version #{version}: call EhosContract.Migrations.up(version: #{@export}) " <>
+              "in a migration before this one"
+    end
+
+    Enum.each(statements, &repo().query!(&1, [], log: false))
+  end
 
   @doc """
   Rolls back from what the database has down to and including `:version`.
@@ -321,9 +365,11 @@ defmodule EhosContract.Migrations do
   @spec migrated_version() :: non_neg_integer()
   def migrated_version, do: recorded(repo())
 
-  # Refuses to start the engine on a database whose storage is not at
-  # `current_version/0`: below it, every command's row would fail on a column this
-  # release writes and the database lacks (plan DD, T2a, #240). Above it too, since
+  # Refuses to start the engine on a database whose storage is below the version that
+  # `models`, the contracts it runs, need: every command's row would fail on a column this
+  # release writes and the database lacks (plan DD, T2a, #240). That is version 8, and 9
+  # where a contract marks a read model for EHOS's reader, whose record of changes is all
+  # that version 9 adds (#808). Above `current_version/0` too, since
   # version 3 (plan DD, P2h, #221): a newer version may remove a column this release
   # writes, as V03 removes `process` and `instance_id`, and every append would fail.
   # Until V03 every version only added, and a node of the older release ran on newer
@@ -334,25 +380,41 @@ defmodule EhosContract.Migrations do
   # database it cannot ask, or that does not answer within `@check_options`' timeout,
   # raises as itself, never as missing storage.
   @doc false
-  @spec check!(module()) :: :ok
-  def check!(repo) do
+  @spec check!(module(), [map()]) :: :ok
+  def check!(repo, models) do
+    {needed, why} = needed(models)
+
     case repo |> recorded!() |> pre_release!(repo, @check_options) do
       0 ->
         raise ArgumentError,
               "the database has no ehos_contract storage in its current schema: add a " <>
                 "migration calling EhosContract.Migrations.up() and run it"
 
-      recorded when recorded < @current_version ->
+      recorded when recorded < needed ->
         raise ArgumentError,
               "the database's ehos_contract storage is at version #{recorded}, and this " <>
-                "release needs version #{@current_version}: add a migration calling " <>
+                "release needs version #{needed}#{why}: add a migration calling " <>
                 "EhosContract.Migrations.up(version: #{@current_version}) and run it"
 
       recorded when recorded > @current_version ->
         newer!(repo, recorded)
 
-      @current_version ->
+      _enough ->
         :ok
+    end
+  end
+
+  defp needed(models) do
+    marked = for m <- models, r <- m.read_models, Fields.marked?(r), do: {m, r}
+
+    case marked do
+      [] ->
+        {@without_export, ""}
+
+      [{model, read_model} | _] ->
+        {@export,
+         ", since read model #{inspect(read_model.name)} of #{inspect(model.module)} is " <>
+           "marked for EHOS's reader"}
     end
   end
 

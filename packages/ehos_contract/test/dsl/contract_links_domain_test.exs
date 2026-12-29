@@ -308,7 +308,7 @@ defmodule EhosContract.ContractLinksDomainTest do
         # A read model that leaves: P8 reads the field too, and says nothing beside X3.
         |> String.replace(
           "projects: :payment_recorded do",
-          "projects: :payment_recorded, table: \"clinic_payments\", key: :clinic_id do"
+          "projects: :payment_recorded, table: \"clinic_payments\", key: :clinic_id, ei: :rows do"
         )
         |> String.replace(
           "field :clinic_id, :id\n    field :amount, :money",
@@ -1018,9 +1018,8 @@ defmodule EhosContract.ContractLinksDomainTest do
   end
 
   describe "P8: what a read model EHOS's reader takes sends is decided" do
-    # #808: in a read model with a table that is not ei: :blocked, free text leaves only
-    # where the team said so, a key field leaves, and an EHOS person's sub is an id or a
-    # string.
+    # #808: in a read model that its contract marks, free text leaves only where the team
+    # said so, a key field leaves, and an EHOS person's sub is an id or a string.
     defp exported_body(read_model) do
       body =
         String.replace(
@@ -1046,7 +1045,7 @@ defmodule EhosContract.ContractLinksDomainTest do
       messages =
         p8("LinksExportedText", """
           read_model :payments, "Payments", projects: :payment_recorded,
-            table: "clinic_payments", key: :visit_id do
+            table: "clinic_payments", key: :visit_id, ei: :rows do
             field :visit_id, {:id, :visit}
             field :clinic_id, :id
             field :note, :string
@@ -1096,7 +1095,7 @@ defmodule EhosContract.ContractLinksDomainTest do
       messages =
         p8("LinksExportedPath", """
           read_model :payments, "Payments", projects: :payment_recorded,
-            table: "clinic_payments", key: :visit_id do
+            table: "clinic_payments", key: :visit_id, ei: :rows do
             field :visit_id, {:id, :visit}
             field :clinic_id, :id
             field :notes, {:list, :visit_note}
@@ -1110,7 +1109,7 @@ defmodule EhosContract.ContractLinksDomainTest do
     test "a unit that is not a snake_case name" do
       read_model = """
         read_model :payments, "Payments", projects: :payment_recorded,
-          table: "clinic_payments", key: :visit_id do
+          table: "clinic_payments", key: :visit_id, ei: :rows do
           field :visit_id, {:id, :visit}
           field :clinic_id, :id
           field :amount, :money
@@ -1132,7 +1131,7 @@ defmodule EhosContract.ContractLinksDomainTest do
       messages =
         p8("LinksExportedKey", """
           read_model :payments, "Payments", projects: :payment_recorded,
-            table: "clinic_payments", key: [:visit_id, :code] do
+            table: "clinic_payments", key: [:visit_id, :code], ei: :rows do
             field :visit_id, {:id, :visit}
             field :clinic_id, :id
             field :code, :string, ei: :blocked
@@ -1142,47 +1141,55 @@ defmodule EhosContract.ContractLinksDomainTest do
       assert messages == [
                "P8: read model :payments, field :code is in the read model's key and does not " <>
                  "leave, since it is blocked, so EI could not tell its rows apart; let it " <>
-                 "leave, or mark the read model ei: :blocked"
+                 "leave, or take ei: :rows off the read model"
              ]
     end
 
-    test "control: a read model blocked, or without a table, is not EHOS's reader's" do
+    test "control: a read model that no contract marks is not EHOS's reader's, table or not" do
       for {name, opts} <- [
-            {"LinksExportedBlocked", ~s|table: "clinic_payments", key: :visit_id, ei: :blocked|},
-            {"LinksExportedNoTable", "ei: :document"}
+            {"LinksUnmarked", ~s|, table: "clinic_payments", key: [:visit_id, :hidden]|},
+            {"LinksUnmarkedNoTable", ""}
           ] do
-        assert p8(name, """
-                 read_model :payments, "Payments", projects: :payment_recorded,
-                   #{opts} do
-                   field :visit_id, {:id, :visit}
-               field :clinic_id, :id
-                   field :note, :string
-                   field :count, :integer, ei: :ehos_person
-                 end
-               """) == []
+        read_model = """
+          read_model :payments, "Payments", projects: :payment_recorded#{opts} do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :note, :string
+            field :count, :integer, ei: :ehos_person
+            field :deposit, :deposit
+            field :hidden, :string, ei: :blocked
+          end
+        """
+
+        assert links(name, exported_body(read_model)) == []
       end
     end
   end
 
-  describe "P9: a read model EHOS's reader takes as documents can be read as one" do
-    # #808: a document view has a table, a title that leaves as one plain value of no
-    # one's data, a label on each field it sends, and a referent of its own.
+  describe "P9: a read model marked for EHOS's reader can be read as its mark says" do
+    # #808: every one has a table; and one of documents a title that leaves as one plain
+    # value of no one's data, a label on each field it sends, and a referent of its own.
     defp p9(name, read_models) do
       for %{message: m} <- links(name, exported_body(read_models)), m =~ "P9:", do: m
     end
 
-    test "a document view without a table, and a title or a date without a document" do
-      assert p9("LinksDocumentNoTable", """
-               read_model :payments, "Payments", projects: :payment_recorded,
-                 ei: :document do
-                 field :visit_id, {:id, :visit}
-                 field :clinic_id, :id
-               end
-             """) == [
-               "P9: read model :payments is ei: :document and has no table:, so EHOS's " <>
-                 "reader cannot read it; give it a table:, or leave ei: :document out"
-             ]
+    test "one of each mark without a table" do
+      for mark <- [:rows, :document, :transcript] do
+        assert p9("LinksNoTable" <> Macro.camelize(Atom.to_string(mark)), """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   ei: #{inspect(mark)} do
+                   field :visit_id, {:id, :visit}
+                   field :clinic_id, :id
+                 end
+               """) == [
+                 "P9: read model :payments is ei: #{inspect(mark)} and has no table:, so " <>
+                   "EHOS's reader cannot read it; give it a table:, or leave " <>
+                   "ei: #{inspect(mark)} out"
+               ]
+      end
+    end
 
+    test "a title or a date without a document" do
       assert p9("LinksDocumentTitleAlone", """
                read_model :payments, "Payments", projects: :payment_recorded,
                  table: "clinic_payments", key: :visit_id, title: :visit_id do
@@ -1197,7 +1204,7 @@ defmodule EhosContract.ContractLinksDomainTest do
 
       assert p9("LinksDocumentDateAlone", """
                read_model :payments, "Payments", projects: :payment_recorded,
-                 table: "clinic_payments", key: :visit_id, date: :paid_on do
+                 table: "clinic_payments", key: :visit_id, ei: :rows, date: :paid_on do
                  field :visit_id, {:id, :visit}
                  field :clinic_id, :id
                  field :paid_on, :date
@@ -1210,17 +1217,6 @@ defmodule EhosContract.ContractLinksDomainTest do
     end
 
     test "a read model of transcripts is held to all of it, by the mark its author wrote" do
-      assert p9("LinksTranscriptNoTable", """
-               read_model :payments, "Payments", projects: :payment_recorded,
-                 ei: :transcript do
-                 field :visit_id, {:id, :visit}
-                 field :clinic_id, :id
-               end
-             """) == [
-               "P9: read model :payments is ei: :transcript and has no table:, so EHOS's " <>
-                 "reader cannot read it; give it a table:, or leave ei: :transcript out"
-             ]
-
       assert [title, date, label] =
                p9("LinksTranscriptFields", """
                  read_model :payments, "Payments", projects: :payment_recorded,
@@ -1393,7 +1389,7 @@ defmodule EhosContract.ContractLinksDomainTest do
                end
 
                read_model :visits, "Visits", projects: :payment_recorded,
-                 table: "clinic_visits", key: :visit_id, ei: :blocked do
+                 table: "clinic_visits", key: :visit_id do
                  field :visit_id, {:id, :visit}
                end
              """) == []

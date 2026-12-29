@@ -149,6 +149,18 @@ defmodule EhosContract.EiExportDocumentsTest do
     assert Enum.map(cards, &attribute(&1, "branch_id")["value"]) == ["br-1", "br-2", nil]
   end
 
+  # Its name would leave as a title although no contract lets the read model leave.
+  test "a reference stays the id where the contract does not mark the read model that holds it" do
+    lend("loan-1", "anna", "br-1", "North branch")
+    input = %{"view" => "export_rig_loan_cards", "kind" => "documents"}
+    unmarked = uncompiled(:branches, &Map.delete(&1, :ei))
+
+    assert {:ok, %{documents: [card]}} = served(unmarked, input)
+    assert attribute(card, "branch_id")["value"] == "br-1"
+    assert {:ok, %{documents: [card]}} = served(Loans, input)
+    assert attribute(card, "branch_id")["value"] == "North branch"
+  end
+
   defmodule RefusesBranches do
     @moduledoc false
     @behaviour EhosContract.Authorizer

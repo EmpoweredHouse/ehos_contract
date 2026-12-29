@@ -102,11 +102,10 @@ end
    - the `key:` as the primary key;
    - `null: false` on each required field, except a personal field, which an erasure blanks;
    - an index on the id of each subject and on the scope of each query;
-   - for a read model that leaves to EHOS's reader, its record of changes
+   - for a read model that the contract marks with `ei:`, its record of changes
      ([What of a read model leaves for EHOS's reader?](export.md)).
 
-   A read model that leaves can have a table already, with no record of changes. For it, `--all`
-   writes the migration that adds the record.
+   When you mark a read model whose table exists, `--all` writes the migration that adds the record.
 
 2. Run the migration: `mix ecto.migrate`. The migration belongs to the application from now on.
    Change the table in later migrations.
@@ -121,7 +120,7 @@ end
 
    The result: if a field is in the contract and not in the table, the test fails, before the
    first write fails. The test permits an extra column, unless it is `NOT NULL` with no default.
-   It also fails for a read model that leaves and has no record of changes.
+   It also fails for a marked read model whose table has no record of changes.
 
 ## Write the module of the read model
 
@@ -309,8 +308,8 @@ move it: [Move a subscription past an event that fails](subscriptions.md#move-a-
 ## Next steps
 
 - [Repair or replay a subscription](subscriptions.md): rebuild the read model after a change.
-- [What of a read model leaves for EHOS's reader?](export.md): what EHOS's reader takes of a read
-  model with a table, and the marks that decide it.
+- [What of a read model leaves for EHOS's reader?](export.md): the mark that lets a read model leave,
+  and what of it then leaves.
 - [What is a scenario?](scenarios.md): how a scenario of a query runs.
 - [How is a call authorized?](authorization.md): the capabilities that a query asks for.
 - [Narrow a call to the values of a grant](scope.md): the scope of a query.

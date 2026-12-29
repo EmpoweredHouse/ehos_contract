@@ -1,13 +1,14 @@
 defmodule EhosContract.EiExport.Fields do
   # What of a read model leaves for EHOS's reader, decided in one place (#808). For each
-  # read model of a domain's contracts: whether it leaves at all, and for each of its row
+  # read model that a domain's contracts mark: whether it leaves, and for each of its row
   # fields the tree of what leaves, members pruned, each leaf with its referent and the
   # pseudonym EHOS gives it. The refusal of free text (P8), the document
   # `ehos.ei_export/v1` with its JSON Schemas, and the export's door read this, never the
   # declarations. It is pure: a model in, data out.
   #
-  # A read model leaves when it has a `table:` and is not `ei: :blocked`; the fields of
-  # one that does not are resolved too, for the promotion's review.
+  # A read model leaves when its contract marks it, `ei: :rows`, `:document` or
+  # `:transcript`, and it has a `table:`. Without a mark nothing of it leaves, its name
+  # included: no one has decided that it may.
   #
   # What of a field leaves, rule by rule, the first that applies deciding:
   #
@@ -43,6 +44,7 @@ defmodule EhosContract.EiExport.Fields do
 
   alias EhosContract.DslRules
 
+  @marks [:rows, :document, :transcript]
   @built_in EhosContract.Domain.Rules.built_in_types()
   @person "ehos.person"
   @untyped "untyped:id"
@@ -97,7 +99,7 @@ defmodule EhosContract.EiExport.Fields do
           name: String.t() | nil,
           delivery: atom(),
           exportable: boolean(),
-          because: :blocked | :no_table | :refused | nil,
+          because: :unmarked | :no_table | :refused | nil,
           document: boolean(),
           title: atom() | nil,
           date: atom() | nil,
@@ -128,8 +130,16 @@ defmodule EhosContract.EiExport.Fields do
   end
 
   @doc """
-  Every read model of `contracts`, a domain's, by contract and read model, each as it is
-  served (`served/1`).
+  Whether the contract marks `read_model` for EHOS's reader: `ei: :rows`, `:document` or
+  `:transcript`. Any other value is none, so a model that says what this release does not
+  know keeps the read model in the application.
+  """
+  @spec marked?(map()) :: boolean()
+  def marked?(read_model), do: Map.get(read_model, :ei) in @marks
+
+  @doc """
+  The read models that `contracts`, a domain's, mark for EHOS's reader, by contract and
+  read model, each as it is served (`served/1`). One without a mark is not among them.
   """
   @spec views(map(), [map()]) :: [view()]
   def views(domain, contracts) do
@@ -137,6 +147,7 @@ defmodule EhosContract.EiExport.Fields do
 
     for contract <- Enum.sort_by(contracts, & &1.id),
         read_model <- Enum.sort_by(contract.read_models, & &1.name),
+        marked?(read_model),
         do: served(view(contract, read_model, scope), contracts)
   end
 
@@ -297,7 +308,7 @@ defmodule EhosContract.EiExport.Fields do
 
     because =
       cond do
-        mark == :blocked -> :blocked
+        not marked?(read_model) -> :unmarked
         name == nil -> :no_table
         true -> nil
       end
