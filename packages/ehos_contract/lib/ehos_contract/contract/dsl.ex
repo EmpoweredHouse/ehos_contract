@@ -918,7 +918,9 @@ defmodule EhosContract.Contract.Dsl do
       scope: [
         type: :atom,
         doc:
-          "The row field a grant narrows the answer to: a parameter and a scope of every actor."
+          "The row field a grant narrows the answer to: a parameter and a scope of every actor. " <>
+            "A credential that grants no values for it is refused with `:unscoped_grant`: " <>
+            "[Narrow a call to the values of a grant](../scope.md)."
       ],
       source: [type: :string, doc: "Where the query comes from in the material."]
     ]

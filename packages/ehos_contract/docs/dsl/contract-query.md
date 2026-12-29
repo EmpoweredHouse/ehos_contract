@@ -27,7 +27,7 @@ A question an actor may ask of a read model; a capability, like a command.
 | `description` | `String.t` |  |  | What it is for, in a few sentences for the process owner, beyond its label, which the assistant document carries; at most 500 Unicode code points. |
 | `by` | `atom \| list(atom)` |  | `[]` | The actors who may ask it. |
 | `returns` | `:many \| :one` |  | `:many` | Rows or one row. |
-| `scope` | `atom` |  |  | The row field a grant narrows the answer to: a parameter and a scope of every actor. |
+| `scope` | `atom` |  |  | The row field a grant narrows the answer to: a parameter and a scope of every actor. A credential that grants no values for it is refused with `:unscoped_grant`: [Narrow a call to the values of a grant](../scope.md). |
 | `source` | `String.t` |  |  | Where the query comes from in the material. |
 
 Inside it: [`param`](#contract-query-param), [`constraint`](#contract-query-constraint).
