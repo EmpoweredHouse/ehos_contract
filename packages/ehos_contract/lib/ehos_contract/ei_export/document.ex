@@ -152,6 +152,20 @@ defmodule EhosContract.EiExport.Document do
   def encode(document, opts \\ []),
     do: document |> ordered() |> Jason.encode!(pretty: Keyword.get(opts, :pretty, false))
 
+  # What a document lets out, in one sentence, for the tasks that write it: this package's
+  # `ehos_contract.ei_export` and `ehos_contract.bundle` of `ehos_contract_auth`.
+  @doc false
+  @spec summary(map()) :: String.t()
+  def summary(%{"views" => []}),
+    do: "the contracts mark no read model with ei:, so nothing leaves for EHOS's reader"
+
+  def summary(%{"views" => views}) do
+    open = Enum.count(views, & &1["exportable"])
+
+    "EHOS's reader may read #{open} of the #{length(views)} read models that the contracts " <>
+      "mark with ei:"
+  end
+
   @doc "Where the JSON Schema of an `ehos.ei_export/v1` document is: in the package's `priv/schema`."
   @spec schema_path() :: Path.t()
   def schema_path, do: Application.app_dir(:ehos_contract, "priv/schema/ei_export.v1.json")

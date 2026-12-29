@@ -177,6 +177,11 @@ An erasure also does not reach these copies:
   erasure continues. A `--reset` rebuilds the read model, and the replay forgets. After a
   `--skip`, the runner calls `forget/2` again when it reaches the erasure:
   [Move a subscription past an event that fails](subscriptions.md#move-a-subscription-past-an-event-that-fails).
+- A read model marked with `ei:` leaves for EHOS's reader. When a row leaves its table, the engine
+  keeps the key of the row for at least 14 days. Such a key can be the id of the subject. When a team
+  takes the mark away, the keys stay until a migration calls
+  `EhosContract.Migrations.unrecord_changes/2`:
+  [What of a read model leaves for EHOS's reader?](export.md).
 - An effect that already sent personal data to an external system, such as a text message gateway,
   cannot take it back.
 

@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Added
-body: 'In a read model that its contract marks with `ei:`, a row field with free text must say what the text is. Free text is a `:string`, also in a list or a value, that is not a `code: true` value. The field says `ei: :blocked`, `personal:`, `ei: :allowed` or `ei: :ehos_person`, or it does not compile. A key field that does not leave does not compile either. Nor does `ei: :ehos_person` on a field that is not an `:id` or a `:string`, or a number whose `unit:` is not in snake_case, such as `:PLN` (P8). The compiler asks nothing of a read model without the mark.'
+body: 'In a read model that its contract marks with `ei:`, a row field with free text must say what the text is. Free text is a `:string`, also in a list or a value, that is not a `code: true` value. The field says `ei: :blocked`, `personal:`, `ei: :allowed` or `ei: :ehos_person`, or it does not compile. A key field that does not leave does not compile either. Nor does `ei: :ehos_person` on a field that is not an `:id` or a `:string`, or a number whose `unit:` is not in snake_case, such as `:PLN` (P8). The compiler asks none of this of a read model without the mark.'
 time: 2026-12-16T13:00:00.000000+01:00
 custom:
     Breaking: "No"

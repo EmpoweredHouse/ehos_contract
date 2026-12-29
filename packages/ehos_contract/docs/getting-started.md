@@ -176,7 +176,8 @@ end
 already, remove the two `Oban.Migration` lines. Do not change this migration later. When a release
 raises `EhosContract.Migrations.current_version/0`, generate a new migration that calls
 `EhosContract.Migrations.up(version: N)` and `down(version: N)`. `N` is the new value of
-`current_version/0`.
+`current_version/0`. Version 9 is an exception. The engine needs it only when a contract marks a read
+model with `ei:`: [What of a read model leaves for EHOS's reader?](export.md).
 
 **Result:** `mix ecto.migrate` creates the tables whose names start with `ehos_contract_`.
 

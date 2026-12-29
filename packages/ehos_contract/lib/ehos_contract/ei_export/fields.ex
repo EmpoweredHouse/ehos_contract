@@ -7,8 +7,8 @@ defmodule EhosContract.EiExport.Fields do
   # declarations. It is pure: a model in, data out.
   #
   # A read model leaves when its contract marks it, `ei: :rows`, `:document` or
-  # `:transcript`, and it has a `table:`. Without a mark nothing of it leaves, its name
-  # included: no one has decided that it may.
+  # `:transcript`, and it has a `table:`. Without a mark nothing of it leaves, and the
+  # export does not name it: no one has decided that it may leave.
   #
   # What of a field leaves, rule by rule, the first that applies deciding:
   #
