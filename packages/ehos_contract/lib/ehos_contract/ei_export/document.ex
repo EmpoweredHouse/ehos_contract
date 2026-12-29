@@ -46,11 +46,11 @@ defmodule EhosContract.EiExport.Document do
         "unit_ids" => []
       }
 
-  **Views.** Every read model of the domain's contracts, by contract and read model.
-  `name` is its `table:`, which the export's query takes as `view`, and `nil` without
-  one. A view is `exportable` when it has a table and is not `ei: :blocked`; one that is
-  not says `because`: `"blocked"`, `"no_table"`, or `"refused"` when the compiler's check
-  between modules refuses it, which a host can compile without. It has no fields, no
+  **Views.** The read models that the domain's contracts mark with `ei:`, by contract and
+  read model. One without a mark is not in the document, its name included. `name` is its
+  `table:`, which the export's query takes as `view`. A marked view is `exportable`, unless
+  the compiler's check between modules refuses it, which a host can compile without. It
+  then says `because`: `"no_table"`, with no `name`, or `"refused"`. It has no fields, no
   format, no title, no date and no medium. `title` and `date` name fields of a view read
   as documents: the one whose value is a document's title, and the one that says when what
   a document tells of happened. `medium` is `"transcript"` when its documents are what

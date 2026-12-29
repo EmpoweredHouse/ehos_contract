@@ -100,6 +100,30 @@ defmodule EhosContract.EiExportTest do
       assert export(%{}) == {:error, :not_found}
     end
 
+    # As one that is not there: the refusal does not say that the application has it.
+    test "for a read model that its contract does not mark" do
+      model = EhosContract.Model.fetch(Loans)
+
+      unmarked = %{
+        model
+        | read_models:
+            Enum.map(
+              model.read_models,
+              &if(&1.name == :shelf_list, do: Map.delete(&1, :ei), else: &1)
+            )
+      }
+
+      read = fn contract ->
+        EhosContract.call({:query, "ehos_export"}, %{"view" => "export_rig_shelf_list"},
+          actor: reader(),
+          contracts: [contract]
+        )
+      end
+
+      assert {:ok, %{rows: []}} = read.(model)
+      assert read.(unmarked) == {:error, :not_found}
+    end
+
     test "for a view the credential does not name" do
       assert export(%{"view" => "export_rig_borrowers"}, reader(["export_rig_shelf_list"])) ==
                {:error, :outside_scope}

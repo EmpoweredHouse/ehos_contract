@@ -59,6 +59,7 @@ defmodule EhosContract.EiExportFieldsTest do
           delivery: :in_transaction,
           table: "member_directory",
           key: [:membership_id],
+          ei: :rows,
           fields: Enum.map(fields, fn {name, type, o} -> member(name, type, o) end)
         },
         Map.new(opts)
@@ -71,15 +72,25 @@ defmodule EhosContract.EiExportFieldsTest do
   defp field(view, name), do: Enum.find(view.fields, &(&1.name == name))
 
   describe "a read model" do
-    test "leaves with a table, and not when it is blocked or has none" do
+    test "leaves when its contract marks it and it has a table" do
       fields = [{:membership_id, :id, []}]
 
-      assert %{exportable: true, because: nil, name: "member_directory"} = view(fields)
-      assert %{exportable: false, because: :blocked} = view(fields, ei: :blocked)
-      assert %{exportable: false, because: :no_table, name: nil} = view(fields, table: nil)
+      for mark <- [:rows, :document, :transcript] do
+        assert %{exportable: true, because: nil, name: "member_directory"} =
+                 view(fields, ei: mark)
 
-      # Its fields are resolved for the review all the same.
-      assert [%{name: :membership_id, tree: %{kind: :leaf}}] = view(fields, ei: :blocked).fields
+        assert %{exportable: false, because: :no_table, name: nil} =
+                 view(fields, ei: mark, table: nil)
+      end
+    end
+
+    # A mark this release does not know is no mark: a model another release compiled.
+    test "does not leave without a mark, whatever else it says" do
+      for mark <- [nil, :blocked, :other], table <- ["member_directory", nil] do
+        v = view([{:membership_id, :id, []}], ei: mark, table: table, title: :membership_id)
+        assert %{exportable: false, because: :unmarked, document: false} = v
+        assert %{exportable: false, because: :unmarked, title: nil} = Fields.served(v)
+      end
     end
 
     test "says whether it is read as documents, and by which title and date" do
@@ -445,7 +456,7 @@ defmodule EhosContract.EiExportFieldsTest do
 
       for v <- [
             view(fields, named),
-            view(fields, [ei: :blocked] ++ named),
+            view(fields, [ei: nil] ++ named),
             view(fields, [ei: :transcript, table: nil] ++ named),
             view(undecided, [ei: :transcript] ++ named)
           ],
@@ -464,6 +475,7 @@ defmodule EhosContract.EiExportFieldsTest do
           delivery: :in_transaction,
           table: table,
           key: [:membership_id],
+          ei: :rows,
           fields: [member(:membership_id, :id)]
         }
       end
@@ -480,6 +492,29 @@ defmodule EhosContract.EiExportFieldsTest do
 
       assert [%{exportable: false, because: :refused}, %{exportable: false, because: :refused}] =
                Fields.views(domain([]), [one, other])
+
+      # The other's rows are in the table whether or not it leaves.
+      unmarked = update_in(other.read_models, fn [r] -> [Map.delete(r, :ei)] end)
+      assert [%{exportable: false, because: :refused}] = Fields.views(domain([]), [one, unmarked])
+    end
+
+    test "is one of a domain's only where a contract marks its read model" do
+      read_model =
+        &%{name: &1, label: "Any", delivery: :in_transaction, table: &2, key: [], fields: []}
+
+      contract = %{
+        @contract
+        | read_models: [
+            read_model.(:unmarked, "unmarked"),
+            Map.put(read_model.(:untabled, nil), :ei, :rows),
+            Map.put(read_model.(:marked, "marked"), :ei, :rows)
+          ]
+      }
+
+      assert [
+               %{read_model: :marked, exportable: true},
+               %{read_model: :untabled, exportable: false, because: :no_table}
+             ] = Fields.views(domain([]), [contract])
     end
 
     test "is what every view of a domain is" do
@@ -489,6 +524,7 @@ defmodule EhosContract.EiExportFieldsTest do
         delivery: :in_transaction,
         table: "member_directory",
         key: [:membership_id],
+        ei: :rows,
         fields: [member(:membership_id, :id), member(:remark, :string)]
       }
 

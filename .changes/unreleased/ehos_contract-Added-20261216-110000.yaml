@@ -1,6 +1,6 @@
 project: ehos_contract
 kind: Added
-body: 'New marks say what of a read model EHOS''s reader takes. A read model takes `ei: :blocked`, `ei: :document` or `ei: :transcript`, the last two with `title:` and `date:`. A row field takes `ei: :blocked`, `:allowed` or `:ehos_person`. A domain value takes `ei: :blocked`. No mark moves a version or rebuilds a read model. The model that the dashboard''s API serves shows each mark where it is written. `ei:` on any other field does not compile (F11).'
+body: 'A contract says which of its read models leave for EHOS''s reader, and how. `ei: :rows` lets the rows of a read model leave. `ei: :document` also lets each row leave as a document, and `ei: :transcript` says that the document is what people said, written down. These two take `title:` and `date:`. Without `ei:`, nothing of a read model leaves, and its team has nothing to do. A marked read model needs a `table:`, or it does not compile (P9). A row field of a marked read model takes `ei: :blocked`, `:allowed` or `:ehos_person`. A domain value takes `ei: :blocked`. No mark moves a version or rebuilds a read model. The model that the dashboard''s API serves shows each mark where it is written. `ei:` on any other field does not compile (F11).'
 time: 2026-12-16T11:00:00.000000+01:00
 custom:
     Breaking: "No"

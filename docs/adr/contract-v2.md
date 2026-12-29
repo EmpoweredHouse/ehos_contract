@@ -1966,6 +1966,17 @@ the person's.
 > in no digest, nor in the format that a cursor is bound to.
 > https://github.com/EmpoweredHouse/ehos_contract/issues/808
 
+> **29 December 2026 — a read model leaves only where its contract marks it (#808).** The notes of 16 December let
+> every read model with a `table:` leave unless it said `ei: :blocked`. That was the wrong way round. A read model
+> that someone forgot to block left by mistake, and every application paid for an export that it might never use:
+> a decision about each free text, and a migration for each table. Now a contract says which read model goes to
+> EHOS's reader, and how: `ei: :rows`, `ei: :document` or `ei: :transcript`. Without the mark nothing of it leaves,
+> its name included, the compiler asks nothing about it, and its table keeps no record of changes; `ei: :blocked`
+> on a read model is gone, and stays on a row field and a domain value. A marked read model without a `table:` is
+> refused (P9). Inside a marked one no rule changed. An application that marks nothing runs on storage version 8,
+> since version 9 adds only the record of changes, which a team takes away again with `unrecord_changes/2` when it
+> takes a mark away. https://github.com/EmpoweredHouse/ehos_contract/issues/808
+
 ## 16. Decisions taken with the plan, and findings
 
 Recommended in the plan and accepted with it on 25 September 2026. Any of them can be reopened; reopening

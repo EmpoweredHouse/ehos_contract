@@ -20,7 +20,7 @@ defmodule EhosContract.Supervisor do
     EhosContract.Supplier.check!(models)
     EhosContract.Entities.check!(models)
     repo = EhosContract.Config.fetch!(:repo)
-    EhosContract.Migrations.check!(repo)
+    EhosContract.Migrations.check!(repo, models)
     EhosContract.Personal.check_master_keys!(repo, models)
     EhosContract.Personal.check_forgetting!(Implementations.index(nil).consumers)
     EhosContract.Deployment.record!()

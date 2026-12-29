@@ -5,9 +5,10 @@ defmodule EhosContract.EiExport do
 
   **What leaves** is decided in the contract and the domain, by `ei:` on a read model,
   on its row fields and on a domain value, and written for EHOS by
-  `mix ehos_contract.ei_export` (`EhosContract.EiExport.Document`). A read model with a
-  `table:` leaves unless it says `ei: :blocked`; the compiler refuses one that would
-  send free text nobody decided on (`P8`).
+  `mix ehos_contract.ei_export` (`EhosContract.EiExport.Document`). A read model leaves
+  only when its contract marks it: `ei: :rows`, `ei: :document` or `ei: :transcript`.
+  Without a mark, nothing of it leaves. The compiler refuses a marked one that would send
+  free text nobody decided on (`P8`).
 
   **The door** is a query every application serves and no contract declares,
   `ehos_export`:

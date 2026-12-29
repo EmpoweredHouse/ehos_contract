@@ -69,6 +69,7 @@ defmodule EhosContract.EiExportDocumentTest do
         delivery: :in_transaction,
         table: "member_directory",
         key: [:membership_id],
+        ei: :rows,
         fields: fields
       },
       Map.new(opts)
@@ -314,7 +315,9 @@ defmodule EhosContract.EiExportDocumentTest do
     # date, and one of a view that does not leave.
     assert %{"document" => false, "date" => nil} = build.(date: :joined_on)
     assert build.(ei: :document, date: :status)["date"] == nil
-    assert %{"exportable" => false, "date" => nil} = build.(ei: :blocked, date: :joined_on)
+
+    assert %{"exportable" => false, "date" => nil} =
+             build.(ei: :document, table: nil, date: :joined_on)
 
     valid!(build([read_model(fields, ei: :document, date: :joined_on)]))
   end
@@ -329,7 +332,6 @@ defmodule EhosContract.EiExportDocumentTest do
     assert speech == %{written | "medium" => "transcript"}
 
     assert %{"document" => false, "medium" => nil} = build.([])
-    assert %{"document" => false, "medium" => nil} = build.(ei: :blocked)
 
     assert %{"document" => true, "exportable" => false, "medium" => nil} =
              build.(ei: :transcript, table: nil)
@@ -368,16 +370,25 @@ defmodule EhosContract.EiExportDocumentTest do
            }
   end
 
-  test "a view that does not leave says why, with no fields and no format" do
-    blocked = read_model(fields(), ei: :blocked)
+  test "a read model that no contract marks is not in the document, its name included" do
+    unmarked = read_model(fields(), name: :club_secrets, table: "club_secrets", ei: nil)
+
+    assert %{"views" => [], "untyped_ids" => [], "unit_ids" => []} = none = build([unmarked])
+    valid!(none)
+
+    assert build([read_model(fields()), unmarked]) == build([read_model(fields())])
+  end
+
+  test "a marked view that does not leave says why, with no fields and no format" do
+    refused = read_model([member(:membership_id, :id), member(:remark, :string)])
     untabled = read_model(fields(), name: :member_counts, table: nil, key: [])
 
     assert [
              %{"exportable" => false, "because" => "no_table", "fields" => [], "name" => nil},
-             %{"exportable" => false, "because" => "blocked", "fields" => [], "format" => nil}
-           ] = build([blocked, untabled])["views"]
+             %{"exportable" => false, "because" => "refused", "fields" => [], "format" => nil}
+           ] = build([refused, untabled])["views"]
 
-    assert build([blocked])["untyped_ids"] == []
+    assert build([refused])["untyped_ids"] == []
   end
 
   test "a label moves no format; a type, a referent, a mark, nullability or personal data does" do
@@ -431,9 +442,9 @@ defmodule EhosContract.EiExportDocumentTest do
 
   test "a label with an invisible character is refused only where a read model leaves" do
     domain = put_in(@domain, [:entities, Access.at(1), :label], "Bran\u200Bch")
-    blocked = contract([read_model(fields(), ei: :blocked)])
+    unmarked = contract([read_model(fields(), ei: nil)])
 
-    refute Document.leaves?(Document.build(domain, [blocked]))
+    refute Document.leaves?(Document.build(domain, [unmarked]))
 
     assert_raise ArgumentError, ~r/an invisible character: entity branch$/, fn ->
       Document.build(domain, [contract([read_model(fields())])])
@@ -441,8 +452,8 @@ defmodule EhosContract.EiExportDocumentTest do
   end
 
   test "the document holds to its JSON Schema, a view that does not leave as well" do
-    blocked = read_model(fields(), name: :blocked_directory, table: "blocked", ei: :blocked)
-    document = valid!(build([read_model(fields()), blocked]))
+    untabled = read_model(fields(), name: :counts, table: nil, key: [])
+    document = valid!(build([read_model(fields()), untabled]))
 
     # A view says its date, and a unit is a name.
     [_, view] = document["views"]
@@ -455,7 +466,11 @@ defmodule EhosContract.EiExportDocumentTest do
         "PLN"
       )
 
-    for wrong <- [undated, counted], do: assert({:error, _} = JSV.validate(wrong, schema()))
+    # A view says why it stays in the two words there are: a blocked one is not in it.
+    blocked = put_in(document, ["views", Access.at(0), "because"], "blocked")
+
+    for wrong <- [undated, counted, blocked],
+        do: assert({:error, _} = JSV.validate(wrong, schema()))
   end
 
   defp schema, do: Document.schema_path() |> File.read!() |> Jason.decode!() |> JSV.build!()
@@ -606,11 +621,11 @@ defmodule EhosContract.EiExportDocumentTest do
     assert Document.leaves?(
              build([
                read_model(fields()),
-               read_model(fields(), name: :a_list, table: "a_list", ei: :blocked)
+               read_model(fields(), name: :a_list, table: nil, key: [])
              ])
            )
 
-    refute Document.leaves?(build([read_model(fields(), ei: :blocked)]))
+    refute Document.leaves?(build([read_model(fields(), ei: nil)]))
     refute Document.leaves?(build([read_model(fields(), table: nil, key: [])]))
     refute Document.leaves?(build([]))
   end

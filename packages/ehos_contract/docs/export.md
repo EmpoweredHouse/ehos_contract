@@ -2,21 +2,58 @@
 
 <!-- covers: keys contract.read_model.ei, contract.read_model.title, contract.read_model.date, contract.read_model.field.ei, domain.value.ei, domain.entity.subject -->
 
-EHOS, the platform that hosts the application, has a reader that takes the rows of the
-application's read models for EI. This page tells which read models and which fields leave, how
-a contract and a domain decide it, and what the compiler refuses. It is for a developer who writes
+EHOS, the platform that hosts the application, has a reader that takes rows of the application's
+read models for EI. It takes only the read models that a contract marks with `ei:`. This page tells
+how to mark one, which of its fields leave, and what the compiler refuses. It is for a developer who writes
 a read model, and for a person who approves what leaves. [The glossary](glossary.md) defines the
 words of the contract.
 
 ## What does the reader take?
 
-The reader takes the rows of each read model that has a `table:`, page by page, through the query
-`ehos_export` (`EhosContract.EiExport`). The query calls such a read model a view, and names it by
-its table. The reader takes nothing else: no event of the log, and no read model without a table.
+A read model leaves only when its contract marks it. The mark says how it leaves:
 
-- A read model with a `table:` leaves. `ei: :blocked` keeps it in the application.
-- A field of a read model that leaves leaves too, unless a rule below keeps it.
+| Mark of the read model | What leaves |
+| --- | --- |
+| `ei: :rows` | its rows |
+| `ei: :document` | its rows, and each row also as a document that is a written text |
+| `ei: :transcript` | the same, for a document that is what people said, written down |
+| none | nothing, its name included |
+
+- A marked read model needs a `table:`. The compiler refuses one without
+  ([`P9`](refusals.md#refusals-p)).
+- A field of a marked read model leaves, unless a rule below keeps it.
+- No event of the log leaves.
 - No mark moves the version of a contract. A mark changes only what the reader takes.
+
+An application that marks no read model lets nothing out, and its team has nothing to do.
+
+The reader takes the rows page by page, through the query `ehos_export` (`EhosContract.EiExport`).
+The query calls a marked read model a view, and names it by its table.
+
+## How does a team add or take away a mark?
+
+To let a read model leave:
+
+1. Write `ei:` on the read model. The compiler then checks each of its fields
+   ([What does the compiler refuse?](#what-does-the-compiler-refuse)).
+2. If the engine's storage is below version 9, add a migration that calls
+   `EhosContract.Migrations.up(version: 9)`. Below that version, the engine does not start when a
+   contract marks a read model.
+3. Run `mix ehos_contract.gen.migration --all`. If the table exists, the task writes a migration that
+   adds [the record of changes](#the-record-of-changes) to it.
+4. Run the migrations, and deploy. The reader takes the view whole the first time.
+
+To stop it, take the mark away and deploy. The view stops leaving with that deployment. What EI took
+before stays in EI.
+
+The record of changes stays on the table until a migration takes it away. While it stays, each write
+runs its triggers. The database also keeps the key of each removed row with no limit, because only a
+read by the reader deletes old keys. To take the record away, with that deployment or later:
+
+<!-- not compiled: a migration of the host -->
+```elixir
+def change, do: EhosContract.Migrations.unrecord_changes(:loans, key: [:loan_id])
+```
 
 ## How does a field decide what leaves?
 
@@ -24,7 +61,7 @@ Three checks decide what of a field leaves, in order. The first check that answe
 
 ![Checks keep blocked and unmarked personal fields, send ids that could be a person's as pseudonyms, refuse unmarked free text, and send the rest.](img/export-fields.svg)
 
-1. Each field of a read model that leaves takes the checks in order. Each member of a value that
+1. Each field of a marked read model takes the checks in order. Each member of a value that
    the field holds takes them too.
 2. Nothing of the field leaves when one of these is true:
    - the field has `ei: :blocked`;
@@ -69,8 +106,7 @@ The ids of units are among those parts, with no list of their own.
 
 ## What does the compiler refuse?
 
-In a read model that leaves, the compiler refuses
-([`P8`](refusals.md#refusals-p)):
+In a marked read model, the compiler refuses ([`P8`](refusals.md#refusals-p)):
 
 - a field that holds free text, a `:string` that is not a code of the domain, without `ei:`. Text
   that a person typed can hold anything. Say what it is: `ei: :blocked`, `personal:`,
@@ -80,8 +116,11 @@ In a read model that leaves, the compiler refuses
 - a number whose unit is not in snake_case, such as `unit: :PLN`. The export document gives a unit
   as a snake_case name. Write `unit: :pln`.
 
+The compiler asks nothing of a read model without a mark.
+
 The compiler `:ehos_contract` makes these checks. It also refuses:
 
+- a marked read model without a `table:` ([`P9`](refusals.md#refusals-p));
 - 2 read models with one table;
 - a title or a date that a document cannot use;
 - `subject:` on a field whose value is made of fields ([`X3`](refusals.md#refusals-x)). It marks none
@@ -89,7 +128,7 @@ The compiler `:ehos_contract` makes these checks. It also refuses:
 
 An application can compile without that compiler. The export then applies these rules to the fields
 that leave, when it serves a page. A read model that they refuse does not leave, and the export
-document gives `"refused"` as the reason. A title that they refuse is not shown, and a date that
+document gives the reason, `"refused"` or `"no_table"`. A title that they refuse is not shown, and a date that
 they refuse is not used. The other checks of a document apply only when the compiler runs.
 
 ## How is a read model read as documents?
@@ -98,7 +137,6 @@ A read model with `ei: :document` or `ei: :transcript` is also read as documents
 row with its title, the label of the read model, and each field that leaves with its label. EHOS
 shows a document to a person, so the compiler asks more of it ([`P9`](refusals.md#refusals-p)):
 
-- it has a `table:`;
 - `title:` names a field that leaves as it is: one value, plain, of no one's personal data;
 - `date:` names a field that leaves as it is: one `:date` or `:timestamp`. It can be personal, when
   the field has `ei: :allowed`: a reference shows the title of a document, not its date;
@@ -139,10 +177,12 @@ A read by changes has two more refusals:
 What the application erases stops leaving: a page shows a row as its read model holds it after
 `forget/2`. What EI took before stays in EI, which erases nothing.
 
+<a id="the-record-of-changes"></a>
+
 ## What does the table of a read model that leaves keep?
 
 The reader can take only the rows that changed since its last read. For that, the table of each
-read model that leaves keeps a record of changes:
+marked read model keeps a record of changes:
 
 - the column `ehos_changed_at`, the time of the last insert or update of the row;
 - the key of each row that left the table, with the time it left, in `ehos_contract_removed_keys`.
@@ -231,9 +271,10 @@ changes cannot see a row that the restore took back to an earlier state.
 
 ## What does the export document say?
 
-`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model of the
-domain, it says whether the read model leaves and why not. It gives the schema of each field that
-leaves, and the pseudonym of each id. EHOS reads it when a person approves the export.
+`mix ehos_contract.ei_export` writes the document `ehos.ei_export/v1`. For each read model that a
+contract of the domain marks, it says whether the read model leaves and why not. A read model
+without a mark is not in the document. It gives the schema of each field that leaves, and the
+pseudonym of each id. EHOS reads it when a person approves the export.
 
 In this document, a field without a `label:` has the label of its value: the first value in its
 chain that has one. Example: a field of `value :fee, :money` has the label of `:money` when `:fee`
@@ -296,7 +337,7 @@ manifest and the bundle tells the order.
 A tool rental keeps its rentals by depot, with the customer who referred the renter. The
 customer's name is personal. The note is free text that the shop keeps. The deposit is in cents. A
 rental is read as a document, with the day of the rental as its date. A depot is read as a document
-too, with its name as the title:
+too, with its name as the title. The list of overdue tools has no mark, so it stays in the shop:
 
 ```elixir
 defmodule Concepts.Export.Domain do
@@ -374,6 +415,14 @@ defmodule Concepts.Export.Contracts.Rentals do
     field :depot_id, {:id, :depot}, label: "Depot"
     field :name, :string, ei: :allowed, label: "Name"
   end
+
+  read_model :overdue, "Overdue tools",
+    projects: :tool_rented,
+    table: "export_page_overdue",
+    key: :rental_id do
+    field :rental_id, {:id, :rental}
+    field :reason, :string, optional: true
+  end
 end
 ```
 
@@ -390,6 +439,9 @@ The reader takes from `rentals`:
 | `deposit` | as it is: a number, with its unit in the export document |
 | `rented_on` | as it is: the date of the document |
 | `note` | no: its value is `ei: :blocked` |
+
+Nothing of `overdue` leaves: it has no mark. So the compiler asks nothing about the free text in
+`reason`, and its table keeps no record of changes.
 
 A document of `depots` has the depot's name as its title. A document of `rentals` refers to a depot,
 so it shows the depot's name.

@@ -139,12 +139,12 @@ part of it itself, and the rest is yours:
   field of the read model too, or written by the table's name. Generate the table's migration with
   `mix ehos_contract.gen.migration <Contract> <read_model>` rather than writing its columns again,
   and keep one test that calls `EhosContract.Testing.assert_read_model_tables()`, so a field
-  added later to the contract and not to the table fails in the tests. A read model with a table
-  leaves to EHOS's reader unless it says `ei: :blocked`, and its table keeps a record of changes:
-  the generated migration calls `EhosContract.Migrations.record_changes/2`, and for a table that
-  exists, `mix ehos_contract.gen.migration --all` writes the migration that adds it. The projection
-  writes no date: the database's triggers do. An engine of 0.24.0 or older has neither `ei:` nor
-  the record.
+  added later to the contract and not to the table fails in the tests. A read model that says `ei:`
+  leaves to EHOS's reader, and its table keeps a record of changes: the generated migration calls
+  `EhosContract.Migrations.record_changes/2`, and for a table that exists,
+  `mix ehos_contract.gen.migration --all` writes the migration that adds it. The projection writes
+  no date: the database's triggers do. An engine of 0.24.0 or older has neither `ei:` nor the
+  record.
 - **Another application's event is deduplicated by the inbox**, by the message's key: the
   publisher's `idempotent_on:` values, or the message id when it declares none. A redelivery reacts
   once either way; the same event published again under a new id reacts once only when the publisher
@@ -181,8 +181,13 @@ it. What was published before is asked of its owner, the application that publis
 
 ## A read model EHOS's reader takes
 
-A read model with a `table:` leaves for EHOS's reader, which takes its rows for EI, unless it says
-`ei: :blocked` (`packages/ehos_contract/docs/export.md`). Decide what leaves when you declare it:
+Nothing of a read model leaves until its contract marks it: `ei: :rows` lets its rows leave for
+EHOS's reader, which takes them for EI (`packages/ehos_contract/docs/export.md`). Add the mark only
+when the team decided that this read model goes to EI; do not add it because the read model has a
+table. The mark needs a `table:` (`P9`) and the engine's storage at version 9, and `mix
+ehos_contract.gen.migration --all` then writes the migration that records the changes of a table
+that exists. When the mark goes, `EhosContract.Migrations.unrecord_changes/2` takes that record
+away. In a marked read model, decide what leaves:
 
 - Free text, a `:string` that is not a code of the domain, fails the compile (`P8`) until it says
   what it is: `ei: :blocked` keeps it in the application, `personal:` when it is someone's data,
@@ -198,8 +203,8 @@ A read model with a `table:` leaves for EHOS's reader, which takes its rows for 
 - Type a number that counts something by a value with a `unit:` (`value :money, :integer, unit:
   :cents`). The export document says the unit, and a bare `:integer` leaves without one. A unit is a
   snake_case name, `:pln` and not `:PLN` (`P8`).
-- `ei: :document`, with a `title:` that leaves as one plain value and a `label:` on each field that
-  leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
+- `ei: :document` in place of `ei: :rows`, with a `title:` that leaves as one plain value and a
+  `label:` on each field that leaves, makes EHOS show the rows as documents (`P9`). Two such read models of a domain keyed by
   the same referent are refused.
 - `ei: :transcript` in its place when a document is what people said, written down: the transcript
   of a call, a meeting or an interview. EI then reads it as speech. Not for a note about a call, an
@@ -245,8 +250,8 @@ not apply.
    one line, so the next reader does not re-derive it.
 3. If `:at_least_once`, name `idempotency`, and make the effect's or projection's own writes keyed by
    the event.
-4. Declare it in the contract, a read model with a `table:` with what of it leaves for EHOS's
-   reader decided ("A read model EHOS's reader takes"), then a scenario for it: an `on` event with the `issues` it expects
+4. Declare it in the contract, a read model with `ei:` only when the team decided that it leaves
+   for EHOS's reader ("A read model EHOS's reader takes"), then a scenario for it: an `on` event with the `issues` it expects
    for a policy or a process manager — and for a process manager whose `evolve/2` decides something
    no command shows, the `state` its run holds after the event, one scenario per branch, as
    `monthly_billing` has for a date moved on and a date left be — a `query` with `answers`

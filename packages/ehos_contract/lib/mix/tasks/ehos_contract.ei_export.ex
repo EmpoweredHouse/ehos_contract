@@ -19,10 +19,10 @@ defmodule Mix.Tasks.EhosContract.EiExport do
   starts nothing. EHOS deploys one application from one document, the document of one
   domain: with more than one configured, `--domain` names it.
 
-  What a read model sends is decided in the contract, by `ei:` on the read model and on
-  its row fields, and by `ei: :blocked` on a domain value; the compiler refuses a read
-  model EHOS's reader takes that would send free text nobody decided on (`P8`). The
-  document only reports it. `--output` replaces the file whole, as the assistant task's
+  What leaves is decided in the contract: `ei:` on a read model lets it leave, and `ei:` on
+  its row fields and `ei: :blocked` on a domain value say what of it does. The compiler
+  refuses a marked read model that would send free text nobody decided on (`P8`). The
+  document only reports it: a read model without a mark is not in it. `--output` replaces the file whole, as the assistant task's
   does. Use `--output`: labels are in the client's language, and Erlang keeps the
   standard output in latin1 when it is not a terminal.
   """
@@ -66,8 +66,8 @@ defmodule Mix.Tasks.EhosContract.EiExport do
         Assistant.replace!(path, text)
 
         Mix.shell().info(
-          "written: #{path}; EHOS's reader may read #{open} of #{length(document["views"])} " <>
-            "read models"
+          "written: #{path}; EHOS's reader may read #{open} of the " <>
+            "#{length(document["views"])} read models that the contracts mark with ei:"
         )
     end
   end

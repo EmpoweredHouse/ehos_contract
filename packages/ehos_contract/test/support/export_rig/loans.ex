@@ -2,8 +2,8 @@ defmodule ExportRig.Loans do
   @moduledoc """
   # THIS CONTRACT IS INVENTED. IT IS NOT CLIENT MATERIAL.
 
-  A loan of a book from a shelf to a borrower, at a branch. Its read models are EHOS's
-  reader's: the shelf list, projected in the dispatch transaction and keyed by the shelf
+  A loan of a book from a shelf to a borrower, at a branch. Its read models are marked for
+  EHOS's reader: the shelf list, read as rows, projected in the dispatch transaction and keyed by the shelf
   and the loan, and the borrowers, projected after it, each sending the borrower's name
   because each says so and forgetting it when the borrower is erased; and three read as
   documents: the borrowers, untitled and keyed by an id that refers to nothing, the
@@ -36,7 +36,8 @@ defmodule ExportRig.Loans do
   read_model :shelf_list, "Shelf list",
     projects: :lent,
     table: "export_rig_shelf_list",
-    key: [:shelf, :loan_id] do
+    key: [:shelf, :loan_id],
+    ei: :rows do
     field :shelf, :integer, label: "Shelf"
     field :loan_id, :id, label: "Loan"
     field :borrower_id, :id, subject: :borrower, label: "Borrower"
