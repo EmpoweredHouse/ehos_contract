@@ -15,6 +15,19 @@ defmodule EhosContract.Auth.People.Directory.Unconfigured do
 
   @impl true
   @doc "`{:error, :unavailable}`."
-  @spec get(String.t()) :: {:error, :unavailable}
-  def get(_id), do: {:error, :unavailable}
+  @spec get(String.t(), keyword()) :: {:error, :unavailable}
+  def get(_id, _opts \\ []), do: {:error, :unavailable}
+
+  @impl true
+  @doc """
+  `{:error, :unavailable}`, for every person and never a `false`.
+
+      {:error, :unavailable} =
+        EhosContract.Auth.People.Directory.Unconfigured.check(
+          people: ["6f1c0a1e-0000-4000-8000-000000000001"],
+          capabilities: ["shop.approve_order"]
+        )
+  """
+  @spec check(keyword()) :: {:error, :unavailable}
+  def check(_opts), do: {:error, :unavailable}
 end

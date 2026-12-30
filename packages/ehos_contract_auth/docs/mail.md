@@ -6,7 +6,7 @@ application, over the relay of the company.
 
 ## Prerequisites
 
-- The application has the credential of [Read the people of the company](people.md), step 2: the
+- The application has the credential of [Read people, and ask what they may do](people.md), step 2: the
   `workload:` configuration and the child `EhosContract.Auth.Workload`. Mail uses the same
   credential.
 - Someone who holds `ehos.mail.manage` in EHOS agrees that the application sends mail, for each
@@ -169,6 +169,6 @@ The package answers `:outcome_unknown` when:
 
 ## Next steps
 
-- [Read the people of the company](people.md): find the id of a person to send mail to.
+- [Read people, and ask what they may do](people.md): find the id of a person to send mail to.
 - [Use people, grants and mail where EHOS does not answer](without-ehos.md): the stand-ins for
   development and tests.

@@ -1,12 +1,12 @@
 defmodule EhosContract.Auth.MixProject do
   use Mix.Project
 
-  @version "0.24.0"
+  @version "0.25.0"
   @source_url "https://github.com/EmpoweredHouse/ehos_contract"
   @git_url "#{@source_url}.git"
   # The engine's versions this package works with, passed in every mode below, so that
   # beside it in this repository Mix holds its version to this as well.
-  @ehos_contract_requirement "~> 0.24.0"
+  @ehos_contract_requirement "~> 0.25.0"
   @description "Verifies EHOS credentials and authorizes EhosContract commands, recordings and queries."
 
   @moduledoc """
@@ -204,9 +204,10 @@ defmodule EhosContract.Auth.MixProject do
       # Req's HTTP client, since `EhosContract.Auth.Egress` points it at servers outside the
       # installation (#415): 1.12 fixes six advisories, among them a trust store holding a
       # server's own certificate that skipped the check of the host name
-      # (EEF-CVE-2026-144982, #834), and 1.12.1 a crash of every connection on the default
-      # trust store when the system's store holds a certificate it cannot decode.
-      {:mint, "~> 1.12 and >= 1.12.1"},
+      # (EEF-CVE-2026-144982, #834), 1.12.1 a crash of every connection on the default
+      # trust store when the system's store holds a certificate it cannot decode, and 1.12.2
+      # the CPU a server's unbounded content-length costs (EEF-CVE-2026-155482).
+      {:mint, "~> 1.12 and >= 1.12.2"},
       {:boundary, "~> 0.10", runtime: false},
       # `mix docs`, which `mix check` runs to hold the references in the docs.
       {:ex_doc, "~> 0.36", only: [:dev, :test], runtime: false},

@@ -124,6 +124,11 @@ defmodule EhosContract.Auth.DirectoryTest do
     test "answer :unavailable, never an empty list or a grant made" do
       assert Unconfigured.list(q: "a") == {:error, :unavailable}
       assert Unconfigured.get(@ada.id) == {:error, :unavailable}
+      assert Unconfigured.get(@ada.id, deadline: 100) == {:error, :unavailable}
+
+      assert Unconfigured.check(people: [@ada.id], capabilities: ["a.b"]) ==
+               {:error, :unavailable}
+
       assert Grants.Unconfigured.grant(%{}, email: "a@b.c", role: "x.y") == {:error, :unavailable}
       assert Grants.Unconfigured.revoke(%{}, @ada.id, "x.y") == {:error, :unavailable}
     end
@@ -156,6 +161,58 @@ defmodule EhosContract.Auth.DirectoryTest do
       assert {:ok, %{people: [], next: nil}} = Static.list([after: cursor], people)
     end
 
+    test "lists only the application's people, and only the joined who hold what is named" do
+      people = [
+        Map.put(@ada, :capabilities, ["shop.approve", "shop.read"]),
+        Map.put(@alan, :capabilities, ["shop.approve"]),
+        %{id: "b", email: "bob@example.com", capabilities: ["shop.read"]},
+        %{id: "c", email: "cy@example.com", application: false}
+      ]
+
+      emails = fn opts ->
+        assert {:ok, %{people: listed}} = Static.list(opts, people)
+        Enum.map(listed, & &1.email)
+      end
+
+      company = ["ada@example.com", "alan@example.com", "bob@example.com", "cy@example.com"]
+      assert emails.([]) == company
+      assert emails.(in: :company) == company
+      assert emails.(in: :application) == company -- ["cy@example.com"]
+
+      assert emails.(in: :application, capabilities: ["shop.approve"]) == ["ada@example.com"]
+
+      assert emails.(in: :application, capabilities: ["shop.read"], q: "b", deadline: 100) ==
+               ["bob@example.com"]
+    end
+
+    test "checks who holds every capability named, and refuses an id that is no one's" do
+      people = [
+        Map.put(@ada, :capabilities, ["shop.approve", "shop.read"]),
+        Map.put(@alan, :capabilities, ["shop.approve"]),
+        Map.put(@grace, :capabilities, ["shop.approve"])
+      ]
+
+      ada = String.upcase(@ada.id)
+
+      assert Static.check(
+               [people: [ada, @alan.id, @grace.id], capabilities: ["shop.approve"]],
+               people
+             ) == {:ok, %{ada => true, @alan.id => false, @grace.id => false}}
+
+      assert Static.check([people: [@ada.id], capabilities: ["shop.read", "shop.pay"]], people) ==
+               {:ok, %{@ada.id => false}}
+
+      assert Static.check([people: [@ada.id, "nobody"], capabilities: ["shop.read"]], people) ==
+               {:error, :unknown_person}
+
+      Application.put_env(:ehos_contract_auth, Static, people: people)
+
+      assert Static.check(people: [@ada.id], capabilities: ["shop.read"], deadline: 100) ==
+               {:ok, %{@ada.id => true}}
+
+      assert {:ok, %Person{name: "Ada"}} = Static.get(@ada.id, deadline: 100)
+    end
+
     test "nobody when the configuration lists nobody" do
       assert Static.list() == {:ok, %{people: [], next: nil}}
     end
@@ -173,10 +230,16 @@ defmodule EhosContract.Auth.DirectoryTest do
             [limit: 501],
             [q: nil],
             [after: "not a cursor"],
-            [after: Base.url_encode64("after=c", padding: false), q: "a"]
+            [after: Base.url_encode64("after=c", padding: false), q: "a"],
+            [capabilities: ["a.b"]],
+            [in: :application, capabilities: ["a.b"], state: :joined],
+            [deadline: 0]
           ] do
         assert_raise ArgumentError, fn -> Static.list(opts, []) end
       end
+
+      assert_raise ArgumentError, fn -> Static.check([people: ["a"]], []) end
+      assert_raise ArgumentError, fn -> Static.get("a", timeout: 1) end
     end
 
     test "reads ids in lower case and orders emails in either case, as EHOS does" do
@@ -194,7 +257,10 @@ defmodule EhosContract.Auth.DirectoryTest do
     test "refuses a person of another shape, without their values in the message" do
       for person <- [
             %{id: "a", email: "ada@example.com", state: "joined"},
-            %{id: "a", email: "ada@example.com", name: :ada}
+            %{id: "a", email: "ada@example.com", name: :ada},
+            %{id: "a", email: "ada@example.com", application: "ada"},
+            %{id: "a", email: "ada@example.com", capabilities: [:ada]},
+            %{id: "a", email: "ada@example.com", capabilities: ["ada.b"], application: false}
           ] do
         error = assert_raise ArgumentError, fn -> Static.list([], [person]) end
         refute error.message =~ "ada"

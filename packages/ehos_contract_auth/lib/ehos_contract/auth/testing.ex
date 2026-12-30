@@ -401,7 +401,9 @@ defmodule EhosContract.Auth.Testing do
   @doc """
   The people `EhosContract.Auth.Testing.People` answers for this test: a list, as
   `EhosContract.Auth.People.Directory.Static` takes it, or `{:error, reason}`, which
-  every call then answers, as EHOS down (`:unavailable`) or not agreed (`:not_agreed`).
+  every call then answers, as EHOS down (`:unavailable`) or not agreed (`:not_agreed`). Give a
+  person `capabilities:` for `check/1` to say yes, and test both a no and `:unavailable`: they
+  are different answers.
 
       stub_people([%{id: "6f1c0a1e-0000-4000-8000-000000000001", email: "ada@example.com", name: "Ada"}])
       stub_people({:error, :not_agreed})
