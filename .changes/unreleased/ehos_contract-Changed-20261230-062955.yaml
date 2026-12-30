@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: The reference page of `command` says that a credential that grants the command but no values for `scope` is refused with `:unscoped_grant`, and links to `docs/scope.md`.
+time: 2026-12-30T06:29:55.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#852
+    MovesVerdict: "No"
