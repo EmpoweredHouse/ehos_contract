@@ -45,7 +45,7 @@ jobs:
       - name: No reference into a private repository
         shell: bash
         run: |
-          found=$(git grep -P 'EmpoweredHouse/(eh-os-(?!contract\b)|ehos-ledger|appunite-equipment)\b|\bD-\d{2,3}\b|\bT-\d{2}\b|\bFM-\d+|PLAN\.md|~/Projects' -- . \
+          found=$(git grep -P 'EmpoweredHouse/(eh-os-(?!contract(?![\w-]))|(ehos-ledger|appunite-equipment)\b)|\bD-\d{2,3}\b|\bT-\d{2}\b|\bFM-\d+|PLAN\.md|~/Projects' -- . \
               ':!docs/adr' \
               ':!packages/ehos_contract_auth/priv/schemas' \
               ':!.claude/settings.team.json' \
