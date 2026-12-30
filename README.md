@@ -103,8 +103,8 @@ a contract, run its scenarios as tests and dispatch a first command.
 
 `ehos_contract` is one part of EHOS, a platform for the software that a company builds and owns:
 
-- `eh-os` is the platform. It deploys, secures, records and connects the applications of a
-  company. The repository is private for now.
+- [`eh-os`](https://github.com/EmpoweredHouse/eh-os) is the platform. It deploys, secures, records
+  and connects the applications of a company.
 - [`ehos-tools`](https://github.com/EmpoweredHouse/ehos-tools) holds the tools to build on EHOS:
   `ehosctl`, the application template `ehos_app` and the design system `ehos_design`.
 - `ehos_contract`, this repository, is the contract language that these applications describe
