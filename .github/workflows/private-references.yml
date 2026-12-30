@@ -18,7 +18,7 @@ name: private-references
 # .github/private-references.allow is `<path>:<line>`, exactly as `git grep` prints a
 # hit, once for each time the line may occur. It is empty: ehos-tools, which the
 # packages fetch ehos_diagrams and ehos_design from, and eh-os are public since
-# December 2026, and no longer match. Any line that names a private repository fails,
+# December 2026, and no longer match. Any line that the pattern below matches fails,
 # and so do a changed line, one more copy of an allowed line, and an allowed line that
 # no longer occurs. The check holds a line's text and count, not where it sits in its
 # file: that an allowed line stays where it is is a reviewer's.
@@ -39,12 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # `-P`: the pattern uses `\b` and `\d`.
+      # `-P`: the pattern needs a lookahead, so that this repository's old name,
+      # eh-os-contract, is not a reference to a private repository named after eh-os.
       # `shell: bash` adds `-o pipefail`, which the default leaves out.
       - name: No reference into a private repository
         shell: bash
         run: |
-          found=$(git grep -P 'EmpoweredHouse/(ehos-ledger|appunite-equipment)\b|\bD-\d{2,3}\b|\bT-\d{2}\b|\bFM-\d+|PLAN\.md|~/Projects' -- . \
+          found=$(git grep -P 'EmpoweredHouse/(eh-os-(?!contract\b)|ehos-ledger|appunite-equipment)\b|\bD-\d{2,3}\b|\bT-\d{2}\b|\bFM-\d+|PLAN\.md|~/Projects' -- . \
               ':!docs/adr' \
               ':!packages/ehos_contract_auth/priv/schemas' \
               ':!.claude/settings.team.json' \
