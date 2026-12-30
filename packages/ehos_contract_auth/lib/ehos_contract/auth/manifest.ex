@@ -5,15 +5,16 @@ defmodule EhosContract.Auth.Manifest do
   # `ehos.manifest/v6`; `needs.mail` with `ehos.manifest/v7`; `needs.compute` with
   # `ehos.manifest/v8`; `kind` and `needs.services` with `ehos.manifest/v9`, whose `kind: service`
   # is a utility service's, which this generator never writes; `offers.publishes` and
-  # `needs.subscribes` with `ehos.manifest/v10` (#702); a capability naming its
+  # `needs.subscribes` with `ehos.manifest/v10` (#702); `needs.people` as a mapping with
+  # `ehos.manifest/v11`; a capability naming its
   # declaration's kind; and `contracts` left out, so
   # that an edit to a contract does not change EHOS's authority digest. Scope values on a role
   # binding are a decision of EHOS it has not built: its grants carry none, and no credential it
   # issues has `scp` (#561).
   @moduledoc """
   Extends an application's `ehos.yaml` with what its contracts offer, into EHOS's
-  `ehos.manifest/v10` for any `ehos.yaml` when the contracts publish or subscribe to an event,
-  and otherwise `ehos.manifest/v9` for an `ehos.yaml/v8`, `ehos.manifest/v8` for an `ehos.yaml/v7`,
+  `ehos.manifest/v11` for an `ehos.yaml/v9`, `ehos.manifest/v10` for any older `ehos.yaml` when
+  the contracts publish or subscribe to an event, and otherwise `ehos.manifest/v9` for an `ehos.yaml/v8`, `ehos.manifest/v8` for an `ehos.yaml/v7`,
   `ehos.manifest/v7` for an `ehos.yaml/v6`,
   `ehos.manifest/v6` for an `ehos.yaml/v5`, `ehos.manifest/v5` for an older file when a role may
   grant another, and otherwise
@@ -23,14 +24,15 @@ defmodule EhosContract.Auth.Manifest do
   whose `ehos_yaml` may be `ehos.yaml/v5`, v7 is v6 whose `ehos_yaml` may be `ehos.yaml/v6`, v8
   is v7 whose `ehos_yaml` may be `ehos.yaml/v7`, v9 is v8 whose `ehos_yaml` may be `ehos.yaml/v8`
   and which may carry `kind`, v10 is v9 that may carry `offers.publishes` and
-  `needs.subscribes`, and EHOS refuses a manifest that names a file newer than its own version.
+  `needs.subscribes`, v11 is v10 whose `ehos_yaml` may be `ehos.yaml/v9`, and EHOS refuses a manifest that names a file newer than its own version.
 
   Every key of `ehos.yaml` but `schema` is in the manifest at the same path with the
   same value, and nothing is added to them: no default is filled in. `schema`
   becomes `ehos_yaml`, the version the file is written in. From `ehos.yaml/v2`, that
   includes `sign_in`, empty or not, whose `applications` must not name
   the application the generator finds below; from `ehos.yaml/v3`, `needs.people`, which
-  asks that the workload read the company's people; from `ehos.yaml/v4`, `needs.database.seed`,
+  asks that the workload read the company's people, and from `ehos.yaml/v9` says whose people it
+  lists and whether it asks what they may do; from `ehos.yaml/v4`, `needs.database.seed`,
   the command EHOS runs to seed an ephemeral environment, and `needs.secrets`, the secrets the
   workload is given; from `ehos.yaml/v5`, `needs.egress`, the hosts outside the installation the
   workload reaches, a port left out included as left out. EHOS counts the hosts in the
@@ -87,7 +89,7 @@ defmodule EhosContract.Auth.Manifest do
   @max_application 63
 
   @doc """
-  Builds an `ehos.manifest/v2`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9` or `v10` document from an
+  Builds an `ehos.manifest/v2`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`, `v10` or `v11` document from an
   `ehos.yaml` already read by `EhosContract.Auth.EhosYaml.read/1`, the registered domains and the
   registered contracts.
 
@@ -122,14 +124,11 @@ defmodule EhosContract.Auth.Manifest do
     subscribes = subscriptions(models)
     ensure_events!(application, publishes, subscribes)
 
-    schema =
-      if publishes == [] and subscribes == [],
-        do: manifest_schema(ehos_yaml, offers),
-        else: "ehos.manifest/v10"
+    events? = publishes != [] or subscribes != []
 
     file
     |> Map.merge(%{
-      "schema" => schema,
+      "schema" => manifest_schema(ehos_yaml, offers, events?),
       "ehos_yaml" => ehos_yaml,
       "application" => application,
       "offers" => put_present(offers, "publishes", publishes),
@@ -148,10 +147,10 @@ defmodule EhosContract.Auth.Manifest do
   produces, and what an EHOS has to accept for every manifest it writes to be deployed.
 
       iex> EhosContract.Auth.Manifest.schemas()
-      ["ehos.manifest/v2", "ehos.manifest/v3", "ehos.manifest/v4", "ehos.manifest/v5", "ehos.manifest/v6", "ehos.manifest/v7", "ehos.manifest/v8", "ehos.manifest/v9", "ehos.manifest/v10"]
+      ["ehos.manifest/v2", "ehos.manifest/v3", "ehos.manifest/v4", "ehos.manifest/v5", "ehos.manifest/v6", "ehos.manifest/v7", "ehos.manifest/v8", "ehos.manifest/v9", "ehos.manifest/v10", "ehos.manifest/v11"]
 
-  `build/3` writes `ehos.manifest/v10` for any `ehos.yaml` when the contracts publish or
-  subscribe to an event. Otherwise it writes `ehos.manifest/v9` for an `ehos.yaml/v8`,
+  `build/3` writes `ehos.manifest/v11` for an `ehos.yaml/v9`, and `ehos.manifest/v10` for any
+  older `ehos.yaml` when the contracts publish or subscribe to an event. Otherwise it writes `ehos.manifest/v9` for an `ehos.yaml/v8`,
   `ehos.manifest/v8` for an `ehos.yaml/v7`, `ehos.manifest/v7` for an `ehos.yaml/v6` and `ehos.manifest/v6` for an `ehos.yaml/v5`, whether or not a role may grant
   another; for an older file `ehos.manifest/v5` when a role may grant another, and otherwise
   `ehos.manifest/v4` for an `ehos.yaml/v4`, `ehos.manifest/v3` for an `ehos.yaml/v3` and
@@ -168,7 +167,8 @@ defmodule EhosContract.Auth.Manifest do
       "ehos.manifest/v7",
       "ehos.manifest/v8",
       "ehos.manifest/v9",
-      "ehos.manifest/v10"
+      "ehos.manifest/v10",
+      "ehos.manifest/v11"
     ]
 
   # EHOS's rule: a manifest keeps the meaning it had when EHOS accepted it, so the version that
@@ -176,8 +176,13 @@ defmodule EhosContract.Auth.Manifest do
   # and the one whose roles may grant others, which takes every
   # `ehos.yaml` v4 does, and the one that can carry the hosts outside the installation, which
   # takes a role that may grant too, and the one that can carry mail, and the one that can carry
-  # compute, and the one that can carry a kind and utility services; an older file, and a domain
+  # compute, and the one that can carry a kind and utility services, and the one whose
+  # `needs.people` is a mapping, which takes the events v10 takes; an older file, and a domain
   # without a rule, keep their older manifest.
+  defp manifest_schema("ehos.yaml/v9", _offers, _events?), do: "ehos.manifest/v11"
+  defp manifest_schema(_ehos_yaml, _offers, true), do: "ehos.manifest/v10"
+  defp manifest_schema(ehos_yaml, offers, false), do: manifest_schema(ehos_yaml, offers)
+
   defp manifest_schema("ehos.yaml/v8", _offers), do: "ehos.manifest/v9"
   defp manifest_schema("ehos.yaml/v7", _offers), do: "ehos.manifest/v8"
   defp manifest_schema("ehos.yaml/v6", _offers), do: "ehos.manifest/v7"

@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Added
+body: '`EhosContract.Auth.People.Directory` has two optional callbacks, `get/2` and `check/1`. `Directory.Static` and `Testing.People` answer them, and take `application:` and `capabilities:` for each person.'
+time: 2026-12-28T01:04:20.719081+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#844
+    MovesVerdict: "No"

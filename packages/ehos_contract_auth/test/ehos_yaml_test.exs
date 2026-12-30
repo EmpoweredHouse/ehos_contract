@@ -11,7 +11,8 @@ defmodule EhosContract.Auth.EhosYamlTest do
   `ehos.yaml/v4` that seeds its database and is given secrets, a made-up `ehos.yaml/v5` that
   reaches two hosts outside the installation, a made-up `ehos.yaml/v6` that sends mail to any
   address, a made-up `ehos.yaml/v7` that asks for half a core and 1 GiB, and two made-up
-  `ehos.yaml/v8`: an application that calls two utility services, and a utility service.
+  `ehos.yaml/v8`: an application that calls two utility services, and a utility service, and a
+  made-up `ehos.yaml/v9` that lists its own people and asks what they may do.
   """
 
   use ExUnit.Case, async: true
@@ -45,7 +46,7 @@ defmodule EhosContract.Auth.EhosYamlTest do
       {"schema", nil, "is required: it names the version of ehos.yaml the file is in"},
     "unknown_version.yaml" =>
       {"schema", 1,
-       ~s(must be a version of ehos.yaml this generator knows: ehos.yaml/v1, ehos.yaml/v2, ehos.yaml/v3, ehos.yaml/v4, ehos.yaml/v5, ehos.yaml/v6, ehos.yaml/v7, ehos.yaml/v8; "ehos.yaml/v9" is not one)},
+       ~s(must be a version of ehos.yaml this generator knows: ehos.yaml/v1, ehos.yaml/v2, ehos.yaml/v3, ehos.yaml/v4, ehos.yaml/v5, ehos.yaml/v6, ehos.yaml/v7, ehos.yaml/v8, ehos.yaml/v9; "ehos.yaml/v10" is not one)},
     "no_health.yaml" => {"health", nil, "is required"},
     "database_without_engine.yaml" => {"needs.database.engine", 3, "is required"},
     "unknown_key.yaml" => {"replicas", 6, "is not a field of ehos.yaml/v1"},
@@ -300,6 +301,58 @@ defmodule EhosContract.Auth.EhosYamlTest do
 
       text = "schema: ehos.yaml/v7\nneeds:\n  compute: {}\n" <> @health
       assert {:error, [%{path: "needs.compute"}]} = EhosYaml.read(text)
+    end
+  end
+
+  describe "ehos.yaml/v9" do
+    test "reads the two parts of needs.people as written" do
+      text = File.read!(Path.join([@fixtures, "accepted", "people_application.yaml"]))
+
+      assert {:ok, %{"schema" => "ehos.yaml/v9", "needs" => needs}} = EhosYaml.read(text)
+      assert needs == %{"people" => %{"list" => "application", "capabilities" => "check"}}
+    end
+
+    test "takes a list alone, as written" do
+      text = "schema: ehos.yaml/v9\nneeds:\n  people: {list: company}\n" <> @health
+
+      assert {:ok, %{"needs" => needs}} = EhosYaml.read(text)
+      assert needs == %{"people" => %{"list" => "company"}}
+    end
+
+    test "refuses anything else, in words" do
+      list = "needs.people.list"
+      required = "is required: whose people the workload lists, company or application"
+
+      either =
+        "must be company, for everyone in the company, or application, for only the people " <>
+          "with a role in this application"
+
+      check = "must be check, the one way to ask what people may do"
+
+      for {people, refused} <- [
+            {"{list: everyone}", [{list, either}]},
+            {"{capabilities: check}", [{list, required}]},
+            {"{list: company, capabilities: read}", [{"needs.people.capabilities", check}]},
+            {"{list: company, roles: read}",
+             [{"needs.people.roles", "is not a field of ehos.yaml/v9"}]},
+            {"{}", [{list, required}]},
+            {"read", [{"needs.people", "must be a mapping of keys to values"}]}
+          ] do
+        text = "schema: ehos.yaml/v9\nneeds:\n  people: #{people}\n" <> @health
+        assert {:error, errors} = EhosYaml.read(text)
+        assert Enum.map(errors, &{&1.path, &1.message}) == refused, people
+        assert Enum.all?(errors, &(&1.line == 3))
+      end
+    end
+
+    test "takes the two parts only from v9 on" do
+      text = "schema: ehos.yaml/v8
+needs:
+  people: {list: application}
+" <> @health
+
+      assert EhosYaml.read(text) ==
+               {:error, [%{path: "needs.people", line: 3, message: "must be read"}]}
     end
   end
 
@@ -617,7 +670,19 @@ defmodule EhosContract.Auth.EhosYamlTest do
       assert Jason.decode!(document)["title"] == "ehos.yaml/v8"
     end
 
-    test "are v1 to v8" do
+    test "is EHOS's ehos.yaml/v9, byte for byte" do
+      # EHOS's `priv/schemas/ehos.yaml/v9.json`, the version that says whose people an application
+      # lists and whether it may check their capabilities, as it stands on EHOS's main on
+      # 28 December 2026. EHOS has released it, so it does not change.
+      document = File.read!(EhosContract.Auth.EhosYaml.Schema.file("ehos.yaml/v9"))
+
+      assert :crypto.hash(:sha256, document) |> Base.encode16(case: :lower) ==
+               "01c76e5391c7c39f409a4b6439bc52c89cbe3806a203f3933dc6b432b86186f5"
+
+      assert Jason.decode!(document)["title"] == "ehos.yaml/v9"
+    end
+
+    test "are v1 to v9" do
       assert EhosYaml.versions() == [
                "ehos.yaml/v1",
                "ehos.yaml/v2",
@@ -626,7 +691,8 @@ defmodule EhosContract.Auth.EhosYamlTest do
                "ehos.yaml/v5",
                "ehos.yaml/v6",
                "ehos.yaml/v7",
-               "ehos.yaml/v8"
+               "ehos.yaml/v8",
+               "ehos.yaml/v9"
              ]
     end
 

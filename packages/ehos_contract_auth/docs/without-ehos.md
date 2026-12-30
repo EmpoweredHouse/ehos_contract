@@ -7,7 +7,7 @@ message. A test must not call EHOS.
 
 ## Prerequisites
 
-- The pages read people, grant roles or send mail: [Read the people of the company](people.md),
+- The pages read people, grant roles or send mail: [Read people, and ask what they may do](people.md),
   [Let a person grant a role](grants.md), [Send mail](mail.md).
 
 ## 1. Ask for the module that answers
@@ -96,10 +96,18 @@ starts. A stub made in `setup_all` is not seen.
 The stand-ins raise `ArgumentError` for the arguments that the modules of EHOS raise for, so
 development fails where a release fails.
 
-- `Static` takes maps with `id` and `email`, and optionally `name` and `state` (`:invited`,
-  `:joined` by default, or `:disabled`), or an `EhosContract.Auth.People.Person`. It gives all the
-  people that match on one page, and ignores `limit:`. It raises for another shape at the first
-  call, and the error does not show the values.
+- `Static` takes maps with `id` and `email`, or an `EhosContract.Auth.People.Person`. A map can also
+  have these keys:
+  - `name`;
+  - `state`: `:invited`, `:joined` by default, or `:disabled`;
+  - `application`: `false` for a person with no role in the application, whom
+    `list(in: :application)` leaves out; `true` by default;
+  - `capabilities`: the names that the roles of the person give, for `check/1` and
+    `list(capabilities: ...)`; none by default.
+
+  It gives all the people that match on one page, and ignores `limit:`. It raises for another shape at
+  the first call, and the error does not show the values. It does not know which capabilities the
+  application declares. So a wrong name is `false` here, and `:unknown_capability` in EHOS.
 - `Grants.Local` refuses a role that is not `<application>.<name>` (`:unknown_role`), and the
   revocation of an id that names nobody (`:not_found`). It grants each other role, also one that
   the application does not declare. Anyone who knows the email can calculate the id of the person,
@@ -111,6 +119,7 @@ development fails where a release fails.
 To give another answer, write a module that implements `EhosContract.Auth.People.Directory`,
 `EhosContract.Auth.Grants.Granter` or `EhosContract.Auth.Mail.Sender`, and name it in the
 configuration. The function raises if the module does not export the callbacks of the behaviour.
+`get/2` and `check/1` of a directory are optional callbacks. If a page calls them, write them too.
 
 ## What can go wrong
 
@@ -132,6 +141,6 @@ refuses them. A module of your own is never refused. Name a stand-in only in `co
 
 ## Next steps
 
-- [Read the people of the company](people.md): the people API of EHOS.
+- [Read people, and ask what they may do](people.md): the people API of EHOS.
 - [Let a person grant a role](grants.md): the grant routes of EHOS.
 - [Send mail](mail.md): the mail API of EHOS.

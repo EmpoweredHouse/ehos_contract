@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Changed
+body: '`EhosContract.Auth.People.get/2` raises `ArgumentError` for an option it does not take. Before, it ignored the option: remove such an option from your calls.'
+time: 2026-12-28T01:04:23.792402+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#844
+    MovesVerdict: "No"

@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Fixed
+body: '`EhosContract.Auth.People.list/1` with `q: ""`, as an empty search box gives, lists the people as without `q:`. Before, EHOS refused it, and the call answered `:unavailable`.'
+time: 2026-12-28T01:27:18.4018+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#844
+    MovesVerdict: "No"

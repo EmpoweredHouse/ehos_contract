@@ -1,0 +1,8 @@
+project: ehos_contract_auth
+kind: Changed
+body: '`EhosContract.Auth.People.Directory.Static.get(id, [])` reads the empty list as no options, and answers over the configured people. Before, it answered over no people: give people of your own with `get/3`.'
+time: 2026-12-28T01:31:10.315098+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#844
+    MovesVerdict: "No"

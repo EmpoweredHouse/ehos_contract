@@ -226,6 +226,16 @@ to send:
 stub_people([%{id: "6f1c0a1e-0000-4000-8000-000000000001", email: "ada@example.com", name: "Ada"}])
 stub_people({:error, :not_agreed})
 
+# Ada may approve an order, so check/1 answers true for her; or EHOS cannot tell
+stub_people([
+  %{
+    id: "6f1c0a1e-0000-4000-8000-000000000001",
+    email: "ada@example.com",
+    capabilities: ["shop.approve_order"]
+  }
+])
+stub_people({:error, :unavailable})
+
 stub_grants({:error, :beyond_rule})
 stub_mail({:error, :not_agreed})
 

@@ -1,4 +1,4 @@
-schema: ehos.yaml/v9
+schema: ehos.yaml/v10
 health:
   port: 4001
   ready: /health/ready

@@ -82,9 +82,11 @@ The `schema` of `ehos.yaml` gives the version of the manifest:
 | `ehos.yaml/v6` | `needs.mail` | `ehos.manifest/v7` |
 | `ehos.yaml/v7` | `needs.compute` | `ehos.manifest/v8` |
 | `ehos.yaml/v8` | `kind`, `needs.services` | `ehos.manifest/v9` |
+| `ehos.yaml/v9` | the 2 parts of `needs.people`: `list`, `capabilities` | `ehos.manifest/v11` |
 
-If the contracts publish an event or subscribe to one, the task writes `ehos.manifest/v10`, for
-each version of `ehos.yaml`. [Events](#events) tells what v10 adds.
+If the contracts publish an event or subscribe to one, the task writes `ehos.manifest/v10` for each
+version of `ehos.yaml` before v9. [Events](#events) tells what v10 adds. `ehos.manifest/v11` holds
+the events too.
 
 If a role may grant another role, an `ehos.yaml` before v5 makes an `ehos.manifest/v5`. From
 `ehos.yaml/v5`, the version is the one in the table, with a grant rule or without one. A domain
@@ -318,9 +320,23 @@ EHOS also gives the client for `needs.people` and for `needs.mail`. Only `sign_i
 
 ### `needs.people`, from `ehos.yaml/v3`
 
-`needs.people: read` asks EHOS to let the workload read the people of the company. EHOS lets it
-read after a person who manages people agrees. [Read the people of the company](people.md) tells
-how.
+`needs.people` asks EHOS to let the workload read people. EHOS lets it read after a person who
+manages people agrees. From `ehos.yaml/v3` to `ehos.yaml/v8`, the one value is `read`, which asks for
+everyone in the company. In `ehos.yaml/v9`, it has 2 parts, and `read` is refused:
+
+```yaml
+schema: ehos.yaml/v9
+needs:
+  people:
+    list: application      # the people with a role in this application; or company, everyone
+    capabilities: check    # optional: ask which of its capabilities people hold
+```
+
+Move a file with `people: read` to v9 only when your installation runs EHOS 0.51.0 or later. With
+EHOS 0.50.0, each call that names a list gives `:unsupported`. EHOS 0.49.0 deploys the application
+but refuses each reading of the people. Then write `people: {list:
+company}` to ask for the same people. Then name the list in each call: `list(in: :company)`. [Read
+people, and ask what they may do](people.md) tells how.
 
 ### `needs.database.seed` and `needs.secrets`, from `ehos.yaml/v4`
 

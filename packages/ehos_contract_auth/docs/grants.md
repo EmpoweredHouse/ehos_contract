@@ -147,6 +147,6 @@ only to people whose role can give a role, and limit how often one person can gr
 ## Next steps
 
 - [Sign people in through EHOS](sign-in.md): the session that a grant uses.
-- [Read the people of the company](people.md): the same `id` for a person.
+- [Read people, and ask what they may do](people.md): the same `id` for a person.
 - [Use people, grants and mail where EHOS does not answer](without-ehos.md): the stand-ins for
   development and tests.

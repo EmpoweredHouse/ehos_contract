@@ -18,7 +18,8 @@ defmodule EhosContract.Auth.People.Directory do
     * `EhosContract.Auth.Testing.People`, the people a test gave.
 
   An implementation of its own takes the options and answers the reasons
-  `EhosContract.Auth.People` documents.
+  `EhosContract.Auth.People` documents. `c:get/2` and `c:check/1` are optional, so one
+  written before them still compiles: a page that calls them needs them.
   """
 
   alias EhosContract.Auth.People
@@ -30,4 +31,14 @@ defmodule EhosContract.Auth.People.Directory do
 
   @doc "The person `id` names, as `EhosContract.Auth.People.get/2` answers it."
   @callback get(String.t()) :: {:ok, Person.t()} | {:error, People.reason()}
+
+  @doc "The person `id` names, within the `deadline:` given."
+  @callback get(String.t(), [People.call_option()]) ::
+              {:ok, Person.t()} | {:error, People.reason()}
+
+  @doc "Whether each of the people named holds every one of the capabilities, as `EhosContract.Auth.People.check/1` answers it."
+  @callback check([People.check_option()]) ::
+              {:ok, %{String.t() => boolean()}} | {:error, People.reason()}
+
+  @optional_callbacks get: 2, check: 1
 end
