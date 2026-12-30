@@ -1,8 +1,0 @@
-project: ehos_contract_auth
-kind: Added
-body: '`EhosContract.Auth.People.list/1` and `all/1` take `in:`, to list everyone in the company or only the people with a role in this application, and `capabilities:`, to list only the people who hold each capability named. The new `check/1` says for up to 100 people whether each holds the capabilities, and an error is never a `false`. If EHOS does not say whose people it lists, as before 0.51.0, a call that names one answers `{:error, :unsupported}`, and never the list of the whole company.'
-time: 2026-12-28T01:04:18.668411+01:00
-custom:
-    Breaking: "No"
-    Issue: EmpoweredHouse/ehos_contract#844
-    MovesVerdict: "No"
