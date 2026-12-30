@@ -1,8 +1,0 @@
-project: ehos_contract_auth
-kind: Security
-body: 'The credential verifier requires `mint` `~> 1.12 and >= 1.12.2`, no longer 1.12.1. Mint 1.12.2 fixes EEF-CVE-2026-155482: a server that sends a very large content length can make each call to it use much processor time. Run `mix deps.update mint` with this version.'
-time: 2026-12-29T21:46:14.723738+01:00
-custom:
-    Breaking: "Yes"
-    Issue: EmpoweredHouse/ehos_contract#850
-    MovesVerdict: "No"

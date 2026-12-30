@@ -1,8 +1,0 @@
-project: ehos_contract_auth
-kind: Added
-body: '`mix ehos_contract.manifest` reads `ehos.yaml/v9`, where `needs.people` says whose people the application lists (`list: application` or `list: company`) and whether it checks their capabilities (`capabilities: check`). It writes `ehos.manifest/v11` for it. Deploy it only to EHOS 0.51.0 or later: with EHOS 0.50.0, a call that names a list answers `{:error, :unsupported}`, EHOS 0.49.0 refuses each reading of the people by such an application, and an earlier one refuses the manifest.'
-time: 2026-12-28T01:04:19.693889+01:00
-custom:
-    Breaking: "No"
-    Issue: EmpoweredHouse/ehos_contract#844
-    MovesVerdict: "No"

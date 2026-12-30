@@ -1,8 +1,0 @@
-project: ehos_contract
-kind: Changed
-body: The reference page of `query` says that a credential that grants the query but no values for `scope` is refused with `:unscoped_grant`, and links to `docs/scope.md`.
-time: 2026-12-29T21:55:45.04459+01:00
-custom:
-    Breaking: "No"
-    Issue: EmpoweredHouse/ehos_contract#847
-    MovesVerdict: "No"
