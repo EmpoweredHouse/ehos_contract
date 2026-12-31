@@ -1,11 +1,12 @@
 name: private-references
 
 # The repository is public, and the private repositories it grew beside
-# (EHOS and the clients' material) are not. A link into one of them, a
-# decision code of theirs (D-135, T-07, FM-3), the archived working plan or a path
-# on a maintainer's machine leads a reader nowhere, and some of them say more than
-# they should. #393 rewrote every one outside the design record; three came back
-# in the next week's pull requests. This check fails a pull request that adds one.
+# (the clients' material) are not. A link into one of them, a decision code of
+# EHOS's repositories (D-135, T-07, FM-3), which says nothing here without its
+# meaning, the archived working plan or a path on a maintainer's machine leads a
+# reader nowhere, and some of them say more than they should. #393 rewrote every one
+# outside the design record; three came back in the next week's pull requests. This
+# check fails a pull request that adds one.
 #
 # Left out on purpose, each until the stage that decides it:
 # - docs/adr/: the dated design record, which #379 settles in one pass;
@@ -16,11 +17,11 @@ name: private-references
 # Allowed line by line, not file by file (#520): each line of
 # .github/private-references.allow is `<path>:<line>`, exactly as `git grep` prints a
 # hit, once for each time the line may occur. It is empty: ehos-tools, which the
-# packages fetch ehos_diagrams and ehos_design from, is public since December 2026, and
-# no longer matches. Any line that names a private repository fails, and so do a changed
-# line, one more copy of an allowed line, and an allowed line that no longer occurs. The
-# check holds a line's text and count, not where it sits in its file: that an allowed
-# line stays where it is is a reviewer's.
+# packages fetch ehos_diagrams and ehos_design from, and eh-os are public since
+# December 2026, and no longer match. Any line that the pattern below matches fails,
+# and so do a changed line, one more copy of an allowed line, and an allowed line that
+# no longer occurs. The check holds a line's text and count, not where it sits in its
+# file: that an allowed line stays where it is is a reviewer's.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -38,13 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # `-P`: the pattern needs a lookahead, so that this repository's own name,
-      # ehos-contract, is not a reference to EHOS's.
+      # `-P`: the pattern needs a lookahead, so that this repository's old name,
+      # eh-os-contract, is not a reference to a private repository named after eh-os.
       # `shell: bash` adds `-o pipefail`, which the default leaves out.
       - name: No reference into a private repository
         shell: bash
         run: |
-          found=$(git grep -P 'EmpoweredHouse/(eh-os(?!-contract)|ehos-ledger|appunite-equipment)\b|\bD-\d{2,3}\b|\bT-\d{2}\b|eh-os#|\bFM-\d+|PLAN\.md|~/Projects' -- . \
+          found=$(git grep -P 'EmpoweredHouse/(eh-os-(?!contract(?![\w-]))|(ehos-ledger|appunite-equipment)\b)|\bD-\d{2,3}\b|\bT-\d{2}\b|\bFM-\d+|PLAN\.md|~/Projects' -- . \
               ':!docs/adr' \
               ':!packages/ehos_contract_auth/priv/schemas' \
               ':!.claude/settings.team.json' \
@@ -62,7 +63,7 @@ jobs:
           stale=$(LC_ALL=C comm -13 "$RUNNER_TEMP/hits" "$RUNNER_TEMP/allowed")
           if [ -n "$left" ]; then
             printf '%s\n' "$left"
-            echo "::error::A link, a decision code or a path above points into a private repository. Say what it meant instead: a pull request or issue of this repository, or the meaning in words."
+            echo "::error::A line above links a private repository, or has a decision code or a path that leads a reader of this repository nowhere. Say what it meant instead: a pull request or issue of this repository, or the meaning in words."
             exit 1
           fi
           if [ -n "$stale" ]; then

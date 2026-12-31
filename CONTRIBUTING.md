@@ -323,8 +323,8 @@ repository's part of a retro is as follows:
 - **This repository is public.** A draft that waits stays in the report to the maintainer, never in a file here.
   A defect that may be a security one goes through the private report of the repository that owns it, never an
   issue: this repository's report is in `SECURITY.md`, and ehos-tools' report is in its own `SECURITY.md`. A
-  defect of eh-os, which is private, is an issue there. The defect is written nowhere in this repository until
-  its fix is released.
+  defect of eh-os goes through [its private report](https://github.com/EmpoweredHouse/eh-os/security/advisories/new).
+  The defect is written in no public place, in any repository, until its fix is released.
 
 ## Changelogs and releases
 
