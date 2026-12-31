@@ -55,5 +55,7 @@ short" has the problem; do not repeat it. -->
 ## Review
 
 <!-- What a review before this pull request found, by you or an assistant, and what became of each
-finding: fixed, no change needed (why), or a follow-up issue. `.claude/review.md` lists what a
-reviewer here looks at. Or write that the change is documentation alone. -->
+finding: fixed, no change needed (why), or a follow-up issue. Do not write here, or in an issue, a
+defect that may be a security one and is not fixed: report it privately, as `SECURITY.md` says.
+`.claude/review.md` lists what a reviewer here looks at. Or write that the change is documentation
+alone. -->
