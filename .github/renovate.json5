@@ -11,8 +11,7 @@
   // - The oldest Erlang and Elixir that CI, the docs and a release build with: the packages
   //   support them, and they move when the packages' floor does, by hand.
   // - changie in mise.toml, which is the version the shared release workflow pins, and the calls
-  //   into that workflow: they move with its releases, by hand, with
-  //   .github/private-references.allow.
+  //   into that workflow: they move with its releases, by hand.
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // The rules EmpoweredHouse's repositories share: Renovate's recommended configuration, actions
   // pinned by commit, a release of another publisher proposed 3 days after it was published (a
@@ -73,8 +72,7 @@
   packageRules: [
     {
       // The calls into the shared release workflow, which the preset would move at once. They move
-      // with its releases, by hand, with .github/private-references.allow and
-      // sandbox/test/release_workflow_test.exs.
+      // with its releases, by hand, with sandbox/test/release_workflow_test.exs.
       matchManagers: ["github-actions"],
       matchPackageNames: ["/^empoweredhouse\\//i"],
       enabled: false,

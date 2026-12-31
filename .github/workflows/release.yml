@@ -97,7 +97,7 @@ jobs:
           elixir-version: "1.18.4"
 
       # sandbox/ takes the four packages by path, and fetches what they need for every
-      # environment; the packages' private `:dev` dependencies are not among them.
+      # environment; the packages' own `:dev` dependencies are not among them.
       - name: Fetch the dependencies
         working-directory: sandbox
         run: mix deps.get

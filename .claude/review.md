@@ -75,6 +75,10 @@ pull request belongs to a stage of a programme, the issue takes the programme's 
 the pull request alone is lost once it is merged (the maintainers' decision of 12 October 2026, for
 EHOS's repositories alike).
 
+A finding that may be a security defect is never an issue, nor a line in the pull request. It goes
+through the private report of the repository that owns the defect (`CONTRIBUTING.md`, "From an idea
+to `main`").
+
 ## The pull request
 
 The `ehos-dev:pull-request` skill writes the description and opens the pull request. This section
