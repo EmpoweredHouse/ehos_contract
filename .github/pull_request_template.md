@@ -57,6 +57,6 @@ short" has the problem; do not repeat it. -->
 <!-- What a review before this pull request found, by you or an assistant, and what became of each
 finding: fixed, no change needed (why), or a follow-up issue. A finding that may be a security
 defect, and that is skipped or already on `main`, is written in no public place until its fix is
-released: no issue or comment, no pull request, no commit message. Report it privately, as
-`SECURITY.md` says. `.claude/review.md` lists what a reviewer here looks at. Or write that the change
-is documentation alone. -->
+released: no issue or comment, no pull request, no commit message. Report it privately to the
+repository that owns the defect; for this repository, as `SECURITY.md` says. `.claude/review.md`
+lists what a reviewer here looks at. Or write that the change is documentation alone. -->
