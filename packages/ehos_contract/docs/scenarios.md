@@ -22,6 +22,17 @@ then    what follows           (events, a rejection, commands issued, a timer, r
 - A scenario uses no stubs and no mocks. It calls the callbacks of the implementation, with the
   structs that the contract makes.
 
+## Long histories in the graph
+
+EHOS accepts up to 2,000 values in one graph entry, counting each object, list and scalar.
+When a unit scenario exceeds that limit and omitting its prior events makes it fit, the graph
+adds the number of omitted events to the description and leaves `given` empty. The scenario
+keeps its id, command, expected result and coverage links. The test runs the full history.
+
+When reading `graph.v1`, check the description before treating an empty `given` as a fresh start.
+Changes to omitted data alone do not change the graph digest if the count stays the same.
+If the entry would still be too large, the graph keeps it intact for diagnosis.
+
 ## An example
 
 A librarian lends a copy, and takes it back. A policy releases the hold on a lent copy. A query

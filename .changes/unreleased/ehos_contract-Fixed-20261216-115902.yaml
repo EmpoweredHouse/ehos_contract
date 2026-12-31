@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Fixed
+body: A unit scenario whose history would take its graph entry past 2,000 values now says how many prior events the graph omits. The test still runs every event.
+time: 2026-12-16T11:59:02.002287+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#810
+    MovesVerdict: "No"
