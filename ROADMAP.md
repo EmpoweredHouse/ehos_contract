@@ -54,8 +54,8 @@ Issues labelled [`publication`](https://github.com/EmpoweredHouse/ehos_contract/
 | PB7 | Publication: the scan, GitHub settings, Hex | — | ◐ #678 |
 
 **PB6.** The packages' `mix.exs` stop depending on each other by `path:` or `git:` when published, the
-dashboard's asset build stops needing a private dependency, and CI builds each package as Hex would and runs the
-suite on the oldest and newest supported Elixir and OTP.
+dashboard's asset build needs no private dependency (done: ehos-tools is public), and CI builds each package as
+Hex would and runs the suite on the oldest and newest supported Elixir and OTP.
 
 **PB7.** A secret scan of the final tree; the repository's GitHub settings, among them private vulnerability
 reporting (`SECURITY.md` relies on it), reported content sent to the maintainers (Moderation options →

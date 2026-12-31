@@ -396,7 +396,6 @@ workflow tags the merge. The maintainers follow the `ehos-dev:release` skill ("W
 and that every call into ehos-tools names the commit that an `ehos_release` tag names. Each stage of the
 release (open, merged, tag) is a workflow of its own there, and all of them, with `ci.yml`'s `pins`, move to a
 later `ehos_release` together: a tag stage older than the open stage refuses a release the newer one accepts.
-Such a pull request changes their lines in `.github/private-references.allow` too.
 
 - **Take a later `main` into an open release** when it needs a change merged after it opened: only the release
   App can push its branch, so GitHub offers no "Update branch". Run

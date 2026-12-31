@@ -6,9 +6,10 @@
 #   .github/scripts/build-docs.sh /tmp/ehos-contract-docs "$(git rev-parse --abbrev-ref HEAD)"
 #
 # Dependencies must be fetched first (`mix deps.get`; `--only test` for the
-# engine, the dashboard, the credential verifier and the graph renderer, whose `:dev` dependencies are private). The build runs under MIX_ENV=test,
-# as the gate's `docs --warnings-as-errors` does, so it needs no database and no
-# credential, and fails on the same broken references the gate fails on.
+# engine, the dashboard, the credential verifier and the graph renderer, whose `:dev`
+# dependencies the build does not use). The build runs under MIX_ENV=test, as the
+# gate's `docs --warnings-as-errors` does, so it needs no database and no credential,
+# and fails on the same broken references the gate fails on.
 #
 # The output directory is replaced, so it must not exist, be empty, or hold an earlier
 # build of this script: anything else is refused rather than deleted.
