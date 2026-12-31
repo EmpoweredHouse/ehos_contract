@@ -467,7 +467,9 @@ defmodule EhosContract.Contract.Dsl do
       scope: [
         type: :atom,
         doc:
-          "The field a grant narrows it to: a field of the command, and a scope of every actor in `by:`."
+          "The field a grant narrows it to: a field of the command, and a scope of every actor in `by:`. " <>
+            "A credential that grants the command but no values for it is refused with `:unscoped_grant`: " <>
+            "[Narrow a call to the values of a grant](../scope.md)."
       ],
       # Plan DD, T2a (#240): what the decision reads besides the command and the
       # unit's history, an entity the application keeps, asked of the host.
