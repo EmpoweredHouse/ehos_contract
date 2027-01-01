@@ -189,6 +189,12 @@ EHOS does not say 2 things, so the application must check them:
 **Result:** the form offers only people who may approve, and the application refuses an id of
 another person.
 
+This repository has [an example with its
+tests](https://github.com/EmpoweredHouse/ehos_contract/blob/main/sandbox/lib/fulfilment/tasks/assignees.ex):
+the lead of an order desk gives a person a task. The example asks from a supplier of the engine, so
+each caller gets the check, not only the form. It also shows what to do with a capability that a
+role gives for some records only.
+
 ## 5. Give a call a deadline
 
 Without `deadline:`, a call can take 40 seconds or more when EHOS does not answer. In a database

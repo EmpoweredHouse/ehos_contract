@@ -102,6 +102,19 @@
         order_id: [type: :id]
       ]
     },
+    "fulfilment.tasks.done" => %{
+      1 => [
+        task_id: [type: :id]
+      ]
+    },
+    "fulfilment.tasks.given" => %{
+      1 => [
+        assignee_id: [type: :id],
+        kind: [type: {:enum, [:confirm_payment, :confirm_pick]}],
+        order_id: [type: :id],
+        task_id: [type: :id]
+      ]
+    },
     "fulfilment.warehouse.assigned" => %{
       1 => [
         order_id: [type: :id],

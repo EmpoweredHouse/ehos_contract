@@ -54,7 +54,8 @@ defmodule EhosContractHostWeb.Router do
       contracts: [
         Fulfilment.Contracts.Orders,
         Fulfilment.Contracts.Warehouse,
-        Fulfilment.Contracts.Shipping
+        Fulfilment.Contracts.Shipping,
+        Fulfilment.Contracts.Tasks
       ]
   end
 
