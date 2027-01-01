@@ -11,7 +11,8 @@ defmodule Fulfilment.Tasks.Assignees do
   A person needs two capabilities to get a task: the one that the task is about, and
   `fulfilment.finish_task`, without which they could never say that it is done.
 
-  An error says that nobody could tell, and on save the caller gets a 503. It is not a "no".
+  An error of EHOS says that nobody could tell, and on save the caller gets a 503. It is not a
+  "no".
   Some errors end by themselves, such as `:unavailable`. Others wait for a person, such as
   `:not_agreed`.
 
@@ -45,7 +46,7 @@ defmodule Fulfilment.Tasks.Assignees do
   # waits no longer.
   @deadline 2_000
 
-  @typedoc "Why nobody could tell. `supply/2` gives each of these but `:unknown_person`."
+  @typedoc "Why nobody could tell. `supply/2` never gives `:unknown_person`: it answers `false`."
   @type reason :: People.reason()
 
   @doc """
