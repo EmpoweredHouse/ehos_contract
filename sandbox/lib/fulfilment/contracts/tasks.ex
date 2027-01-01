@@ -11,6 +11,9 @@ defmodule Fulfilment.Contracts.Tasks do
   - **A "no" and "nobody could tell" are different.** A "no" is the rule
     `given_to_who_may_do_it`. When the host cannot tell, the command is not decided, and
     the task stays as it was.
+  - **A kind whose capability has a scope is never given**, such as `:confirm_pick`. The
+    host cannot tell for which records a person holds the capability, so the same rule
+    refuses each request, whoever the assignee is.
   - **A task keeps its kind.** The host is asked about the kind that the request names, so
     a request that names another kind than the task has is refused.
   """

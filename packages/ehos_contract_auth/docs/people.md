@@ -193,7 +193,9 @@ This repository has [an example with its
 tests](https://github.com/EmpoweredHouse/ehos_contract/blob/main/sandbox/lib/fulfilment/tasks/assignees.ex):
 the lead of an order desk gives a person a task. The example asks from a supplier of the engine, so
 each call through `EhosContract.call/3` or over HTTP gets the check, not only the form. It also
-shows what to do with a capability that a role gives for some records only.
+shows what to do with a capability that a role gives for some records only. The example refuses an id
+that names nobody (`:unknown_person`), because it asks about 1 person and a second try gets the same
+answer. Each other error stays an error.
 
 If you keep the id and later compare it with the `sub` of a credential, keep it in lower case.
 `check/1` takes an id in upper case, but `sub` is in lower case.

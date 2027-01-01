@@ -11,10 +11,12 @@ defmodule Fulfilment.Tasks.Assignees do
   A person needs two capabilities to get a task: the one that the task is about, and
   `fulfilment.finish_task`, without which they could never say that it is done.
 
-  Each `t:reason/0` says that nobody could tell. It is never a "no". On save, the caller then
-  gets a 503 and may send the request again, so `supply/2` gives an error only where that can
-  help. An id that names nobody gets `false`, as a person who may not do the task does: EHOS
-  gives the same answer each time.
+  An error says that nobody could tell, and on save the caller gets a 503. It is not a "no".
+  Some errors end by themselves, such as `:unavailable`. Others wait for a person, such as
+  `:not_agreed`.
+
+  One error of EHOS is an answer about the person: `:unknown_person`, for an id that names
+  nobody. On save it is `false`, as for a person who may not do the task.
 
   **A capability that is granted for some records only.** The answer of EHOS does not say
   which records. The contract declares that a capability has a scope, such as
@@ -43,7 +45,7 @@ defmodule Fulfilment.Tasks.Assignees do
   # waits no longer.
   @deadline 2_000
 
-  @typedoc "Why nobody could tell. None of these is a no."
+  @typedoc "Why nobody could tell. `supply/2` gives each of these but `:unknown_person`."
   @type reason :: People.reason()
 
   @doc """
@@ -99,6 +101,7 @@ defmodule Fulfilment.Tasks.Assignees do
 
     case People.directory().check(asked) do
       {:ok, %{^person => may?}} -> {:ok, may?}
+      # About this person, since the call names no other.
       {:error, :unknown_person} -> {:ok, false}
       {:error, reason} -> {:error, reason}
     end
