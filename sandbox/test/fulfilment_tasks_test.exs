@@ -8,7 +8,8 @@ defmodule Fulfilment.TasksTest do
   |---|---|
   | the caller may not give a task | 403, and EHOS is not asked |
   | the person may do it | 200 |
-  | the person may not do it | 422, the business's refusal |
+  | the person may not do it, or the id names nobody | 422, the business's refusal |
+  | the capability is granted for some warehouses only | 422, and EHOS is not asked |
   | nobody can tell | 503, and nothing is written |
   """
 
@@ -20,7 +21,8 @@ defmodule Fulfilment.TasksTest do
 
   alias EhosContract.{Actor, Event}
   alias EhosContract.Auth.People.Person
-  alias Fulfilment.Contracts.Tasks
+  alias EhosContract.Supplier.Request
+  alias Fulfilment.Contracts.{Orders, Tasks}
   alias Fulfilment.Tasks.Assignees
 
   @endpoint EhosContractHostWeb.Endpoint
@@ -133,21 +135,36 @@ defmodule Fulfilment.TasksTest do
                {:error, {:not_supplied, :not_agreed}}
     end
 
-    test "does not take the id of nobody for a person who may not" do
-      assert answer(give(%{@task | assignee_id: @nobody})) ==
-               {503, %{"error" => "not_supplied"}}
+    test "refuses an id that names nobody, since a second try gets the same answer" do
+      for id <- [@nobody, "desk-ada"] do
+        assert answer(give(%{@task | assignee_id: id})) ==
+                 {422, %{"rejected" => "given_to_who_may_do_it"}}
+      end
+
+      assert given() == []
     end
 
-    test "does not take a yes for a capability that is granted for some warehouses only" do
-      pick = %{@task | kind: "confirm_pick"}
+    test "refuses a capability that is granted for some warehouses only, and does not ask EHOS" do
+      # Ada holds it for some warehouse, which the answer of EHOS would not name.
+      stub_people({:error, :unavailable})
 
-      # Ada holds it for some warehouse, which the answer does not name. Bob does not hold it.
-      assert answer(give(pick)) == {503, %{"error" => "not_supplied"}}
-
-      assert answer(give(%{pick | assignee_id: @bob})) ==
+      assert answer(give(%{@task | kind: "confirm_pick"})) ==
                {422, %{"rejected" => "given_to_who_may_do_it"}}
 
       assert given() == []
+    end
+
+    test "says of a request that is not about a task that it does not supply it" do
+      request = %Request{
+        kind: :command,
+        capability: "fulfilment.confirm_payment",
+        contract: Orders,
+        name: :confirm_payment,
+        fields: [:fee],
+        given: %{}
+      }
+
+      assert Assignees.supply(@lead, request) == {:error, :not_supplied_here}
     end
   end
 

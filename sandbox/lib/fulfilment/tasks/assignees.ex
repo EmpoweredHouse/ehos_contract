@@ -11,15 +11,16 @@ defmodule Fulfilment.Tasks.Assignees do
   A person needs two capabilities to get a task: the one that the task is about, and
   `fulfilment.finish_task`, without which they could never say that it is done.
 
-  Each `t:reason/0` says that nobody could tell. It is never a "no": only `false` is, and
-  `:may_not_give_tasks`, which is a "no" about the person who asks.
+  Each `t:reason/0` says that nobody could tell. It is never a "no". On save, the caller then
+  gets a 503 and may send the request again, so `supply/2` gives an error only where that can
+  help. An id that names nobody gets `false`, as a person who may not do the task does: EHOS
+  gives the same answer each time.
 
   **A capability that is granted for some records only.** The answer of EHOS does not say
   which records. The contract declares that a capability has a scope, such as
-  `fulfilment.confirm_pick`, which a picker holds for some warehouses. For such a
-  capability this module takes the "no" of EHOS, and answers `{:error, :scope_not_known}`
-  in place of a "yes". The same request gets the same answer each time, so do not send it
-  again.
+  `fulfilment.confirm_pick`, which a picker holds for some warehouses. Nobody gets a task
+  about such a capability here, and EHOS is not asked: `list/3` answers
+  `{:error, :scope_not_known}`, so that the form can say why, and `supply/2` answers `false`.
   """
 
   @behaviour EhosContract.Supplier
@@ -43,7 +44,7 @@ defmodule Fulfilment.Tasks.Assignees do
   @deadline 2_000
 
   @typedoc "Why nobody could tell. None of these is a no."
-  @type reason :: :scope_not_known | People.reason()
+  @type reason :: People.reason()
 
   @doc """
   One page of the people whom `actor`, the signed-in person, can give a task of `kind`:
@@ -51,11 +52,12 @@ defmodule Fulfilment.Tasks.Assignees do
   `EhosContract.Auth.People.list/1`. Give `after:` without `q:` and `limit:`: it carries
   those of the first page.
 
-  `{:error, :may_not_give_tasks}` if `actor` may not give a task: EHOS is then not asked.
+  `{:error, :may_not_give_tasks}` if `actor` may not give a task, and
+  `{:error, :scope_not_known}` if the capability of `kind` has a scope. EHOS is then not asked.
   """
   @spec list(Actor.t(), atom(), keyword()) ::
           {:ok, %{people: [Person.t()], next: String.t() | nil}}
-          | {:error, :may_not_give_tasks | reason()}
+          | {:error, :may_not_give_tasks | :scope_not_known | reason()}
   def list(%Actor{} = actor, kind, opts \\ []) do
     {contract, capability} = Map.fetch!(@needs, kind)
 
@@ -78,25 +80,27 @@ defmodule Fulfilment.Tasks.Assignees do
   authorized the actor to give a task.
   """
   @spec supply(Actor.t(), Supplier.Request.t()) ::
-          {:ok, %{assignee_may_do_it: boolean()}} | {:error, reason()}
+          {:ok, %{assignee_may_do_it: boolean()}} | {:error, :not_supplied_here | reason()}
   def supply(_actor, %{contract: Tasks, name: :give_task, given: given}) do
     with {:ok, may?} <- may_do?(given.assignee_id, given.kind),
          do: {:ok, %{assignee_may_do_it: may?}}
   end
 
+  def supply(_actor, _request), do: {:error, :not_supplied_here}
+
   defp may_do?(person, kind) do
     {contract, capability} = Map.fetch!(@needs, kind)
+
+    if scoped?(contract, capability), do: {:ok, false}, else: check(person, capability)
+  end
+
+  defp check(person, capability) do
     asked = [people: [person], capabilities: [capability, @finish], deadline: @deadline]
 
     case People.directory().check(asked) do
-      {:ok, %{^person => true}} ->
-        if scoped?(contract, capability), do: {:error, :scope_not_known}, else: {:ok, true}
-
-      {:ok, %{^person => false}} ->
-        {:ok, false}
-
-      {:error, reason} ->
-        {:error, reason}
+      {:ok, %{^person => may?}} -> {:ok, may?}
+      {:error, :unknown_person} -> {:ok, false}
+      {:error, reason} -> {:error, reason}
     end
   end
 
