@@ -20,11 +20,13 @@ defmodule Fulfilment.Tasks.Task do
         reject(:given_to_who_may_do_it)
 
       true ->
+        # EHOS takes an id in either case, and a credential names its person in lower case, which
+        # `finish_task` compares.
         emit(%Given{
           task_id: task.task_id,
           order_id: task.order_id,
           kind: task.kind,
-          assignee_id: task.assignee_id
+          assignee_id: String.downcase(task.assignee_id)
         })
     end
   end

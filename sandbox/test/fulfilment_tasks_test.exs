@@ -29,7 +29,7 @@ defmodule Fulfilment.TasksTest do
   @bob "6f1c0a1e-0000-4000-8000-000000000002"
   @nobody "6f1c0a1e-0000-4000-8000-000000000009"
 
-  @may_do ["fulfilment.confirm_payment", "fulfilment.confirm_pick"]
+  @may_do ["fulfilment.confirm_payment", "fulfilment.confirm_pick", "fulfilment.finish_task"]
   @lead Actor.credential("lead-lu", ["fulfilment.give_task"])
 
   @task %{task_id: "task-1", order_id: "order-1", kind: "confirm_payment", assignee_id: @ada}
@@ -42,6 +42,14 @@ defmodule Fulfilment.TasksTest do
     test "offers a lead only the people who may do the task" do
       assert {:ok, %{people: [%Person{id: @ada}], next: nil}} =
                Assignees.list(@lead, :confirm_payment)
+    end
+
+    test "does not offer a person who could never say that the task is done" do
+      stub_people(people(ada: ["fulfilment.confirm_payment"], bob: @may_do))
+
+      assert {:ok, %{people: [%Person{id: @bob}]}} = Assignees.list(@lead, :confirm_payment)
+
+      assert answer(give(@task)) == {422, %{"rejected" => "given_to_who_may_do_it"}}
     end
 
     test "offers nobody to a person who may not give a task" do
@@ -151,6 +159,11 @@ defmodule Fulfilment.TasksTest do
 
     assert answer(finish.(@bob)) == {422, %{"rejected" => "done_by_its_assignee"}}
     assert finish.(@ada).status == 200
+  end
+
+  test "an id in upper case names the same person" do
+    assert give(%{@task | assignee_id: String.upcase(@ada)}).status == 200
+    assert given() == [@ada]
   end
 
   test "each entry point refuses a credential without its capability" do

@@ -4,8 +4,10 @@ defmodule Fulfilment.Contracts.Tasks do
   order, and that person says when it is done.
 
   - **Only a person who may do the task gets it.** The host says whether the assignee may
-    (`supplied_by: :host`), so the question is asked again on every save, whoever calls:
-    the form, a program or an assistant. A caller who sends the answer is refused.
+    (`supplied_by: :host`), so the question is asked again on each save through
+    `EhosContract.call/3` or over HTTP: from the form, a program or an assistant. A caller
+    who sends the answer is refused. Code that uses `EhosContract.dispatch/3` gives
+    `supply: true`, or the host is not asked.
   - **A "no" and "nobody could tell" are different.** A "no" is the rule
     `given_to_who_may_do_it`. When the host cannot tell, the command is not decided, and
     the task stays as it was.
