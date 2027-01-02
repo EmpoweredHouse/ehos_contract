@@ -89,21 +89,42 @@ defmodule EhosContract.Auth do
   get credentials from `EhosContract.Auth.Testing`.
   """
 
+  # Every documented module of the package, which doc_coverage_test.exs holds it to.
   use Boundary,
     deps: [EhosContract],
     exports: [
+      Bundle,
       Development,
       Development.Router,
       Egress,
       EhosYaml,
+      Grants,
+      Grants.Grant,
+      Grants.Granter,
+      Grants.Local,
+      Grants.Unconfigured,
       Keys,
+      Mail,
+      Mail.Local,
+      Mail.Result,
+      Mail.Sender,
+      Mail.Unconfigured,
       Manifest,
       Migrations,
+      People,
+      People.Directory,
+      People.Directory.Static,
+      People.Directory.Unconfigured,
+      People.Person,
       Plug,
       Session,
       SignIn,
       SignIn.Router,
-      Testing
+      Testing,
+      Testing.Grants,
+      Testing.Mail,
+      Testing.People,
+      Workload
     ]
 
   @behaviour EhosContract.Authorizer
