@@ -37,6 +37,16 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.26.0] - 2027-01-02
+
+### Changed
+
+- **Breaking:** Requires `ehos_contract` 0.26.0 instead of 0.25.0. (EmpoweredHouse/ehos_contract#852)
+
+### Fixed
+
+- An application whose boundary has `EhosContract.Auth` in its `deps` can call every documented module of the package, such as `EhosContract.Auth.People`, `EhosContract.Auth.Grants` and `EhosContract.Auth.Mail`. The package did not export them, so Boundary warned of each call, and a build that treats warnings as errors failed. After the upgrade, run `mix compile --force` one time in each environment that you build (`MIX_ENV`), because Boundary keeps the old list of exports in `_build`. A `dirty_xrefs` that names one of these modules still compiles, and you can then remove it. (EmpoweredHouse/ehos_contract#860)
+
 ## [0.25.0] - 2026-12-30
 
 ### Added

@@ -37,6 +37,12 @@ which packages the release holds. When a maintainer merges the release's pull re
 workflow checks the merge commit and tags it, and the tag publishes the release
 (`.github/workflows/release.yml`).
 
+## [0.26.0] - 2027-01-02
+
+### Changed
+
+- The reference page of `command` says that a credential that grants the command but no values for `scope` is refused with `:unscoped_grant`, and links to `docs/scope.md`. (EmpoweredHouse/ehos_contract#852)
+
 ## [0.25.0] - 2026-12-30
 
 ### Changed
