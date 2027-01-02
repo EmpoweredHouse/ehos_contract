@@ -1,6 +1,6 @@
 project: ehos_contract_auth
 kind: Fixed
-body: An application whose boundary has `EhosContract.Auth` in its `deps` can call every documented module of the package, such as `EhosContract.Auth.People`, `EhosContract.Auth.Grants`, `EhosContract.Auth.Mail` and `EhosContract.Auth.Workload`. The package did not export them, so Boundary warned of each call, and a build that treats warnings as errors failed. After the upgrade, run `mix compile --force` one time, because Boundary keeps the old list of exports in `_build`. A `dirty_xrefs` that names one of these modules still compiles, and you can then remove it.
+body: An application whose boundary has `EhosContract.Auth` in its `deps` can call every documented module of the package, such as `EhosContract.Auth.People`, `EhosContract.Auth.Grants` and `EhosContract.Auth.Mail`. The package did not export them, so Boundary warned of each call, and a build that treats warnings as errors failed. After the upgrade, run `mix compile --force` one time in each environment that you build (`MIX_ENV`), because Boundary keeps the old list of exports in `_build`. A `dirty_xrefs` that names one of these modules still compiles, and you can then remove it.
 time: 2027-01-02T07:39:46.766441+01:00
 custom:
     Breaking: "No"
