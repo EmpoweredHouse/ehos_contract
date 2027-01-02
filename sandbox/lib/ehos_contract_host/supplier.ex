@@ -2,15 +2,18 @@ defmodule EhosContractHost.Supplier do
   @moduledoc """
   The host's `EhosContract.Supplier`. A host configures one, and the sandbox holds
   several domains, so each request goes to the stand-in of the domain whose contract
-  asks: today only the library's tariff. A domain with none here is not this
-  host's to answer.
+  asks: the library's tariff, and whether a person may do the task that the shop's order
+  desk gives them. A domain with none here is not this host's to answer.
   """
 
-  use Boundary, top_level?: true, deps: [EhosContract, Lending], exports: []
+  use Boundary, top_level?: true, deps: [EhosContract, Fulfilment, Lending], exports: []
 
   @behaviour EhosContract.Supplier
 
-  @suppliers %{Lending.Domain => Lending.Supplier}
+  @suppliers %{
+    Fulfilment.Domain => Fulfilment.Tasks.Assignees,
+    Lending.Domain => Lending.Supplier
+  }
 
   @impl true
   def supply(actor, %{contract: contract} = request) do

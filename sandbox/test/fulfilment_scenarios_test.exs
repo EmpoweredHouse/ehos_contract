@@ -6,6 +6,11 @@ defmodule Fulfilment.OrdersScenariosTest do
   use EhosContract.ScenarioCase, contract: Fulfilment.Contracts.Orders
 end
 
+defmodule Fulfilment.TasksScenariosTest do
+  @moduledoc false
+  use EhosContract.ScenarioCase, contract: Fulfilment.Contracts.Tasks
+end
+
 defmodule Fulfilment.WarehouseScenariosTest do
   @moduledoc false
   use EhosContract.ScenarioCase, contract: Fulfilment.Contracts.Warehouse

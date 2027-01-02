@@ -31,6 +31,9 @@ config :ehos_contract, subscriptions: :manual
 # `EhosContract.Auth.Testing` pins its test key in the running key store; only here.
 config :ehos_contract_auth, pin_keys: true
 
+# The people a test gives (`EhosContract.Auth.Testing.stub_people/1`), where a release asks EHOS.
+config :ehos_contract_auth, people_directory: EhosContract.Auth.Testing.People
+
 # `server: false` — Phoenix.ConnTest/Phoenix.LiveViewTest dispatch straight
 # into the plug pipeline, no listening socket needed.
 config :ehos_contract_host, EhosContractHostWeb.Endpoint,

@@ -22,11 +22,11 @@ defmodule EhosContractHost.E10OutputsTest do
     # billing (`Billing`) gives three warnings and two notices. The warnings: its fan-out
     # above, its monthly billing that never ends, which it holds on purpose, and the usage
     # it records, which only its own decisions read. The notices: its contexts' words no
-    # term covers. The fulfilment (`Fulfilment`) gives three notices of the same kind, and
+    # term covers. The fulfilment (`Fulfilment`) gives four notices of the same kind, and
     # no warning. The clients' trees, which gave the rest, left for a private repository in
     # the publication programme's PB4 (#386). No notice says that nothing is opened to an AI
     # assistant (#718): it is one for the application, and `Billing` opens its capabilities.
-    assert output =~ "ehos_contract.check: 0 errors, 3 warnings, 7 notices"
+    assert output =~ "ehos_contract.check: 0 errors, 3 warnings, 8 notices"
   end
 
   # The personal values the scenarios give: the library's member, and another's e-mail.

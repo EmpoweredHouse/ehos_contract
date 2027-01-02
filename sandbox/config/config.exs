@@ -20,8 +20,8 @@ config :ehos_contract,
   # Every command and query that arrives with a credential is decided, and recorded,
   # by the credential verifier's package (v2 stage EA).
   authorizer: EhosContract.Auth,
-  # The field the host gives, a return's late fee, and the entity a command reads, a
-  # membership card: each domain's stand-in answers for its own.
+  # The fields the host gives, a return's late fee and whether a task's assignee may do it,
+  # and the entity a command reads, a membership card: each domain's stand-in answers for its own.
   supplier: EhosContractHost.Supplier,
   entities: EhosContractHost.Entities
 
