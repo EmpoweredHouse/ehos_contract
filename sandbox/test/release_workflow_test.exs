@@ -53,6 +53,49 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     refute merged =~ "secrets", "#{@caller} hands a secret to the stage merged"
   end
 
+  # #858: without `release`, `tag` is skipped, and it alone opened issues; without a verdict, it must
+  # not start. A job that reaches its time limit is `cancelled`, not `failure`.
+  test "release-pull-request.yml opens an issue when merged ends before it decides, and tag does " <>
+         "not start then" do
+    report = job(@caller, "merged-fails")
+
+    assert report =~ ~r/^    needs: merged$/m
+
+    assert condition(report) ==
+             "${{ !cancelled() && (needs.merged.result == 'failure' || " <>
+               "needs.merged.result == 'cancelled') && (needs.merged.outputs.release != 'true' || " <>
+               "needs.merged.outputs.refused == '') }}"
+
+    assert condition(job(@caller, "tag")) ==
+             "${{ !cancelled() && needs.merged.outputs.release == 'true' && " <>
+               "(needs.merged.result == 'success' || needs.merged.outputs.refused != '') }}"
+
+    assert report =~ ~r/^    permissions:\n      issues: write\n    steps:$/m
+    refute report =~ "secrets"
+    refute step(@caller, "Open an issue, or comment on the open one") =~ "${{"
+  end
+
+  @tag :tmp_dir
+  test "release-pull-request.yml's step opens an issue, or comments on the open one that a " <>
+         "workflow opened",
+       %{tmp_dir: dir} do
+    title = "The release workflow ended before it decided whether to tag a commit"
+    ours = %{number: 7, title: title, author: %{login: "app/github-actions"}}
+    other = %{number: 8, title: title, author: %{login: "someone"}}
+    longer = %{ours | number: 9, title: title <> " again"}
+
+    assert {"issue create --title " <> _ = opened, 0} = report(dir, [])
+    assert opened =~ title
+    assert opened =~ String.duplicate("a", 40)
+    assert opened =~ "https://github.com/acme/shop/actions/runs/42"
+
+    assert {"issue comment 7 --body " <> _, 0} = report(dir, [longer, other, ours])
+    assert {"issue create " <> _, 0} = report(dir, [other, longer])
+    assert {"issue create " <> _, 0} = report(dir, :search_fails)
+
+    assert {"::error::The commit is not a full commit\n", 1} = report(dir, [], "main")
+  end
+
   # The three stages move together: a tag stage older than the open stage refuses a release the
   # newer one accepts.
   test "every call into ehos-tools' release workflows names one commit, with its tag beside it" do
@@ -222,6 +265,42 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
 
     assert {output, 1} = bash(dir, only_release, [{"RELEASE", "false"}])
     assert output =~ "::error::The pull request changes packages/ehos_contract/CHANGELOG.md"
+  end
+
+  # Runs the step with a `gh` that answers the search from `issues`, through the step's own jq
+  # filter, and prints any other call.
+  defp report(dir, issues, commit \\ String.duplicate("a", 40)) do
+    answer = if issues == :search_fails, do: "", else: JSON.encode!(issues)
+    File.write!(Path.join(dir, "issues.json"), answer)
+    gh = Path.join(dir, "gh")
+
+    File.write!(gh, """
+    #!/bin/bash
+    if [ "$1 $2" != "issue list" ]; then echo "$@"; exit 0; fi
+    [ -s issues.json ] || exit 1
+    exec jq -r "${@: -1}" issues.json
+    """)
+
+    File.chmod!(gh, 0o755)
+
+    bash(dir, step(@caller, "Open an issue, or comment on the open one"), [
+      {"PATH", dir <> ":" <> System.get_env("PATH")},
+      {"COMMIT", commit},
+      {"GITHUB_SERVER_URL", "https://github.com"},
+      {"GITHUB_REPOSITORY", "acme/shop"},
+      {"GITHUB_RUN_ID", "42"}
+    ])
+  end
+
+  # The text of one job, from `  <name>:` to the next job or the comment above it.
+  defp job(file, name) do
+    [_, text] = Regex.run(~r/^  #{name}:\n((?:    .*\n|\n)+)/m, workflows()[file])
+    text
+  end
+
+  defp condition(job) do
+    [_, condition] = Regex.run(~r/^    if: (.+)$/m, job)
+    condition
   end
 
   defp bash(dir, script, env),

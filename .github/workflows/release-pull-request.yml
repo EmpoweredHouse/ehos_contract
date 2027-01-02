@@ -9,6 +9,8 @@
 #            the open release pull request again on the current main and force-pushes its branch.
 #   merged   the push of its merge to main, or `action: tag` with the merge commit:
 #            `ehos-release-merged.yml` finds the release and checks the merge commit.
+#   merged-fails
+#            a `merged` that fails or reaches its time limit before it decides opens an issue.
 #   checks   ci.yml on the merge commit, once, with no cache.
 #   tag      `ehos-release-tag.yml` tags it `vX.Y.Z`, and release.yml publishes that tag; a refused
 #            release opens an issue that says why.
@@ -86,6 +88,41 @@ jobs:
     with:
       commit: ${{ inputs.commit || github.sha }}
 
+  # On a `merged` that ends early, this runs exactly when `tag` does not: when no release was found,
+  # or one was found and no verdict given (#858). A push that is no release's merge can end here
+  # too. A check that gave a verdict is `tag`'s to report. A job that reaches its time limit is
+  # `cancelled`, not `failure`; `!cancelled()` leaves out a run a person cancels.
+  merged-fails:
+    name: Report a release stage that did not decide
+    needs: merged
+    if: ${{ !cancelled() && (needs.merged.result == 'failure' || needs.merged.result == 'cancelled') && (needs.merged.outputs.release != 'true' || needs.merged.outputs.refused == '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is not a full commit"; exit 1; }
+          title="The release workflow ended before it decided whether to tag a commit"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="The stage \`merged\` failed or reached its time limit on $COMMIT before it decided whether to tag the commit: $run. If the commit is the merge of a release, this run did not tag it. Repair the cause. Make sure that the tag of the release does not exist. Then run \`release-pull-request.yml\` by hand on \`main\`, with the action \`tag\` and this commit. If the commit is not the merge of a release, that run does nothing."
+          # Only an issue that a workflow opened counts: anyone can open one with this title in a public
+          # repository. A search that fails gives a second issue, not none.
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title,author \
+            --jq "map(select(.title == \"$title\" and .author.login == \"app/github-actions\")) | first | .number // empty") \
+            || number=""
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+
   # Every costly check of the repository, in ci.yml, on the merge commit, with no cache: `tag`
   # reads this job's result alone.
   checks:
@@ -98,10 +135,11 @@ jobs:
       commit: ${{ inputs.commit || github.sha }}
       release: true
 
-  # `!cancelled()` runs it when `checks` fails or is skipped, so that the refusal's issue opens.
+  # `!cancelled()` runs it when `checks` fails or is skipped, so that the refusal's issue opens. A
+  # `merged` that ended before its verdict is `merged-fails`' to report.
   tag:
     needs: [merged, checks]
-    if: ${{ !cancelled() && needs.merged.outputs.release == 'true' }}
+    if: ${{ !cancelled() && needs.merged.outputs.release == 'true' && (needs.merged.result == 'success' || needs.merged.outputs.refused != '') }}
     permissions:
       contents: read
       pull-requests: read

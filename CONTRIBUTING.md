@@ -408,6 +408,9 @@ later `ehos_release` together: a tag stage older than the open stage refuses a r
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,
   replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
   the next version.
+- **If the workflow ends before it decides on the merge**, it opens an issue that names the commit and the
+  run. This occurs when the stage that reads the merge fails or reaches its time limit. The issue says how
+  to start the tagging again.
 - **If the workflow refuses the merge**, read its issue. If a check failed by chance, select "Re-run failed
   jobs" on its run. If the cause is a state that changed since, such as a tag that names a pin, run
   `release-pull-request.yml` on `main` with `-f action=tag -f commit=<the merge commit>`. If the cause is in
