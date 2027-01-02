@@ -46,11 +46,8 @@ defmodule EhosContractHost.ReleaseWorkflowTest do
     assert Regex.scan(@reusable, text) |> Enum.map(&Enum.at(&1, 1)) ==
              ["ehos-release-open", "ehos-release-merged", "ehos-release-tag"]
 
-    # Each job starts at `  <name>:`; the stage merged needs no secret.
-    merged =
-      text |> String.split(~r/^  (?=\w+:$)/m) |> Enum.find(&String.starts_with?(&1, "merged:"))
-
-    refute merged =~ "secrets", "#{@caller} hands a secret to the stage merged"
+    # The stage merged needs no secret.
+    refute job(@caller, "merged") =~ "secrets", "#{@caller} hands a secret to the stage merged"
   end
 
   # #858: without `release`, `tag` is skipped, and it alone opened issues; without a verdict, it must

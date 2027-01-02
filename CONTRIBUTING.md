@@ -56,6 +56,7 @@ You need these:
   OTP 29 when this was written). The packages support Elixir 1.18 and OTP 27 and later, but the gate checks the
   format the pinned Elixir writes, and another version formats a few lines differently.
 - Docker, for PostgreSQL. PostgreSQL listens on port 5433.
+- `jq`. A test of the release workflow uses it.
 - Optional: the `:dev` dependencies from EmpoweredHouse's public repository `ehos-tools`. The engine, the
   credential verifier and the graph renderer take their diagram generator from there, in `:dev` only. Without
   them, the gate does not check the diagrams, and CI's `diagrams` job checks them, for every pull request.
@@ -408,8 +409,9 @@ later `ehos_release` together: a tag stage older than the open stage refuses a r
 - **A published release cannot change.** Releases are immutable in this repository: no file can be added,
   replaced or removed once a release is published, and its tag cannot move. A wrong release is corrected by
   the next version.
-- **If the workflow ends before it decides on the merge**, it opens an issue that names the commit and the
-  run. This occurs when the stage that reads the merge fails or reaches its time limit. The issue says how
+- **If the workflow ends before it decides on a commit**, it opens an issue that names the commit and the
+  run, or adds a comment to the one that is open. This occurs when the stage `merged` fails or reaches its
+  time limit before it gives a verdict. It can also occur on a push that is not a release. The issue says how
   to start the tagging again.
 - **If the workflow refuses the merge**, read its issue. If a check failed by chance, select "Re-run failed
   jobs" on its run. If the cause is a state that changed since, such as a tag that names a pin, run
