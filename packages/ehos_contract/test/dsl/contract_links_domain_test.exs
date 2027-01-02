@@ -37,6 +37,9 @@ defmodule EhosContract.ContractLinksDomainTest do
 
       subject :patient, "Patient"
       value :money, :integer, unit: :cents
+      value :deposit, :integer, unit: :PLN
+      value :settled_on, :date
+      value :fee, :money, label: "Fee"
 
       value :contact do
         field :patient_id, :id, subject: :patient
@@ -54,6 +57,11 @@ defmodule EhosContract.ContractLinksDomainTest do
 
       value :referral do
         field :contact, :contact_ref
+      end
+
+      value :visit_note do
+        field :author_id, :id
+        field :text, :string
       end
       external :payer_registry, "Payer registry", direction: :outbound
 
@@ -285,6 +293,42 @@ defmodule EhosContract.ContractLinksDomainTest do
       {"links_settlement_#{Macro.underscore(name)}.ex", source("Settlement#{name}", other, [])},
       {"#{Macro.underscore(name)}.ex", source(name, body, context: :scheduling)}
     ])
+  end
+
+  describe "X3: a subject is on a field that comes down to one value" do
+    # #808: a value made of fields says whose each of them is by its own marks, so a
+    # `subject:` on the whole would mark nothing, and its author would believe it did.
+    test "a field made of fields takes none, in an event and in a read model's row" do
+      body =
+        @body
+        |> String.replace(
+          "field :amounts, {:list, :money}",
+          "field :amounts, {:list, :money}\n      field :contacts, {:list, :contact_ref}, subject: :patient"
+        )
+        # A read model that leaves: P8 reads the field too, and says nothing beside X3.
+        |> String.replace(
+          "projects: :payment_recorded do",
+          "projects: :payment_recorded, table: \"clinic_payments\", key: :clinic_id, ei: :rows do"
+        )
+        |> String.replace(
+          "field :clinic_id, :id\n    field :amount, :money",
+          "field :clinic_id, :id\n    field :contact, :contact, subject: :patient\n" <>
+            "    field :patients, {:list, :id}, subject: :patient"
+        )
+
+      violations = for %{message: m} <- links("LinksSubjectOnFields", body), do: m
+
+      why =
+        "has subject: :patient, and its value :contact is made of fields, each with its own " <>
+          "marks, so this one marks none of them; put subject: in #{inspect(@domain)}, on the " <>
+          "field of :contact that identifies the subject"
+
+      # A list of identifiers is marked by the field: each is the subject's.
+      assert Enum.sort(violations) == [
+               "X3: event :payment_recorded, field :contacts " <> why,
+               "X3: read model :payments, field :contact " <> why
+             ]
+    end
   end
 
   describe "X3: a unit's identifier names exactly one unit or entity of the domain" do
@@ -970,6 +1014,385 @@ defmodule EhosContract.ContractLinksDomainTest do
     test "control: a namespace with a dash, the domain's name: (#50)" do
       assert links("LinksDashedRight", @body, domain: inspect(@dashed), namespace: "my-shop") ==
                []
+    end
+  end
+
+  describe "P8: what a read model EHOS's reader takes sends is decided" do
+    # #808: in a read model that its contract marks, free text leaves only where the team
+    # said so, a key field leaves, and an EHOS person's sub is an id or a string.
+    defp exported_body(read_model) do
+      body =
+        String.replace(
+          @body,
+          """
+            read_model :payments, "Payments", projects: :payment_recorded do
+              field :clinic_id, :id
+              field :amount, :money
+            end
+          """,
+          read_model
+        )
+
+      assert body != @body
+      body
+    end
+
+    defp p8(name, read_model) do
+      for %{message: m} <- links(name, exported_body(read_model)), m =~ "P8:", do: m
+    end
+
+    test "free text nobody decided on, and an EHOS person's sub that is neither" do
+      messages =
+        p8("LinksExportedText", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: :visit_id, ei: :rows do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :note, :string
+            field :notes, {:list, :string}
+            field :count, :integer, ei: :ehos_person
+            field :memo, :string, ei: :allowed
+            field :hidden, :string, ei: :blocked
+            field :handled_by, :string, ei: :ehos_person
+            field :contact, :contact
+            field :amount, :money
+          end
+        """)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "P8: read model :payments, field :note holds free text, which EHOS's " <>
+                     "reader would take as written. Say what it is: ei: :blocked keeps it in " <>
+                     "the application, personal: when it is someone's data keeps it too, " <>
+                     "ei: :allowed lets it leave because the team decided it may, " <>
+                     "ei: :ehos_person sends it as a pseudonym when it holds an EHOS person's " <>
+                     "sub. None moves a version")
+             ),
+             inspect(messages)
+
+      assert Enum.any?(messages, &(&1 =~ "field :notes holds free text,")), inspect(messages)
+
+      assert Enum.any?(
+               messages,
+               &(&1 =~
+                   "P8: read model :payments, field :count is ei: :ehos_person and holds " <>
+                     ":integer, and an EHOS person's sub is an :id or a :string; mark only " <>
+                     "the field that holds it")
+             ),
+             inspect(messages)
+
+      # Each decided field, the contact without its personal phone, and a number: the
+      # controls.
+      for name <- [:memo, :hidden, :handled_by, :contact, :amount, :visit_id] do
+        refute Enum.any?(messages, &(&1 =~ "field #{inspect(name)} ")), inspect(messages)
+      end
+
+      assert length(messages) == 3, inspect(messages)
+    end
+
+    test "free text inside a value names its path" do
+      messages =
+        p8("LinksExportedPath", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: :visit_id, ei: :rows do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :notes, {:list, :visit_note}
+          end
+        """)
+
+      assert [message] = messages
+      assert message =~ "P8: read model :payments, field :notes holds free text at notes.text,"
+    end
+
+    test "a unit that is not a snake_case name" do
+      read_model = """
+        read_model :payments, "Payments", projects: :payment_recorded,
+          table: "clinic_payments", key: :visit_id, ei: :rows do
+          field :visit_id, {:id, :visit}
+          field :clinic_id, :id
+          field :amount, :money
+          field :deposits, {:list, :deposit}
+        end
+      """
+
+      assert p8("LinksExportedUnit", read_model) == [
+               "P8: read model :payments, field :deposits counts in :PLN, and EHOS's reader " <>
+                 "takes a unit as a snake_case name, as :cents; name it so in the domain, or " <>
+                 "mark the field ei: :blocked"
+             ]
+
+      kept = String.replace(read_model, "{:list, :deposit}", "{:list, :deposit}, ei: :blocked")
+      assert p8("LinksExportedUnitKept", kept) == []
+    end
+
+    test "a key field that does not leave" do
+      messages =
+        p8("LinksExportedKey", """
+          read_model :payments, "Payments", projects: :payment_recorded,
+            table: "clinic_payments", key: [:visit_id, :code], ei: :rows do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :code, :string, ei: :blocked
+          end
+        """)
+
+      assert messages == [
+               "P8: read model :payments, field :code is in the read model's key and does not " <>
+                 "leave, since it is blocked, so EI could not tell its rows apart; let it " <>
+                 "leave, or take ei: :rows off the read model"
+             ]
+    end
+
+    test "control: a read model that no contract marks is not EHOS's reader's, table or not" do
+      for {name, opts} <- [
+            {"LinksUnmarked", ~s|, table: "clinic_payments", key: [:visit_id, :hidden]|},
+            {"LinksUnmarkedNoTable", ""}
+          ] do
+        read_model = """
+          read_model :payments, "Payments", projects: :payment_recorded#{opts} do
+            field :visit_id, {:id, :visit}
+            field :clinic_id, :id
+            field :note, :string
+            field :count, :integer, ei: :ehos_person
+            field :deposit, :deposit
+            field :hidden, :string, ei: :blocked
+          end
+        """
+
+        assert links(name, exported_body(read_model)) == []
+      end
+    end
+  end
+
+  describe "P9: a read model marked for EHOS's reader can be read as its mark says" do
+    # #808: every one has a table; and one of documents a title that leaves as one plain
+    # value of no one's data, a label on each field it sends, and a referent of its own.
+    defp p9(name, read_models) do
+      for %{message: m} <- links(name, exported_body(read_models)), m =~ "P9:", do: m
+    end
+
+    test "one of each mark without a table" do
+      for mark <- [:rows, :document, :transcript] do
+        assert p9("LinksNoTable" <> Macro.camelize(Atom.to_string(mark)), """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   ei: #{inspect(mark)} do
+                   field :visit_id, {:id, :visit}
+                   field :clinic_id, :id
+                 end
+               """) == [
+                 "P9: read model :payments is ei: #{inspect(mark)} and has no table:, so " <>
+                   "EHOS's reader cannot read it; give it a table:, or leave " <>
+                   "ei: #{inspect(mark)} out"
+               ]
+      end
+    end
+
+    test "a title or a date without a document" do
+      assert p9("LinksDocumentTitleAlone", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, title: :visit_id do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+               end
+             """) == [
+               "P9: read model :payments has title: :visit_id and is neither ei: :document nor " <>
+                 "ei: :transcript; a title is a document's, so mark the read model with one of " <>
+                 "them or leave title: out"
+             ]
+
+      assert p9("LinksDocumentDateAlone", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :rows, date: :paid_on do
+                 field :visit_id, {:id, :visit}
+                 field :clinic_id, :id
+                 field :paid_on, :date
+               end
+             """) == [
+               "P9: read model :payments has date: :paid_on and is neither ei: :document nor " <>
+                 "ei: :transcript; a date is a document's, so mark the read model with one of " <>
+                 "them or leave date: out"
+             ]
+    end
+
+    test "a read model of transcripts is held to all of it, by the mark its author wrote" do
+      assert [title, date, label] =
+               p9("LinksTranscriptFields", """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   table: "clinic_payments", key: :visit_id, ei: :transcript,
+                   title: :clinic_id, date: :visit_id do
+                   field :visit_id, {:id, :visit}, label: "Visit"
+                   field :clinic_id, :id
+                 end
+               """)
+
+      assert title =~ "has title: :clinic_id, which names a field that leaves as a pseudonym"
+
+      assert date =~
+               "has date: :visit_id, which names a field that is not a :date or a :timestamp"
+
+      assert label =~ "field :clinic_id leaves in a document and has no label:"
+
+      module = EhosContract.Fixtures.LinksTranscriptTwice
+
+      assert p9("LinksTranscriptTwice", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id, ei: :transcript do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+               end
+             """) == [
+               "P9: read model :visits of #{inspect(module)}, ei: :transcript, is keyed by " <>
+                 ":visit, as read model :payments of #{inspect(module)}, ei: :document, is; a " <>
+                 "reference to :visit would have two titles, so key one of them otherwise or " <>
+                 "leave its ei: out"
+             ]
+    end
+
+    test "control: a read model of transcripts with its table, its title, its date and its labels" do
+      assert p9("LinksTranscriptRight", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :transcript, title: :visit_id,
+                 date: :paid_on do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+                 field :paid_on, :date, label: "Paid on"
+               end
+             """) == []
+    end
+
+    test "a title that is not one plain value of no one's data" do
+      for {title, why} <- [
+            {:nothing, "names no field of the read model"},
+            {:hidden, "names a field that does not leave"},
+            {:contact, "names a field that is not one value"},
+            {:patient_name, "names a field of someone's personal data"},
+            {:clinic_id, "names a field that leaves as a pseudonym"}
+          ] do
+        name = "LinksDocumentTitle" <> Macro.camelize(Atom.to_string(title))
+
+        assert p9(name, """
+                 read_model :payments, "Payments", projects: :payment_recorded,
+                   table: "clinic_payments", key: :visit_id, ei: :document,
+                   title: #{inspect(title)} do
+                   field :visit_id, {:id, :visit}, label: "Visit"
+                   field :clinic_id, :id, label: "Clinic"
+                   field :hidden, :string, ei: :blocked
+                   field :contact, :contact, label: "Contact"
+                   field :patient_id, :id, subject: :patient, label: "Patient"
+                   field :patient_name, :string, personal: :patient_id, ei: :allowed,
+                     label: "Patient's name"
+                 end
+               """) == [
+                 "P9: read model :payments has title: #{inspect(title)}, which #{why}; a " <>
+                   "document's title is shown wherever another document refers to it, so it " <>
+                   "is a field that leaves as it is, one plain value of no one's personal data"
+               ]
+      end
+    end
+
+    test "a date that is not one plain date" do
+      for {date, why} <- [
+            {:nothing, "names no field of the read model"},
+            {:hidden_on, "names a field that does not leave"},
+            {:born_on, "names a field that does not leave"},
+            {:contact, "names a field that is not one value"},
+            {:clinic_id, "names a field that is not a :date or a :timestamp"},
+            {:seen_on, "names a field that leaves as a pseudonym"}
+          ] do
+        assert p9("LinksDocumentDate" <> Macro.camelize(Atom.to_string(date)), dated(date)) == [
+                 "P9: read model :payments has date: #{inspect(date)}, which #{why}; a " <>
+                   "document's date is a field that leaves as it is, one :date or :timestamp, " <>
+                   "and one of someone's personal data leaves with ei: :allowed"
+               ]
+      end
+    end
+
+    test "control: a date through a domain value, a timestamp, and a personal one that leaves" do
+      for date <- [:settled_on, :paid_at, :met_on] do
+        assert p9("LinksDocumentDate" <> Macro.camelize(Atom.to_string(date)), dated(date)) == []
+      end
+    end
+
+    defp dated(date) do
+      """
+        read_model :payments, "Payments", projects: :payment_recorded,
+          table: "clinic_payments", key: :visit_id, ei: :document, date: #{inspect(date)} do
+          field :visit_id, {:id, :visit}, label: "Visit"
+          field :clinic_id, :id, label: "Clinic"
+          field :hidden_on, :date, ei: :blocked
+          field :contact, :contact, label: "Contact"
+          field :patient_id, :id, subject: :patient, label: "Patient"
+          field :born_on, :date, personal: :patient_id, label: "Born on"
+          field :met_on, :date, personal: :patient_id, ei: :allowed, label: "Met on"
+          field :seen_on, :date, subject: :patient, label: "Seen on"
+          field :settled_on, :settled_on, optional: true, label: "Settled on"
+          field :paid_at, :timestamp, label: "Paid at"
+        end
+      """
+    end
+
+    test "a field a document sends without a label" do
+      assert p9("LinksDocumentLabel", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document, title: :visit_id do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id
+                 field :note, :string, ei: :blocked
+                 field :fee, :fee
+               end
+             """) == [
+               "P9: read model :payments, field :clinic_id leaves in a document and has no " <>
+                 "label:, which EHOS shows beside its value; give it one",
+               # Its value's label is the export document's alone: a page shows the field's.
+               "P9: read model :payments, field :fee leaves in a document and has no " <>
+                 "label:, which EHOS shows beside its value; give it one"
+             ]
+    end
+
+    test "two document views keyed by one referent" do
+      module = EhosContract.Fixtures.LinksDocumentTwice
+
+      assert p9("LinksDocumentTwice", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id, ei: :document do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+               end
+             """) == [
+               "P9: read model :visits of #{inspect(module)}, ei: :document, is keyed by " <>
+                 ":visit, as read model :payments of #{inspect(module)}, ei: :document, is; a " <>
+                 "reference to :visit would have two titles, so key one of them otherwise or " <>
+                 "leave its ei: out"
+             ]
+    end
+
+    test "control: a document view with its table, its title and its labels" do
+      assert p9("LinksDocumentRight", """
+               read_model :payments, "Payments", projects: :payment_recorded,
+                 table: "clinic_payments", key: :visit_id, ei: :document, title: :visit_id do
+                 field :visit_id, {:id, :visit}, label: "Visit"
+                 field :clinic_id, :id, label: "Clinic"
+                 field :note, :string, ei: :blocked
+                 field :amount, :money, label: "Amount"
+               end
+
+               read_model :visits, "Visits", projects: :payment_recorded,
+                 table: "clinic_visits", key: :visit_id do
+                 field :visit_id, {:id, :visit}
+               end
+             """) == []
     end
   end
 

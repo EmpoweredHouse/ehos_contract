@@ -31,6 +31,9 @@ field :customer_phone, :string, personal: :customer_id
 - The identifier is a required `:id` field of the same struct, with `subject:`. It is not personal
   itself ([`F5`](refusals.md#refusals-f)).
 - The domain declares the subject ([`X3`](refusals.md#refusals-x)).
+- `subject:` goes on the identifier itself, or on a list of identifiers. On a field whose value is
+  made of fields it has no effect. The compiler refuses it there, in a contract and in a domain
+  value. Put it on the field of that value that identifies the subject.
 
 <a id="personal-data-in-a-value"></a>
 
@@ -174,6 +177,11 @@ An erasure also does not reach these copies:
   erasure continues. A `--reset` rebuilds the read model, and the replay forgets. After a
   `--skip`, the runner calls `forget/2` again when it reaches the erasure:
   [Move a subscription past an event that fails](subscriptions.md#move-a-subscription-past-an-event-that-fails).
+- A read model marked with `ei:` leaves for EHOS's reader. When a row leaves its table, the engine
+  keeps the key of the row for at least 14 days. A later read by the reader deletes it. Such a key can
+  be the id of the subject. When a team takes the mark away, or drops the table, the keys stay.
+  A migration that calls `EhosContract.Migrations.unrecord_changes/2` deletes them. Call it before you
+  drop the table: [What of a read model leaves for EHOS's reader?](export.md).
 - An effect that already sent personal data to an external system, such as a text message gateway,
   cannot take it back.
 
@@ -354,5 +362,7 @@ Before you split a person into two subjects, read these rules:
 - [What are actors, values, entities and external systems?](domain-data.md): the other declarations
   of a domain.
 - [Write a read model and its query](read-models.md): a read model, and its `forget/2`.
+- [What of a read model leaves for EHOS's reader?](export.md): which personal fields and ids leave,
+  and as what.
 - [The compile refusals](refusals.md#refusals-f): each refusal of a field, personal fields
   included.

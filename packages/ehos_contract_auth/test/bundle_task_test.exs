@@ -418,8 +418,10 @@ defmodule EhosContract.Auth.BundleTaskTest do
       assert File.ls!(Path.join(out, "graph")) |> Enum.sort() ==
                ["contract.shop.orders.json", "domain.#{inspect(ShopDomain)}.json"]
 
-      assert File.read!(Path.join(out, "graph/contract.shop.orders.json")) ==
-               Graph.Document.encode(Graph.Document.contract(ShopOrders), pretty: true) <> "\n"
+      # On one line: EHOS bounds each graph document at 1 MiB of its bytes.
+      graph = File.read!(Path.join(out, "graph/contract.shop.orders.json"))
+      assert graph == Graph.Document.encode(Graph.Document.contract(ShopOrders)) <> "\n"
+      refute graph |> String.trim_trailing("\n") |> String.contains?("\n")
 
       assert File.read!(Path.join(out, @assistant)) ==
                Assistant.Document.encode(Assistant.Document.build([ShopOrders], []), pretty: true) <>

@@ -55,4 +55,5 @@ One field of a state, a command, an event or a read model's row.
 | `default` | `any` |  |  | The initial value; only in a state. |
 | `issued_by` | `atom` |  |  | The domain external that gives this value, e.g. a number another system assigns. |
 | `supplied_by` | `:host` |  |  | Who gives this field's value instead of the caller: `:host`, through `EhosContract.Supplier`, for a value a decision depends on that a request could otherwise forge. Only on a command's field, or a recorded event's (F10). |
+| `ei` | `:blocked \| :allowed \| :ehos_person` |  |  | What of a read model's row field leaves for EHOS's reader: `:blocked`, nothing; `:allowed`, the value as it is, though it is personal or free text; `:ehos_person`, the value as a pseudonym of an EHOS person, for a field that holds an EHOS person's `sub`. Only on a read model's row field (F11). Moves no version. |
 

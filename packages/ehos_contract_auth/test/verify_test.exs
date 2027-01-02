@@ -252,6 +252,75 @@ defmodule EhosContract.Auth.VerifyTest do
     end
   end
 
+  describe "EHOS's reader, the recipient (#808)" do
+    @export %{
+      "ehos_subject_kind" => "recipient",
+      "sub" => "recipient-1",
+      "cap" => ["ehos_export"],
+      "scp" => %{"ehos_export" => %{"view" => ["clinic_payments"]}},
+      "client_id" => "recipient:0c4f3e4a-7b1d-4c55-9a3e-1f0f5b9b2d11",
+      "act" => %{"sub" => "ei"}
+    }
+
+    test "holds the export alone, scoped to its views", %{pair: pair, keys: keys} do
+      assert {:ok, %Actor{} = actor} = Auth.verify(credential(pair, @export), keys: keys)
+      assert actor.subject == "recipient-1"
+      assert actor.capabilities == MapSet.new(["ehos_export"])
+      assert actor.scopes == %{"ehos_export" => %{"view" => ["clinic_payments"]}}
+      assert actor.client_id == "recipient:0c4f3e4a-7b1d-4c55-9a3e-1f0f5b9b2d11"
+      assert actor.act == %{"sub" => "ei"}
+    end
+
+    test "a recipient in any other form is refused", %{pair: pair, keys: keys} do
+      for claims <- [
+            %{"cap" => []},
+            %{"cap" => ["ehos_export", "clinic.record_payment"]},
+            %{"cap" => ["clinic.record_payment"]},
+            %{"scp" => %{}},
+            %{"scp" => %{"ehos_export" => %{"view" => []}}},
+            %{"scp" => %{"ehos_export" => %{"view" => [""]}}},
+            %{"scp" => %{"ehos_export" => %{"view" => ["a"], "kind" => ["rows"]}}},
+            %{"scp" => %{"ehos_export" => %{"table" => ["a"]}}},
+            %{"scp" => %{"ehos_export" => %{"view" => ["a"]}, "clinic.x" => %{"id" => ["1"]}}}
+          ] do
+        token = credential(pair, Map.merge(@export, claims))
+        assert Auth.verify(token, keys: keys) == {:error, :bad_recipient}, inspect(claims)
+      end
+
+      token = credential(pair, @export, drop: ["scp"])
+      assert Auth.verify(token, keys: keys) == {:error, :bad_recipient}
+
+      # A claim of another shape is refused before, as for every credential.
+      claims = Map.put(@export, "scp", %{"ehos_export" => %{"view" => [7]}})
+      assert Auth.verify(credential(pair, claims), keys: keys) == {:error, :bad_signature}
+    end
+
+    test "nobody else holds the export", %{pair: pair, keys: keys} do
+      for kind <- [nil, "person", "workload", "Recipient"] do
+        claims = Map.put(@export, "ehos_subject_kind", kind)
+        assert Auth.verify(credential(pair, claims), keys: keys) == {:error, :bad_recipient}
+
+        claims = Map.merge(claims, %{"cap" => ["clinic.record_payment", "ehos_export"]})
+        assert Auth.verify(credential(pair, claims), keys: keys) == {:error, :bad_recipient}
+      end
+
+      token = credential(pair, @export, drop: ["ehos_subject_kind"])
+      assert Auth.verify(token, keys: keys) == {:error, :bad_recipient}
+    end
+
+    test "control: a person's credential that names a subject kind is a person's",
+         %{pair: pair, keys: keys} do
+      claims = %{"ehos_subject_kind" => "person", "cap" => ["clinic.record_payment"]}
+      assert {:ok, %Actor{}} = Auth.verify(credential(pair, claims), keys: keys)
+    end
+
+    test "the refusal comes after the signature and the claims every credential has",
+         %{pair: pair, keys: keys} do
+      expired = Map.merge(@export, %{"cap" => [], "exp" => DateTime.to_unix(Clock.now()) - 1})
+      assert Auth.verify(credential(pair, expired), keys: keys) == {:error, :expired}
+    end
+  end
+
   test "a credential signed by the previous key verifies while the JWKS publishes both",
        %{pair: previous, ehos: ehos, keys: keys} do
     current = key_pair()

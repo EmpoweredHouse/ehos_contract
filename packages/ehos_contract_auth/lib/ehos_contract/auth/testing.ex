@@ -115,8 +115,8 @@ defmodule EhosContract.Auth.Testing do
   @key {__MODULE__, :key}
 
   @doc """
-  Imports `credential/3`, `sign_in/3`, `sign_out/1`, `assert_every_entry_refuses/3`,
-  `stub_people/1`, `stub_grants/1` and `stub_mail/1`.
+  Imports `credential/3`, `recipient_credential/2`, `sign_in/3`, `sign_out/1`,
+  `assert_every_entry_refuses/3`, `stub_people/1`, `stub_grants/1` and `stub_mail/1`.
   """
   defmacro __using__(_opts) do
     quote do
@@ -148,6 +148,34 @@ defmodule EhosContract.Auth.Testing do
       |> maybe_put("act", opts[:act])
 
     {token, _expires_at} = signed(subject, capabilities, scopes, opts, claims)
+    token
+  end
+
+  @doc """
+  The credential EHOS's reader presents to read `views` of the application's read
+  models, as EHOS issues it: `ehos_subject_kind: "recipient"`, the export's capability
+  alone, and `views` as its scope. A test of the export's door, or of a host's own route,
+  uses it to show what the reader may and may not reach.
+
+      token = recipient_credential(["clinic_payments"])
+
+  `opts`: `subject:`, the recipient's principal (`"recipient-1"` by default), and
+  `keys:`, as `credential/4` takes them.
+  """
+  @spec recipient_credential([String.t()], keyword()) :: String.t()
+  def recipient_credential(views, opts \\ []) do
+    export = EhosContract.EiExport.capability()
+    subject = Keyword.get(opts, :subject, "recipient-1")
+
+    claims = %{
+      "ehos_subject_kind" => "recipient",
+      "client_id" => "recipient:" <> Ecto.UUID.generate(),
+      "act" => %{"sub" => "ei"}
+    }
+
+    {token, _expires_at} =
+      signed(subject, [export], %{export => %{"view" => views}}, opts, claims)
+
     token
   end
 

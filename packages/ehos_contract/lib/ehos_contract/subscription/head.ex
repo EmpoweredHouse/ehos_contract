@@ -3,7 +3,8 @@ defmodule EhosContract.Subscription.Head do
   # reads the head of the log and every subscription's row, with two plain SELECTs
   # outside any transaction and without logging, and wakes only the runners that have
   # something to do. An idle runner therefore starts no transaction: a step takes its
-  # row `FOR UPDATE SKIP LOCKED`, and that lock writes the row even when nothing is new.
+  # row `FOR NO KEY UPDATE SKIP LOCKED`, and that lock writes the row even when nothing
+  # is new.
   #
   # A runner is woken when its row is behind the head (`Subscription.due?/2`) and the
   # head or the row changed since this process last woke it. The second condition is

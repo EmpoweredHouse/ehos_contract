@@ -25,6 +25,7 @@ A value type: one built-in type with an optional unit, or a set of fields.
 |------|------|----------|---------|------|
 | `unit` | `atom` |  |  | What a number counts, e.g. `:cents`. |
 | `code` | `boolean` |  | `false` | Whether the value is a code, not text a person typed: a value that is text and whose invariants pin its form, e.g. a tax number. A field of it is not free text to `free-text-not-personal`. |
+| `ei` | `:blocked` |  |  | `:blocked`: no field of a read model's row of this value, or of a value resting on it, leaves for EHOS's reader, whatever the field says. Moves no version. |
 | `label` | `String.t` |  |  | What the business calls it. |
 | `context` | `atom` |  |  | The context the value belongs to. |
 | `source` | `String.t` |  |  | Where the value comes from in the material. |

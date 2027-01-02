@@ -5,8 +5,9 @@ defmodule EhosContract.Subscription do
   # Its row in `ehos_contract_subscriptions` holds the position of the last event it
   # applied.
   #
-  # **One step is one transaction.** It takes the row `FOR UPDATE SKIP LOCKED`, so a
-  # second runner, on this node or another, gets nothing instead of the same batch;
+  # **One step is one transaction.** It takes the row `FOR NO KEY UPDATE SKIP LOCKED`,
+  # so a second runner, on this node or another, gets nothing instead of the same batch,
+  # while a reader that holds the row `FOR KEY SHARE` (`state/3`) does not hold it off;
   # reads the next events of the consumer's types after the position; applies them;
   # and advances the position in the same transaction, so a batch is applied exactly
   # once. A batch is 500 events for a read model and 1 for a policy, because a policy
@@ -30,12 +31,22 @@ defmodule EhosContract.Subscription do
   #
   # **Rebuild.** A read model whose declaration changed — its version is the digest of
   # the declaration and of every event it takes — is `stale` from the next
-  # registration, and goes on taking events until it is rebuilt. `rebuild/2` empties it through its `reset/0` and replays the log: one
-  # delivered `:at_least_once` starts again from position 0; one delivered
-  # `:in_transaction` is marked `rebuilding` under the append lock, so dispatch stops
-  # projecting it, is caught up by steps, and goes back to `running` under the append
-  # lock again, once nothing is left to read. A read model without `reset/0` cannot be
-  # rebuilt and stays `stale`.
+  # registration, and goes on taking events until it is rebuilt. `rebuild/2` empties it
+  # through its `reset/0` and replays the log, `rebuilding` until it reaches the head:
+  # one delivered `:at_least_once` starts again from position 0 and goes back to
+  # `running` at the head; one delivered `:in_transaction` is marked `rebuilding` under
+  # the append lock, so dispatch stops projecting it, is caught up by steps, and goes
+  # back to `running` under the append lock again, once nothing is left to read. A read
+  # model without `reset/0` cannot be rebuilt and stays `stale`. So a read model is
+  # `running` only when it holds every event of its types up to its position, which is
+  # what `state/3` answers and the export of read models relies on (#808).
+  #
+  # **A row of another code version is not this node's to step** (#808). In a rolling
+  # deploy an old node would project into the table a new node has just reset, and a new
+  # one into a table the old code is rebuilding. Such a row is skipped until a boot
+  # registers it `stale` or a person resets it; `state/3` answers `:stale` for it
+  # meanwhile. A `stale` row is stepped by any node, as before: it already says it is
+  # not what the code declares.
   #
   # **Where a new consumer starts.** What is in the log when a consumer is first
   # registered is history, and nothing new reacts to history by itself. A new policy
@@ -45,9 +56,10 @@ defmodule EhosContract.Subscription do
   # steers none of them, and a timer of theirs that came due before the deploy is
   # dropped (`EhosContract.ProcessManager.reconcile!/2`). A deploy onto a year of
   # history therefore issues nothing for that year. An ordered read model starts at
-  # position 0 and takes the whole log, since projecting history is what it is for. An
-  # inline read model starts at the head, since dispatch has been projecting it all
-  # along; one added to a log that already has its events is rebuilt by hand.
+  # position 0 and takes the whole log, since projecting history is what it is for, and
+  # is `rebuilding` until it reaches the head. An inline read model starts at the head,
+  # since dispatch has been projecting it all along; one added to a log that already has
+  # events of its types is `stale`, and boot rebuilds it when it has `reset/0` (#808).
   #
   # Reacting to history is a person's decision: `rebuild/2` of a policy moves it back
   # to position 0, and it reacts to every event from there, with the keys derived from
@@ -56,7 +68,8 @@ defmodule EhosContract.Subscription do
 
   import Ecto.Query
 
-  alias EhosContract.{Bus, Consumer, Implementations, Model, ProcessManager, Relay, Store}
+  alias EhosContract.{Bus, Consumer, Implementations, Model, Personal, ProcessManager, Relay}
+  alias EhosContract.Store
   alias EhosContract.SubscriptionRecord
   alias EhosContract.Subscription.Runner
 
@@ -86,10 +99,15 @@ defmodule EhosContract.Subscription do
   @doc """
   Writes a row for every consumer in `consumers` that has none, and marks a read
   model whose version changed `stale` — a policy has nothing to rebuild, so its row
-  just takes the new version. Returns the rows as they are now.
+  just takes the new version. A new read model delivered in the transaction is
+  `stale` when the log already holds an event it projects, unless `projected: true`
+  says dispatch projected every event in the log into it, as it does into a read
+  model with no row while no boot registers one. Returns the rows as they are now.
   """
-  @spec register!(module(), [Implementations.consumer()]) :: [SubscriptionRecord.t()]
-  def register!(repo, consumers \\ Implementations.subscribed()) do
+  @spec register!(module(), [Implementations.consumer()], keyword()) :: [SubscriptionRecord.t()]
+  def register!(repo, consumers \\ Implementations.subscribed(), opts \\ []) do
+    projected? = Keyword.get(opts, :projected, false)
+
     for consumer <- consumers do
       case repo.get(SubscriptionRecord, consumer.key) do
         nil ->
@@ -100,7 +118,7 @@ defmodule EhosContract.Subscription do
               mode: mode(consumer),
               version: consumer.version,
               position: start(repo, consumer),
-              status: first_status(consumer),
+              status: first_status(repo, consumer, projected?),
               updated_at: DateTime.utc_now()
             },
             on_conflict: :nothing
@@ -111,8 +129,14 @@ defmodule EhosContract.Subscription do
         %{version: version} = row when version == consumer.version ->
           row
 
+        # A read model of another version is rebuilt with the new code, also one whose
+        # replay a deploy interrupts: going on from where the old code stopped, it would
+        # miss what the new code takes before that position (#808).
+        row when consumer.kind == :read_model ->
+          repo.update!(SubscriptionRecord.changeset(row, %{status: "stale", resume_status: nil}))
+
         %{status: status} = row
-        when consumer.kind in [:read_model, :process_manager] and status != "rebuilding" ->
+        when consumer.kind == :process_manager and status != "rebuilding" ->
           repo.update!(SubscriptionRecord.changeset(row, %{status: "stale", resume_status: nil}))
 
         row ->
@@ -134,9 +158,27 @@ defmodule EhosContract.Subscription do
   defp start(_repo, _ordered), do: 0
 
   # A new process manager learns the runs already in the log by a replay, so it steers
-  # none of them: a deploy onto a year of history issues nothing for that year.
-  defp first_status(%{kind: :process_manager}), do: "rebuilding"
-  defp first_status(_consumer), do: "running"
+  # none of them: a deploy onto a year of history issues nothing for that year. A new
+  # ordered read model holds part of the log until its replay reaches the head, and says
+  # so. A new inline read model starts at the head, which is all of the log only when the
+  # log holds no event it projects (#808).
+  defp first_status(_repo, %{kind: :process_manager}, _projected?), do: "rebuilding"
+
+  defp first_status(_repo, %{kind: :read_model, delivery: :at_least_once}, _projected?),
+    do: "rebuilding"
+
+  defp first_status(repo, %{kind: :read_model} = consumer, false),
+    do: if(history?(repo, consumer), do: "stale", else: "running")
+
+  defp first_status(_repo, _consumer, _projected?), do: "running"
+
+  # Whether the log holds an event of a type the read model projects. The erasure it
+  # takes to forget is not one: a log with erasures and nothing else of its types leaves
+  # it empty and complete.
+  defp history?(repo, consumer) do
+    types = consumer.callbacks |> Map.keys() |> List.delete(Personal.erased_type())
+    repo.exists?(from(e in EhosContract.Event, where: e.type in ^types), log: false)
+  end
 
   @doc """
   One step of `consumer` (see the moduledoc): `:held` when another runner holds its
@@ -212,16 +254,19 @@ defmodule EhosContract.Subscription do
         repo,
         fn ->
           case take(repo, consumer.key, fed(consumer)) do
-            nil -> held_or_idle(repo, consumer)
-            row -> apply_next(repo, consumer, row)
+            nil ->
+              held_or_idle(repo, consumer)
+
+            row ->
+              if other_version?(consumer, row), do: :idle, else: apply_next(repo, consumer, row)
           end
         end,
         log: false
       )
 
     case result do
-      {:ok, :at_head} ->
-        caught_up!(repo, consumer)
+      {:ok, {:at_head, position}} ->
+        caught_up!(repo, consumer, position)
 
       # A relay's batch went one event at a time: what passed is committed, and the
       # event that raised is recorded as a failure of its own.
@@ -240,6 +285,13 @@ defmodule EhosContract.Subscription do
         {:failed, position}
     end
   end
+
+  # A read model's row that another code version registered or rebuilt (see the
+  # moduledoc). A `stale` one is fed whatever its version: it says what it is.
+  defp other_version?(%{kind: :read_model, version: version}, %{status: status} = row),
+    do: status != "stale" and row.version != version
+
+  defp other_version?(_consumer, _row), do: false
 
   # A row that `take/3` skipped because another runner holds it, here or on another
   # node, is `:held`, and the runner tries again after a pause: that runner's step may
@@ -301,7 +353,7 @@ defmodule EhosContract.Subscription do
 
     case fenced(Store.read_all(repo, row.position, batch, types), row) do
       [] when row.status == "rebuilding" ->
-        :at_head
+        {:at_head, row.position}
 
       [] ->
         :idle
@@ -420,7 +472,7 @@ defmodule EhosContract.Subscription do
 
   # A process manager at the head of its replay: back to `running`, with every
   # pending timer scheduled again. Dispatch never feeds it, so no append lock.
-  defp caught_up!(repo, %{kind: :process_manager} = consumer) do
+  defp caught_up!(repo, %{kind: :process_manager} = consumer, _position) do
     {:ok, step} =
       repo.transaction(fn ->
         case take(repo, consumer.key, ["rebuilding"], :wait) do
@@ -437,13 +489,43 @@ defmodule EhosContract.Subscription do
     step
   end
 
+  # An ordered read model at the head of its replay: `running`, so its state says it
+  # holds the log (#808). The step found no event after `position`, so one appended
+  # since is lag, as it is for any running read model, and steady writes do not keep it
+  # `rebuilding`. Dispatch never projects it, so no append lock and no tail. A reset
+  # since the step set its position back, and the next step replays from there.
+  defp caught_up!(repo, %{kind: :read_model, delivery: :at_least_once} = consumer, position) do
+    {:ok, step} =
+      repo.transaction(fn ->
+        case take(repo, consumer.key, ["rebuilding"], :wait) do
+          nil ->
+            :idle
+
+          row ->
+            cond do
+              other_version?(consumer, row) ->
+                :idle
+
+              row.position != position ->
+                {:applied, 0, row.position}
+
+              true ->
+                repo.update!(SubscriptionRecord.changeset(row, %{status: "running"}))
+                {:applied, 0, row.position}
+            end
+        end
+      end)
+
+    step
+  end
+
   # A rebuilding inline read model at the head: back to `running` under the append
   # lock, after whatever was appended since the last read, so dispatch projects the
   # next event and no event falls between the runner and dispatch. Its own
   # transaction, taking the append lock before the row's — the order dispatch and
   # `rebuild/2` take them in; holding the row from the step first could deadlock with
   # a rebuild.
-  defp caught_up!(repo, consumer) do
+  defp caught_up!(repo, consumer, _position) do
     result =
       repo.transaction(fn ->
         :ok = Store.lock(repo)
@@ -548,9 +630,10 @@ defmodule EhosContract.Subscription do
                 %{kind: kind} when kind in [:policy, :relay] ->
                   "running"
 
+                # Until its replay reaches the head (#808).
                 _ordered ->
                   :ok = consumer.module.reset()
-                  "running"
+                  "rebuilding"
               end
 
             repo.update!(
@@ -611,6 +694,44 @@ defmodule EhosContract.Subscription do
       else: {:error, :not_registered}
   end
 
+  @typedoc "What a read model holds, as `EhosContract.read_model_state/1` answers."
+  @type state :: :ready | :rebuilding | :stale | :failing
+
+  @doc """
+  What `consumer`'s read model holds, and its row: `:ready` when it is `running` with the
+  version the code declares; `:rebuilding`, `:stale` or `:failing` as its status says;
+  `:stale` for a row of another version. With no row, `:ready` for a read model delivered
+  `:in_transaction`, which dispatch projects without one and `rebuild/2` cannot reset,
+  and `:rebuilding` for an ordered one, which no runner has read into.
+
+  `lock: :key_share` takes the row `FOR KEY SHARE` in the caller's transaction:
+  `rebuild/2` takes it `FOR UPDATE` before it resets, so no reset can run under the
+  caller until its transaction ends, and a caller that waited for one reads the
+  status it left. The steps of a runner take `FOR NO KEY UPDATE`, which does not wait.
+  """
+  @spec state(module(), Implementations.consumer(), keyword()) ::
+          {state(), SubscriptionRecord.t() | nil}
+  def state(repo, %{kind: :read_model} = consumer, opts \\ []) do
+    query = from(s in SubscriptionRecord, where: s.name == ^consumer.key)
+
+    query =
+      case Keyword.get(opts, :lock) do
+        nil -> query
+        :key_share -> lock(query, "FOR KEY SHARE")
+      end
+
+    row = repo.one(query, log: false)
+    {state_of(consumer, row), row}
+  end
+
+  defp state_of(%{delivery: :in_transaction}, nil), do: :ready
+  defp state_of(_ordered, nil), do: :rebuilding
+  defp state_of(%{version: version}, %{version: other}) when other != version, do: :stale
+  defp state_of(_consumer, %{status: "running"}), do: :ready
+  defp state_of(_consumer, %{status: "rebuilding"}), do: :rebuilding
+  defp state_of(_consumer, %{status: "stale"}), do: :stale
+  defp state_of(_consumer, %{status: "failing"}), do: :failing
+
   @doc "Every subscription row, by name."
   @spec all(module()) :: [SubscriptionRecord.t()]
   def all(repo), do: repo.all(from(s in SubscriptionRecord, order_by: s.name))
@@ -620,7 +741,9 @@ defmodule EhosContract.Subscription do
 
     # Silent as the rest of a step: an idle one is this query and nothing else (#635).
     case mode do
-      :skip -> repo.one(lock(query, "FOR UPDATE SKIP LOCKED"), log: false)
+      # No update of a row changes its key, so the weaker lock excludes every other step
+      # and every rebuild, and lets a page of an export read the row meanwhile (#808).
+      :skip -> repo.one(lock(query, "FOR NO KEY UPDATE SKIP LOCKED"), log: false)
       :wait -> repo.one(lock(query, "FOR UPDATE"), log: false)
     end
   end

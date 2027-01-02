@@ -34,8 +34,10 @@ defmodule EhosContract.MigrationsTest do
     ehos_contract_events
     ehos_contract_inbox
     ehos_contract_process_managers
+    ehos_contract_removed_keys
     ehos_contract_subject_keys
     ehos_contract_subscriptions
+    ehos_contract_view_records
   )
 
   @functions ~w(
@@ -43,6 +45,19 @@ defmodule EhosContract.MigrationsTest do
     ehos_contract_events_notify
     ehos_contract_events_refuse_change
     ehos_contract_events_take_append_lock
+    ehos_contract_view_changed
+    ehos_contract_view_removed
+    ehos_contract_view_restart
+    ehos_contract_view_truncated
+  )
+
+  # What V09 adds, which a database below it does not have.
+  @record_tables ~w(ehos_contract_removed_keys ehos_contract_view_records)
+  @record_functions ~w(
+    ehos_contract_view_changed
+    ehos_contract_view_removed
+    ehos_contract_view_restart
+    ehos_contract_view_truncated
   )
 
   setup do
@@ -109,11 +124,25 @@ defmodule EhosContract.MigrationsTest do
     |> renamed()
   end
 
-  test "V01 creates the whole store, V02 adds what a decision read, V03 drops a contract's run, V04 adds the words' digest, V05 the status a subscription failed in, V06 the wake at commit, V07 the name, V08 the client" do
+  test "V01 creates the whole store, V02 adds what a decision read, V03 drops a contract's run, V04 adds the words' digest, V05 the status a subscription failed in, V06 the wake at commit, V07 the name, V08 the client, V09 the record of changes" do
     assert EhosContract.Migrations.initial_version() == 1
-    assert EhosContract.Migrations.current_version() == 8
-    assert version() == "8"
-    assert oldest() == "7", "V08 only adds, so a release of version 7 runs on it"
+    assert EhosContract.Migrations.current_version() == 9
+    assert version() == "9"
+    assert oldest() == "7", "V08 and V09 only add, so a release of version 7 runs on them"
+
+    # The record of changes of a read model that leaves: the keys that left a table, and
+    # each table's row.
+    assert column("""
+           SELECT column_name || ' ' || data_type FROM information_schema.columns
+           WHERE table_name IN ('ehos_contract_removed_keys', 'ehos_contract_view_records')
+           """) == [
+             "begins_at timestamp with time zone",
+             "key jsonb",
+             "last_read_at timestamp with time zone",
+             "removed_at timestamp with time zone",
+             "view_table text",
+             "view_table text"
+           ]
 
     # Issue #768: a command's row names the client and who acted, both nullable.
     assert Repo.query!("""
@@ -200,7 +229,7 @@ defmodule EhosContract.MigrationsTest do
 
     migrate(:up, all: true)
 
-    assert version() == "8"
+    assert version() == "9"
     assert tables() == @tables
     assert functions() == @functions
   end
@@ -281,8 +310,8 @@ defmodule EhosContract.MigrationsTest do
 
     assert version() == "6"
     assert p() == "eh_os_contract"
-    assert tables() == @tables
-    assert functions() == @functions
+    assert tables() == @tables -- @record_tables
+    assert functions() == @functions -- @record_functions
 
     # Issue #635: V06 takes its trigger and its function back, and nothing else.
     migrate(:down, to: @upgrade_to_v6)
@@ -348,11 +377,11 @@ defmodule EhosContract.MigrationsTest do
 
     assert version() == "1"
     refute inputs?()
-    assert tables() == @tables
+    assert tables() == @tables -- @record_tables
 
     migrate(:up, all: true)
 
-    assert version() == "8"
+    assert version() == "9"
     assert oldest() == "7"
     assert inputs?()
     assert runs_columns() == %{events: [], commands: []}
@@ -403,7 +432,7 @@ defmodule EhosContract.MigrationsTest do
 
     migrate(:up, all: true)
 
-    assert version() == "8"
+    assert version() == "9"
     assert tables() == @tables
     assert functions() == @functions
 
@@ -447,7 +476,7 @@ defmodule EhosContract.MigrationsTest do
   @host_version 99_990_101_000_000
 
   test "a database recording a version this release does not know is refused, both ways" do
-    Repo.query!("COMMENT ON TABLE #{p()}_events IS '9'")
+    Repo.query!("COMMENT ON TABLE #{p()}_events IS '10'")
 
     Repo.query!(
       "INSERT INTO schema_migrations (version, inserted_at) VALUES ($1, now())",
@@ -460,7 +489,7 @@ defmodule EhosContract.MigrationsTest do
       Repo.query!("COMMENT ON TABLE #{p()}_events IS '#{current}'")
     end)
 
-    refused = ~r/records version 9, and this release of ehos_contract knows versions up to/
+    refused = ~r/records version 10, and this release of ehos_contract knows versions up to/
 
     assert_raise ArgumentError, refused, fn ->
       Ecto.Migrator.down(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
@@ -474,7 +503,7 @@ defmodule EhosContract.MigrationsTest do
 
     # Nothing ran: the tables are there, and the database still says what it said.
     assert tables() == @tables
-    assert version() == "9"
+    assert version() == "10"
   end
 
   # Issue #774: what a host or a tool wrote there is not taken for a version, either way.
@@ -511,17 +540,17 @@ defmodule EhosContract.MigrationsTest do
     Repo.query!("ALTER TABLE #{p()}_events ADD COLUMN instance_id text")
     on_exit(fn -> Repo.query!("ALTER TABLE #{p()}_events DROP COLUMN instance_id") end)
 
-    assert_raise ArgumentError, ~r/records version 8, and it was migrated before 0\.3\.0/, fn ->
+    assert_raise ArgumentError, ~r/records version 9, and it was migrated before 0\.3\.0/, fn ->
       Ecto.Migrator.up(Repo, @host_version, EhosContract.MigrationsTest.Host, log: false)
     end
 
-    assert version() == "8"
+    assert version() == "9"
   end
 
   test "a version this release does not have is refused as a target" do
     assert_raise ArgumentError,
-                 ~r/and 9 is not one of them: a migration calling it is of a newer release/,
-                 fn -> EhosContract.Migrations.up(version: 9) end
+                 ~r/and 10 is not one of them: a migration calling it is of a newer release/,
+                 fn -> EhosContract.Migrations.up(version: 10) end
 
     # Issue #776: below the first version is a mistake, not a newer release.
     assert_raise ArgumentError,

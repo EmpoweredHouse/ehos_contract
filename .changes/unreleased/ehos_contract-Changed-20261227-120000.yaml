@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Changed
+body: '`subject:` on a field whose value is made of fields does not compile, and neither does it on a list of such values. The rule holds for a field of a contract (X3) and of a domain value (F5). It marked none of those fields, although its author could think that it did. Put `subject:` on the field of that value that identifies the subject. The export does not serve a read model where such a field leaves, also when the application compiles without the check. The move changes declarations. A read model or a process manager that has the field, or that takes an event with it, is stale until it is rebuilt. When the field of the value gains `subject:`, each event that holds the value changes: `mix ehos_contract.schema` has to record it again. Each publication that carries the value needs a new version.'
+time: 2026-12-27T12:00:00.000000+01:00
+custom:
+    Breaking: "Yes"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

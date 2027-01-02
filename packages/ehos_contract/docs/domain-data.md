@@ -455,6 +455,8 @@ end
 - [How is a call authorized?](authorization.md): how a credential becomes an actor.
 - [Narrow a call to the values of a grant](scope.md): how a scope is checked.
 - [What is a reaction?](reactions.md): the effects that call an external system.
+- [What of a read model leaves for EHOS's reader?](export.md): a value's and an entity's marks for
+  EHOS's reader.
 - [The compile refusals](refusals.md#refusals-d): each refusal of a domain, and of a contract
   against its domain ([`X`](refusals.md#refusals-x)).
 - [The rules of the check](rules.md): each warning and notice of `mix ehos_contract.check`.

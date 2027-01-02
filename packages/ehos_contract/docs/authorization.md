@@ -89,6 +89,9 @@ them.
   capability for each command, query and recorded event that a human actor can use. `<domain>` is the
   `name:` of the domain. The example has `authorization_example.assign_pick_list`,
   `authorization_example.open_pick_lists_for_warehouse` and `authorization_example.shelf_found_empty`.
+  One capability has no declaration: `ehos_export`, which only the reader of EHOS holds, to read the
+  read models that the application exports (`EhosContract.EiExport`). It has no dot, so no derived
+  name can be equal to it, and no role grants it.
 - A *role* is the name of one human actor: `<domain>.<actor>`. The example has
   `authorization_example.lead` and `authorization_example.picker`. A role grants the capability of
   each declaration whose `by:` or `recorded_by:` names the actor.

@@ -569,6 +569,39 @@ defmodule EhosContract.DomainRulesTest do
                "field :name is personal to :note, which is not an :id field declaring a subject"
     end
 
+    test "a value's field made of fields takes no subject, through an alias and a list" do
+      message =
+        refused("SubjectOnFields", """
+          subject :patient, "Patient"
+
+          value :contact do
+            field :patient_id, :id, subject: :patient
+          end
+
+          value :contacts, {:list, :contact_ref}
+          value :contact_ref, :contact
+          value :patient_ref, :id
+          value :patient_refs, {:list, :patient_ref}
+
+          value :visit do
+            field :contact, :contact, subject: :patient
+            field :others, {:list, :contacts}, subject: :patient
+            field :patients, :patient_refs, subject: :patient
+          end
+        """)
+
+      for name <- [:contact, :others] do
+        assert message =~
+                 "F5: value :visit, field #{inspect(name)} has subject: :patient, and its value " <>
+                   ":contact is made of fields, each with its own marks, so this one marks none " <>
+                   "of them; put subject: on the field of :contact that identifies the subject"
+      end
+
+      # A list of identifiers is marked by the field: each is the subject's.
+      refute message =~ "field :patients"
+      refute message =~ "field :patient_id"
+    end
+
     test "the control: a unit on a value whose type is another numeric value compiles" do
       compiles("UnitOnAlias", """
         value :money, :integer
@@ -1277,6 +1310,43 @@ defmodule EhosContract.DomainRulesTest do
       assert message =~
                "D6: entity :clinic, field :owner has personal:, and an entity's rows are the " <>
                  "application's, outside the log, where erasure cannot reach them"
+    end
+
+    # #808: the subject an entity's identity identifies, which EHOS's reader takes an id of
+    # it as.
+    test "an entity naming a subject the domain does not declare is refused" do
+      message =
+        refused(
+          "EntitySubjectWrong",
+          @periods <>
+            """
+              subject :member, "Member"
+
+              entity :member, "Member", context: :month, identity: :member_id, subject: :membr
+            """
+        )
+
+      assert message =~
+               "D6: entity :member names subject :membr, which this domain does not declare " <>
+                 "(entity_subject_wrong.ex:7)"
+    end
+
+    test "control: an entity naming a declared subject compiles, and the model carries it" do
+      compiles(
+        "EntitySubjectRight",
+        @periods <>
+          """
+            subject :member, "Member"
+
+            entity :member, "Member", context: :month, identity: :member_id, subject: :member
+            entity :branch, "Branch", context: :month, identity: :branch_id
+          """
+      )
+
+      model = EhosContract.Model.fetch(Module.concat(__MODULE__, EntitySubjectRight))
+      entities = Map.new(model.entities, &{&1.name, &1})
+      assert entities.member.subject == :member
+      refute Map.has_key?(entities.branch, :subject)
     end
 
     test "{:id, entity} naming an entity the domain does not declare is refused" do

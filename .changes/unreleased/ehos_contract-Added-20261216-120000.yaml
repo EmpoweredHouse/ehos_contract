@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'A domain''s `entity` takes `subject:`, the subject that its identity identifies when it is a person''s id. EHOS''s reader then sends an id of the entity as a pseudonym of that subject. The mark makes nothing personal and erases nothing. A subject that the domain does not declare does not compile (D6).'
+time: 2026-12-16T12:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

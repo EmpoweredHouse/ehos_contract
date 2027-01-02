@@ -139,7 +139,8 @@ defmodule EhosContract.Model do
               do: {role.(e.name), %{kind: :record, name: e.name, by: e.recorded_by, scope: nil}}
 
         # Only a person holds a credential, so only a declaration a person may use has a
-        # capability, and its roles are the people's. What only the application's own
+        # capability, and its roles are the people's. EHOS's reader holds one more, which
+        # no declaration has and so none lists here: `ehos_export` (#808). What only the application's own
         # code does — a reaction's command, an integration's recording — is not
         # grantable at all: a credential granted it by mistake could otherwise write
         # "sent to P1" without a send (plan, E9a review).

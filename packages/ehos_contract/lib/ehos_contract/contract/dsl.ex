@@ -21,7 +21,7 @@ defmodule EhosContract.Contract.Dsl do
   defmodule Field do
     @moduledoc false
     defstruct [:name, :type, :label, :personal, :subject, :default, :issued_by, :supplied_by] ++
-                [optional: false, __spark_metadata__: nil]
+                [:ei, optional: false, __spark_metadata__: nil]
   end
 
   defmodule Param do
@@ -190,8 +190,8 @@ defmodule EhosContract.Contract.Dsl do
 
   defmodule ReadModel do
     @moduledoc false
-    defstruct [:name, :label, :source, :delivery, :table, projects: [], fields: [], key: []] ++
-                [__spark_metadata__: nil]
+    defstruct [:name, :label, :source, :delivery, :table, :ei, :title, :date] ++
+                [projects: [], fields: [], key: [], __spark_metadata__: nil]
   end
 
   defmodule Query do
@@ -346,6 +346,15 @@ defmodule EhosContract.Contract.Dsl do
           "Who gives this field's value instead of the caller: `:host`, through " <>
             "`EhosContract.Supplier`, for a value a decision depends on that a request could " <>
             "otherwise forge. Only on a command's field, or a recorded event's (F10)."
+      ],
+      ei: [
+        type: {:in, [:blocked, :allowed, :ehos_person]},
+        doc:
+          "What of a read model's row field leaves for EHOS's reader: `:blocked`, nothing; " <>
+            "`:allowed`, the value as it is, though it is personal or free text; " <>
+            "`:ehos_person`, the value as a pseudonym of an EHOS person, for a field that " <>
+            "holds an EHOS person's `sub`. Only on a read model's row field (F11). Moves no " <>
+            "version."
       ]
     ]
   }
@@ -894,6 +903,26 @@ defmodule EhosContract.Contract.Dsl do
         doc:
           "The row fields that make a row unique, its table's primary key: required with " <>
             "`table:`, and only with it."
+      ],
+      ei: [
+        type: {:in, [:rows, :document, :transcript]},
+        doc:
+          "Lets the read model leave for EHOS's reader, and says how: `:rows`, as rows; " <>
+            "`:document`, as rows, and each row also as a document; `:transcript`, the " <>
+            "same, for a document that is what people said, written down. Needs `table:`. " <>
+            "Without it, nothing of the read model leaves. Moves no version."
+      ],
+      title: [
+        type: :atom,
+        doc:
+          "The row field whose value is each document's title, with `ei: :document` or " <>
+            "`ei: :transcript`. Moves no version."
+      ],
+      date: [
+        type: :atom,
+        doc:
+          "The row field that says when what a document tells of happened, a `:date` or a " <>
+            "`:timestamp`, with `ei: :document` or `ei: :transcript`. Moves no version."
       ],
       source: [type: :string, doc: "Where the read model comes from in the material."]
     ]

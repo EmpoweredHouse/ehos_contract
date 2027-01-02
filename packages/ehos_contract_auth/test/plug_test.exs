@@ -40,6 +40,30 @@ defmodule EhosContract.Auth.PlugTest do
     assert %Actor{kind: :credential, subject: "u-anna"} = conn.assigns.ehos_contract_actor
   end
 
+  test "EHOS's reader goes on as a credential that holds the export alone (#808)",
+       %{pair: pair, opts: opts} do
+    claims = %{
+      "sub" => "recipient-1",
+      "ehos_subject_kind" => "recipient",
+      "cap" => ["ehos_export"],
+      "scp" => %{"ehos_export" => %{"view" => ["visit_list"]}}
+    }
+
+    conn = call(opts, "Bearer " <> credential(pair, claims))
+
+    refute conn.halted
+
+    assert %Actor{kind: :credential, subject: "recipient-1"} =
+             actor = conn.assigns.ehos_contract_actor
+
+    assert MapSet.to_list(actor.capabilities) == ["ehos_export"]
+    assert actor.scopes == %{"ehos_export" => %{"view" => ["visit_list"]}}
+
+    # Another credential that holds the export is refused, and stops here.
+    conn = call(opts, "Bearer " <> credential(pair, %{"cap" => ["ehos_export"]}))
+    assert {conn.status, Jason.decode!(conn.resp_body)} == {401, %{"error" => "bad_recipient"}}
+  end
+
   test "the scheme is read without regard to case", %{pair: pair, opts: opts} do
     refute call(opts, "bearer " <> credential(pair)).halted
   end

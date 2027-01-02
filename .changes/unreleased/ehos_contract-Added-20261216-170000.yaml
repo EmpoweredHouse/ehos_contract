@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'EHOS''s reader can also read a read model marked `ei: :document` as documents (`"kind" => "documents"` of `ehos_export`). Each row has its `title:` and its label. Each field that it sends has its `label:`. An enum shows the label of its member. A reference shows the title of the document that it names. `date:` of the read model names the row field that says when what a document tells of happened. No page changes for it: the export document gives the name. `ei: :transcript` works as `ei: :document` does, for a document that is what people said, written down. A page is the same for both: the export document tells them apart (`"medium" => "transcript"`). The `Authorizer` makes one more decision for each view that a page takes titles from. The compiler refuses a document view that EHOS cannot show as a document (P9).'
+time: 2026-12-16T17:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

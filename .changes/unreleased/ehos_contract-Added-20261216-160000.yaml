@@ -1,0 +1,8 @@
+project: ehos_contract
+kind: Added
+body: 'Every application serves the query `ehos_export`, which no contract declares. EHOS''s reader reads with it a page of the rows of an exported read model, in the order of its key. The query goes through `EhosContract.call/3`, and through `GET <mount>/queries/ehos_export` of `EhosContract.Plug`. The answer is 503 `not_ready` when the read model does not hold its log. An ordered read model also answers it until it takes each erasure. A page answers it as `busy` when it waits too long for a lock, or when its reads take more than 10 seconds. The `Authorizer` makes one decision for each page, with the view as its scope.'
+time: 2026-12-16T16:00:00.000000+01:00
+custom:
+    Breaking: "No"
+    Issue: EmpoweredHouse/ehos_contract#808
+    MovesVerdict: "No"

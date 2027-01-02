@@ -82,6 +82,7 @@ defmodule EhosContract.Domain.Dsl do
       :label,
       :context,
       :source,
+      :ei,
       code: false,
       fields: [],
       invariants: [],
@@ -97,6 +98,7 @@ defmodule EhosContract.Domain.Dsl do
       :context,
       :identity,
       :issued_by,
+      :subject,
       :source,
       fields: [],
       __spark_metadata__: nil
@@ -362,6 +364,12 @@ defmodule EhosContract.Domain.Dsl do
             "invariants pin its form, e.g. a tax number. A field of it is not free text to " <>
             "`free-text-not-personal`."
       ],
+      ei: [
+        type: {:in, [:blocked]},
+        doc:
+          "`:blocked`: no field of a read model's row of this value, or of a value resting " <>
+            "on it, leaves for EHOS's reader, whatever the field says. Moves no version."
+      ],
       label: [type: :string, doc: "What the business calls it."],
       context: [type: :atom, doc: "The context the value belongs to."],
       source: [type: :string, doc: "Where the value comes from in the material."]
@@ -388,6 +396,13 @@ defmodule EhosContract.Domain.Dsl do
           "The field that identifies it; injected into its fields as a required, non-personal `:id`."
       ],
       issued_by: [type: :atom, doc: "The external of this domain that gives its identity."],
+      subject: [
+        type: :atom,
+        doc:
+          "The subject of this domain its identity identifies, when it is a person's: EHOS's " <>
+            "reader then takes an identifier of it as a pseudonym. It makes nothing personal, " <>
+            "and erases nothing."
+      ],
       source: [type: :string, doc: "Where the entity comes from in the material."]
     ]
   }

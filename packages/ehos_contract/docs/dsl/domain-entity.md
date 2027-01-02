@@ -26,6 +26,7 @@ A thing with an identity whose lifecycle the application's code or another syste
 | `context` | `atom` | yes |  | The context that owns it. |
 | `identity` | `atom` | yes |  | The field that identifies it; injected into its fields as a required, non-personal `:id`. |
 | `issued_by` | `atom` |  |  | The external of this domain that gives its identity. |
+| `subject` | `atom` |  |  | The subject of this domain its identity identifies, when it is a person's: EHOS's reader then takes an identifier of it as a pseudonym. It makes nothing personal, and erases nothing. |
 | `source` | `String.t` |  |  | Where the entity comes from in the material. |
 
 Inside it: [`field`](#domain-entity-field).

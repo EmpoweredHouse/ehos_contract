@@ -14,7 +14,8 @@ defmodule EhosContract.Contract.Links.Domain do
   # - **X3.** Every field type that is not built in is a value of the domain, inside
   #   a list as well; every `{:id, name}` names exactly one entity of the domain or
   #   unit of one of its contracts (plan DD, L3 (#286)); every `subject:` is a subject
-  #   of the domain.
+  #   of the domain, and on a field that comes down to one value or a list of them: a
+  #   value made of fields says whose each of them is by its own marks (#808).
   # - **X4.** An event's `depends_on`, an effect's `calls` and, since plan EL2, a field's
   #   `issued_by` name externals of the domain. Since plan EP5a, a call that names an
   #   operation, `{:p1, :submit_report}`, names one of that external's; and a call to an
@@ -54,10 +55,26 @@ defmodule EhosContract.Contract.Links.Domain do
   # - **A8**, the part that needs the domain (plan DD, L3 (#286)): what a command
   #   `reads:` is an entity the application keeps, never a unit, whose state is its
   #   events.
+  # - **P8** (#808): what a read model EHOS's reader takes sends is decided, not assumed.
+  #   In a read model that says `ei:` and has a `table:`, no field sends free text unless
+  #   it says `ei: :allowed`; a key field leaves, or EI could not tell the rows
+  #   apart; a field marked as an EHOS person's `sub` holds an `:id` or a `:string`; and
+  #   a unit is a snake_case name, the only form the export document has for it.
+  #   What leaves is `EhosContract.EiExport.Fields`'s to say; every way out moves no
+  #   version.
+  # - **P9** (#808): a read model that says `ei:` can be read as it says. It has a
+  #   `table:`. Of one read as documents, its `title:` is a field that leaves as it is, one plain value of no
+  #   one's personal data, since EHOS shows it wherever another document refers to this
+  #   one; its `date:` is a field that leaves as it is, one `:date` or `:timestamp`,
+  #   personal or not, since only its own document shows it; a `title:` and a `date:`
+  #   belong to a read model that is `ei: :document` or `ei: :transcript`; each field it
+  #   sends has a `label:`, which EHOS shows beside the value; and no two such read models
+  #   of a domain are keyed by one referent, which would leave a reference two titles.
   @moduledoc false
 
   alias EhosContract.Codec
   alias EhosContract.Domain
+  alias EhosContract.EiExport.Fields
   alias EhosContract.DslRules
   alias EhosContract.Key
   alias EhosContract.References
@@ -70,7 +87,9 @@ defmodule EhosContract.Contract.Links.Domain do
   def check(system) do
     # A reference may name a unit of any contract of the domain (plan DD, L3 (#286)).
     models = Enum.map(system.contracts, & &1.model)
-    Enum.flat_map(system.contracts, &contract(&1, models)) ++ shared_tables(system.contracts)
+
+    Enum.flat_map(system.contracts, &contract(&1, models)) ++
+      shared_tables(system.contracts) ++ document_keys(system.contracts)
   end
 
   # P6 across contracts (#472): one read model's `reset/0` would delete another's rows,
@@ -116,6 +135,8 @@ defmodule EhosContract.Contract.Links.Domain do
       externals(c),
       scopes(c),
       table_keys(c),
+      exported(c, models),
+      documents(c, models),
       query_params(c),
       namespaces(c)
     ])
@@ -306,14 +327,31 @@ defmodule EhosContract.Contract.Links.Domain do
 
   defp subjects(%{declarations: d, domain: domain}) do
     subjects = Enum.map(domain.subjects, & &1.name)
+    values = Map.new(domain.values, &{&1.name, &1})
 
-    for {where, field} <- fields(d),
-        subject = Map.get(field, :subject),
-        subject != nil,
-        subject not in subjects do
-      {"X3: #{where}, field #{inspect(field.name)}: subject #{inspect(subject)} is not a subject " <>
-         "of #{inspect(domain.module)}; #{suggest(subject, subjects)}", Links.at(field)}
-    end
+    named =
+      for {where, field} <- fields(d),
+          subject = Map.get(field, :subject),
+          subject != nil,
+          do: {where, field, subject}
+
+    undeclared =
+      for {where, field, subject} <- named, subject not in subjects do
+        {"X3: #{where}, field #{inspect(field.name)}: subject #{inspect(subject)} is not a subject " <>
+           "of #{inspect(domain.module)}; #{suggest(subject, subjects)}", Links.at(field)}
+      end
+
+    without_effect =
+      for {where, field, subject} <- named,
+          value = Key.made_of_fields(field.type, values),
+          value != nil do
+        {"X3: #{where}, field #{inspect(field.name)} has subject: #{inspect(subject)}, and its " <>
+           "value #{inspect(value)} is made of fields, each with its own marks, so this one " <>
+           "marks none of them; put subject: in #{inspect(domain.module)}, on the field of " <>
+           "#{inspect(value)} that identifies the subject", Links.at(field)}
+      end
+
+    undeclared ++ without_effect
   end
 
   # --- F8: what a run is told by, typed by a domain value -------------------------------
@@ -636,6 +674,179 @@ defmodule EhosContract.Contract.Links.Domain do
          "#{inspect(field.type)} #{shape}; a key field is one value", Links.at(field)}
     end
   end
+
+  # --- P8 -------------------------------------------------------------------------
+
+  defp exported(%{declarations: d, domain: domain, model: model}, models) do
+    # A reference may name a unit of any contract of the domain, as X3 reads it.
+    scope = Fields.scope(domain, Enum.filter(models, &(&1.domain == model.domain)))
+
+    for read_model <- model.read_models,
+        view = Fields.view(model, read_model, scope),
+        view.exportable,
+        declared = Enum.find(d.read_models, &(&1.name == read_model.name)),
+        field <- view.fields,
+        problem <- exported_problems(view, field, declared) do
+      at = Enum.find(declared.fields, &(&1.name == field.name)) || declared
+
+      {"P8: read model #{inspect(read_model.name)}, field #{inspect(field.name)} #{problem}",
+       Links.at(at)}
+    end
+  end
+
+  # A `subject:` on a value made of fields is X3's, in any struct (`subjects/1`).
+  defp exported_problems(view, field, declared) do
+    for problem <- Fields.problems(view, field), problem != :subject do
+      exported_problem(field, problem, declared)
+    end
+  end
+
+  defp exported_problem(field, {:free_text, paths}, _declared), do: free_text(field, paths)
+  defp exported_problem(field, :unkeyed, declared), do: unkeyed(field, declared)
+
+  defp exported_problem(_field, {:ehos_person, others}, _declared) do
+    "is ei: :ehos_person and holds #{Enum.map_join(others, ", ", &inspect/1)}, and an " <>
+      "EHOS person's sub is an :id or a :string; mark only the field that holds it"
+  end
+
+  defp exported_problem(_field, {:unit, units}, _declared) do
+    "counts in #{Enum.map_join(units, ", ", &inspect/1)}, and EHOS's reader takes a unit " <>
+      "as a snake_case name, as :cents; name it so in the domain, or mark the field " <>
+      "ei: :blocked"
+  end
+
+  defp free_text(field, paths) do
+    at =
+      if paths == [[]],
+        do: "",
+        else: " at " <> Enum.map_join(paths, ", ", &Enum.join([field.name | &1], "."))
+
+    "holds free text#{at}, which EHOS's reader would take as written. Say what it is: " <>
+      "ei: :blocked keeps it in the application, personal: when it is someone's data keeps " <>
+      "it too, ei: :allowed lets it leave because the team decided it may, ei: :ehos_person " <>
+      "sends it as a pseudonym when it holds an EHOS person's sub. None moves a version"
+  end
+
+  defp unkeyed(field, declared) do
+    why =
+      case field.because do
+        :blocked -> "it is blocked"
+        :personal -> "it is personal"
+        :absent -> "nothing of its value leaves"
+      end
+
+    "is in the read model's key and does not leave, since #{why}, so EI could not tell its " <>
+      "rows apart; let it leave, or take ei: #{inspect(declared.ei)} off the read model"
+  end
+
+  # --- P9 -------------------------------------------------------------------------
+
+  defp documents(%{declarations: d, domain: domain, model: model}, models) do
+    scope = Fields.scope(domain, Enum.filter(models, &(&1.domain == model.domain)))
+
+    for read_model <- model.read_models,
+        declared = Enum.find(d.read_models, &(&1.name == read_model.name)),
+        {problem, at} <- document_problems(Fields.view(model, read_model, scope), declared) do
+      {"P9: read model #{inspect(read_model.name)}#{problem}", Links.at(at)}
+    end
+  end
+
+  defp document_problems(view, declared) do
+    cond do
+      view.because == :no_table ->
+        [
+          {" is ei: #{inspect(declared.ei)} and has no table:, so EHOS's reader cannot read " <>
+             "it; give it a table:, or leave ei: #{inspect(declared.ei)} out", declared}
+        ]
+
+      not view.document ->
+        for {option, name} <- [title: view.title, date: view.date], name != nil do
+          {" has #{option}: #{inspect(name)} and is neither ei: :document nor " <>
+             "ei: :transcript; a #{option} is a document's, so mark the read model with one " <>
+             "of them or leave #{option}: out", declared}
+        end
+
+      # A document view with a table leaves.
+      true ->
+        title_problems(view, declared) ++
+          date_problems(view, declared) ++
+          for field <- view.fields, field.tree != nil, field.label == nil do
+            at = Enum.find(declared.fields, &(&1.name == field.name)) || declared
+
+            {", field #{inspect(field.name)} leaves in a document and has no label:, which " <>
+               "EHOS shows beside its value; give it one", at}
+          end
+    end
+  end
+
+  defp title_problems(view, declared) do
+    case Fields.title_problem(view) do
+      nil ->
+        []
+
+      problem ->
+        [
+          {" has title: #{inspect(view.title)}, which #{names_why(problem)}; a document's " <>
+             "title is shown wherever another document refers to it, so it is a field that " <>
+             "leaves as it is, one plain value of no one's personal data", declared}
+        ]
+    end
+  end
+
+  defp date_problems(view, declared) do
+    case Fields.date_problem(view) do
+      nil ->
+        []
+
+      problem ->
+        [
+          {" has date: #{inspect(view.date)}, which #{names_why(problem)}; a document's " <>
+             "date is a field that leaves as it is, one :date or :timestamp, and one of " <>
+             "someone's personal data leaves with ei: :allowed", declared}
+        ]
+    end
+  end
+
+  defp names_why(:missing), do: "names no field of the read model"
+  defp names_why(:withheld), do: "names a field that does not leave"
+  defp names_why(:not_one_value), do: "names a field that is not one value"
+  defp names_why(:not_a_date), do: "names a field that is not a :date or a :timestamp"
+  defp names_why(:personal), do: "names a field of someone's personal data"
+  defp names_why(:pseudonym), do: "names a field that leaves as a pseudonym"
+
+  # Two read models of a domain taken as documents and keyed by one referent: a reference
+  # to it would have two titles. Reported at each after the first, by contract and read
+  # model.
+  defp document_keys(contracts) do
+    keyed =
+      for {_domain, group} <- Enum.group_by(contracts, & &1.model.domain),
+          domain = hd(group).domain,
+          domain != nil,
+          scope = Fields.scope(domain, Enum.map(group, & &1.model)),
+          c <- Enum.sort_by(group, & &1.model.id),
+          read_model <- Enum.sort_by(c.model.read_models, & &1.name),
+          view = Fields.view(c.model, read_model, scope),
+          view.document and view.exportable,
+          referent = Fields.keyed_by(view),
+          referent != nil,
+          do: {{c.model.domain, referent}, c, view}
+
+    for {{_domain, referent}, [{_, first_c, first} | others]} <-
+          Enum.group_by(keyed, &elem(&1, 0)),
+        {_, c, view} <- others do
+      declared = declared(c, view)
+
+      {"P9: read model #{inspect(view.read_model)} of #{inspect(c.module)}, " <>
+         "ei: #{inspect(declared.ei)}, is keyed by #{inspect(referent)}, as read model " <>
+         "#{inspect(first.read_model)} of #{inspect(first_c.module)}, " <>
+         "ei: #{inspect(declared(first_c, first).ei)}, is; a reference to #{inspect(referent)} " <>
+         "would have two titles, so key one of them otherwise or leave its ei: out",
+       Links.at(declared)}
+    end
+  end
+
+  defp declared(c, view),
+    do: Enum.find(c.declarations.read_models, &(&1.name == view.read_model))
 
   # --- P7 -------------------------------------------------------------------------
 
