@@ -3,6 +3,7 @@ defmodule EhosContract.Auth.DocCoverageTest do
   Every public function and macro of `lib/` says what it does: a `@doc`, or `@doc
   false` when it is public only for another module of the library; and every
   documented function has a `@spec`, so `dialyzer` has something to check (#141).
+  And an application can call every documented module, since the boundary exports it.
 
   `CLAUDE.md` asked for this before anything held it. Left out:
 
@@ -56,6 +57,22 @@ defmodule EhosContract.Auth.DocCoverageTest do
   # symlink, `/tmp` against `/private/tmp`) leaves nothing to check, and both pass.
   test "the modules of lib/ are found" do
     assert EhosContract.Auth in Enum.map(modules(), &elem(&1, 0))
+  end
+
+  # An application that compiles with Boundary may call only what the boundary exports, so a module
+  # that a guide gives and the list leaves out fails that application's build. A Mix task is run,
+  # not called.
+  test "the boundary exports every documented module of lib/, and no hidden one" do
+    [%{opts: opts}] = EhosContract.Auth.__info__(:attributes)[Boundary]
+    exported = for module <- opts[:exports], do: Module.concat(EhosContract.Auth, module)
+
+    documented =
+      for {module, _entries} <- modules(),
+          module != EhosContract.Auth,
+          not String.starts_with?(inspect(module), "Mix.Tasks."),
+          do: module
+
+    assert Enum.sort(exported) == Enum.sort(documented)
   end
 
   test "every public function and macro of lib/ has a @doc or @doc false" do
