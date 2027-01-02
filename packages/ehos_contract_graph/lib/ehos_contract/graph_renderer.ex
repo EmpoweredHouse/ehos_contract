@@ -23,7 +23,9 @@ defmodule EhosContract.GraphRenderer do
   lives on the server alone.
   """
 
-  use Boundary, deps: [], exports: [Actors, Canvas, Explorer, Landscape, Loader, View]
+  use Boundary,
+    deps: [],
+    exports: [Actors, Business, Business.Part, Canvas, Explorer, Landscape, Loader, View]
 
   # #400: a host that checks the documents it is sent reads the schema from the package it
   # draws them with, rather than keeping a copy.
